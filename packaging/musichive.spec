@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.10.1
+Version:        1.11.0
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -71,6 +71,18 @@ install -Dm644 packaging/musichive.desktop \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Sat Nov 28 2026 MusicHive - 1.11.0-1
+- A playlist's settings can always sort it by a field, up or down; clicking a column title then leaves it alone, and it plays in that order
+- Sorting by Date Added keeps each album together, in track order, at the time its first song was added
+- Playlists can be pinned to the top of the side list, above a line
+- Stop after the current album, in the Playback menu and the playing song's menu
+- Tap to Sync in the tag editor: the song plays and each tap times the next lyrics line; Back takes a tap back
+- Go to has an On Subsonic submenu that searches the server for the song's title, artist or album; Go to lists Title, Artist, Album artist, Album, Year, Genre
+- New icons for auto-playlists and the Suggestions tab; the open tab's icon sits in the middle of the pill's round end
+- Ctrl+A selects everything in the list you are in (such as Upcoming) instead of jumping to the song table
+- Songs without an album are no longer taken for one album when playing albums in order
+- The Windows build works again with MSYS2's newest Qt
+
 * Sat Nov 28 2026 MusicHive - 1.10.1-1
 - The party page and the phone remote keep the same address every time (port 8480), so they can be bookmarked on a TV; casting's browser page always gets port 8471
 - New Address in the Party Mode and Phone Remote windows makes a fresh one, so earlier guests can't get back in

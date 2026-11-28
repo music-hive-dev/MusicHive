@@ -26,6 +26,28 @@ pacman -S --needed --noconfirm \
     "$p-gstreamer" "$p-gst-plugins-base" "$p-gst-plugins-good" "$p-gst-plugins-bad" \
     "$p-gst-plugins-ugly" "$p-libsoup3" "$p-glib-networking" \
     "$p-pyinstaller" "$p-pyinstaller-hooks-contrib" git unzip zip
+# MSYS2 sometimes updates Qt before it has rebuilt PySide6 for it, and PySide6
+# then fails to load ("could not import module 'PySide6.QtCore'"): it uses parts
+# of Qt that change with every version. Until the rebuild, Qt is held back at
+# PySide6's version, taken from MSYS2's archive of older packages.
+repo=https://repo.msys2.org/mingw/ucrt64
+pyside=$(pacman -Q "$p-pyside6" | awk '{print $2}' | cut -d- -f1)
+qt=$(pacman -Q "$p-qt6-base" | awk '{print $2}' | cut -d- -f1)
+if [ "$pyside" != "$qt" ]; then
+    echo "Qt $qt is newer than PySide6 $pyside: going back to Qt $pyside..."
+    index=$(curl -sSfL "$repo/")
+    older=()
+    for package in $(pacman -Qq | grep "^$p-qt6-"); do
+        file=$(grep -o "\"$package-$pyside-[0-9]*-any\.pkg\.tar\.zst\"" <<<"$index" |
+            tr -d '"' | sort -V | tail -n 1)
+        if [ -z "$file" ]; then
+            echo "MSYS2 has no $package $pyside to go back to." >&2
+            exit 1
+        fi
+        older+=("$repo/$file")
+    done
+    pacman -U --noconfirm "${older[@]}"
+fi
 # MSYS2 does not package these three; all are plain Python.
 python -m pip install -q --no-deps --break-system-packages "PyChromecast>=14" casttube "segno>=1.5"
 # pykakasi (romaji under Japanese lyrics) and the plain-Python packages it needs.
