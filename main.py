@@ -200,7 +200,7 @@ from src.level_volume import ALL_GAIN_TAGS, LevelVolumeTool, album_gain
 from src.settings_transfer import export_settings, import_settings
 from src.sound_settings import CROSSFADE_KEY, SoundSettingsTab, load_sound_settings
 from src.organise_files import FileMove, OrganiseDialog, OrganiseResult
-from src.tag_editor import TagEditorDialog
+from src.tag_editor import LyricsSyncLink, TagEditorDialog
 from src.tag_writer import SaveResult, TagJob, TagWriter
 from src.mini_player import MiniPlayer
 from src.now_playing import LyricsView, Visualizer, colours_of
@@ -482,12 +482,20 @@ MENU_ICONS = {
 
 # "Go to" entries: (menu label, name of the TrackInfo field to match)
 GO_TO_FIELDS = (
-    (QT_TR_NOOP("Artist"), "artist"),
     (QT_TR_NOOP("Title"), "title"),
+    (QT_TR_NOOP("Artist"), "artist"),
+    (QT_TR_NOOP("Album artist"), "album_artist"),
     (QT_TR_NOOP("Album"), "album"),
     (QT_TR_NOOP("Year"), "year"),
-    (QT_TR_NOOP("Album artist"), "album_artist"),
     (QT_TR_NOOP("Genre"), "genre"),
+)
+
+# Go to › On Subsonic: what each entry searches the server for. Its search
+# matches names, so a year or a genre would find little.
+SUBSONIC_LOOKUPS = (
+    (QT_TR_NOOP("Title"), "title"),
+    (QT_TR_NOOP("Artist"), "artist"),
+    (QT_TR_NOOP("Album"), "album"),
 )
 
 NO_PLAYLIST_TEXT = QT_TR_NOOP("No playlist selected")
@@ -1401,7 +1409,7 @@ class MusicHive:
         w.shuffleButton.setIcon(self.shuffle_icons[shuffle_on])
         self.play_order.group_of = self.shuffle_group
         self.player.album_gain_of = self.album_gain_of
-        self.album_gains: dict[tuple, tuple[float, float | None] | None] = {}  # by album_key
+        self.album_gains: dict[tuple, tuple[float, float | None] | None] = {}  # (database, album_key)
         self.play_order.smart_shuffle = self.settings.value("smartShuffle", False, type=bool)
         self.play_order.set_shuffle(shuffle_on)
         w.shuffleButton.toggled.connect(self.on_shuffle_toggled)
@@ -1811,6 +1819,8 @@ class MusicHive:
         w.actionStopAfterCurrentSong.triggered.connect(
             lambda _checked=False: self.toggle_stop_after(0)
         )
+        w.actionStopAfterAlbum.setEnabled(False)
+        w.actionStopAfterAlbum.triggered.connect(lambda _checked=False: self.toggle_stop_after_album())
 
         w.actionCrossfade.setChecked(load_sound_settings(self.settings).crossfade)
         w.actionCrossfade.toggled.connect(self.on_crossfade_toggled)
@@ -2496,7 +2506,21 @@ class MusicHive:
         return [shown[position] for position in positions]
 
     def select_all_in_table(self) -> None:
-        """Ctrl+A: select every song in the table on screen."""
+        """Ctrl+A: select everything in the list or field that has the keyboard, or
+        else every song in the table on screen. (The menu's shortcut takes the keys
+        from every widget of the window, so it has to do their job too.)"""
+        focus = QApplication.focusWidget()
+        if isinstance(focus, QAbstractItemView):
+            modes = (
+                QAbstractItemView.SelectionMode.ExtendedSelection,
+                QAbstractItemView.SelectionMode.MultiSelection,
+            )
+            if focus.selectionMode() in modes:
+                focus.selectAll()
+            return  # a list that picks one thing at a time (the side list) has nothing more
+        if hasattr(focus, "selectAll"):
+            focus.selectAll()  # a text field
+            return
         w = self.window
         group_views = [page.view for page in self.group_pages.values()]
         for view in (w.libraryList, w.playlistSongList, w.historyList, *group_views):
@@ -3035,6 +3059,68 @@ class MusicHive:
         action = self.window.actionStopAfterCurrentSong
         action.setEnabled(bool(self.play_order.upcoming_rows()))
         action.setChecked(self.play_order.stop_after_offset() == 0)
+        album_end = self.album_end_offset()
+        album_action = self.window.actionStopAfterAlbum
+        album_action.setEnabled(album_end >= 0)
+        album_action.setChecked(album_end >= 0 and self.play_order.stop_after_offset() == album_end)
+
+    def album_end_offset(self) -> int:
+        """How far down the Upcoming list the playing song's album ends: the last of
+        the songs that follow it from the same album. -1 if no album is playing."""
+        rows = self.play_order.upcoming_rows()
+        album = self.album_key(rows[0]) if rows else ""
+        if not album:
+            return -1
+        end = 0
+        for offset, row in enumerate(rows[1:], start=1):
+            if not 0 <= row < len(self.tracks) or self.album_key(row) != album:
+                break
+            end = offset
+        return end
+
+    # ----- Tap to Sync, in the tag editor -----
+
+    def playing_library_path(self) -> Path | None:
+        """The library song playing (or paused), or None if it is something else."""
+        if self.episode_id is not None or self.station_id is not None or self.server_song is not None:
+            return None
+        if not 0 <= self.current_index < len(self.tracks):
+            return None
+        return self.tracks[self.current_index]
+
+    def play_for_lyrics_sync(self, path: Path) -> None:
+        """Play a song from its start, for tapping in its lyrics' timing."""
+        if self.playing_library_path() == path:
+            self.player.seek(0)
+            if self.playback_state != "playing":
+                self.player.play()
+        elif path in self.tracks:
+            self.play_now(self.tracks.index(path))
+
+    def lyrics_sync_position(self, path: Path) -> int | None:
+        if self.playing_library_path() != path or self.playback_state != "playing":
+            return None
+        return self.player.position_now()
+
+    def lyrics_sync_seek(self, path: Path, position_ms: int) -> None:
+        if self.playing_library_path() == path:
+            self.player.seek(position_ms)
+
+    def toggle_stop_after_album(self) -> None:
+        """End playback after the playing album's last song in the Upcoming list."""
+        offset = self.album_end_offset()
+        if offset < 0:
+            return
+        if self.play_order.stop_after_offset() == offset:
+            self.play_order.toggle_stop_after(offset)  # unmark it
+            enabled = False
+        else:
+            enabled = self.play_order.toggle_stop_after(offset)  # moves any other mark here
+        self.refresh_upcoming(keep_scroll=True)
+        if enabled:
+            self.show_status(tr("Playback will end after this album"))
+        else:
+            self.show_status(tr("Playback will no longer end after this album"))
 
     def reset_play_order(self) -> None:
         """Nothing is playing: start a fresh play order for the current tracks."""
@@ -3061,25 +3147,13 @@ class MusicHive:
 
     # ----- albums that play in order -----
 
-    def album_key(self, row: int) -> tuple | None:
-        """What makes songs one album: its name, and its album artist or else its
-        folder. None for a song without an album."""
-        info = self.library_model.info(row)
-        if info is None or not 0 <= row < len(self.tracks):
-            return None
-        album = (info.album or "").strip().casefold()
-        if not album:
-            return None
-        owner = (info.album_artist or "").strip().casefold() or str(self.tracks[row].parent)
-        return album, owner
-
     def follows_in_album(self, first: int, second: int) -> bool:
         """Whether `second` is the track right after `first` on the same album
         (the next number, or track 1 of the next disc)."""
         if first < 0 or second < 0 or first == second:
             return False
         key = self.album_key(first)
-        if key is None or key != self.album_key(second):
+        if not key or key != self.album_key(second):
             return False
         a, b = self.library_model.info(first), self.library_model.info(second)
         if a.track_number is None or b.track_number is None:
@@ -3106,7 +3180,7 @@ class MusicHive:
         ):
             return None
         album = self.album_key(row)
-        key = (str(library.db_path), *album)  # the same album name may be in two libraries
+        key = (str(library.db_path), album)  # the same album name may be in two libraries
         if key not in self.album_gains:
             rows = [r for r in range(len(self.tracks)) if self.album_key(r) == album]
             try:
@@ -3195,6 +3269,39 @@ class MusicHive:
                 enabled=has_value,
                 tip="" if has_value else tr("This song has no such tag (rescan to read new ones)"),
             )
+        if self.subsonic.configured:
+            go_menu.addSeparator()
+            server_menu = go_menu.addMenu(asset_icon("circle-letter-s"), tr("On Subsonic"))
+            for label, field in SUBSONIC_LOOKUPS:
+                text = self.subsonic_lookup_text(info, field)
+                self.add_menu_item(
+                    server_menu, tr(label), None, lambda t=text: self.search_subsonic(t),
+                    enabled=bool(text),
+                    tip=tr("Search the server for “{text}”").format(text=text) if text
+                    else tr("This song has no such tag (rescan to read new ones)"),
+                )
+
+    @staticmethod
+    def subsonic_lookup_text(info, field: str) -> str:
+        """What Go to › On Subsonic searches for. A title or an album goes with its
+        artist, so that a common name ("Intro", "Greatest Hits") finds this one."""
+        artist = (info.artist or "").strip()
+        if field == "title":
+            title = (info.title or "").strip()
+            return f"{artist} {title}".strip() if title else ""
+        if field == "album":
+            album = (info.album or "").strip()
+            owner = (info.album_artist or "").strip() or artist
+            return f"{owner} {album}".strip() if album else ""
+        return artist
+
+    def search_subsonic(self, text: str) -> None:
+        """Open the Subsonic tab and search the server for `text`."""
+        w = self.window
+        self.tab_search["subsonic"] = text
+        w.podcastsTab.setCurrentWidget(w.subsonicTab)  # (shows the text in the search field)
+        w.subsonicSearch.setText(text)
+        self.subsonic_tab.search()
 
     def show_playing_track_menu(self, widget, pos) -> None:
         """Right-click menu of the track info panel: about the song playing now."""
@@ -3251,6 +3358,16 @@ class MusicHive:
             "end_after",
             lambda: self.toggle_stop_after(0),
         )
+        album_end = self.album_end_offset()
+        if album_end >= 0:
+            album_marked = self.play_order.stop_after_offset() == album_end
+            add(
+                menu,
+                tr("Don't end playback after album") if album_marked
+                else tr("End playback after album"),
+                "end_after",
+                lambda: self.toggle_stop_after_album(),
+            )
         menu.exec(widget.mapToGlobal(pos))
 
     def copy_cover(self, data: bytes | None) -> None:
@@ -3900,6 +4017,9 @@ class MusicHive:
             equaliser_preset_names(self.settings),
             visualiser_preset_names(self.settings),
             find_cover=find_cover,
+            lyrics_sync=LyricsSyncLink(
+                self.play_for_lyrics_sync, self.lyrics_sync_position, self.lyrics_sync_seek
+            ),
         )
         jobs = editor.run()
         if editor.preset_changes:
@@ -5083,7 +5203,10 @@ class MusicHive:
             return rows
         info = self.library_model.info
         then = (lambda row: column.then_key(info(row))) if column.then_key else None
-        return sort_rows(rows, lambda row: column.sort_key(info(row)), then, sort["descending"])
+        group = (lambda row: column.group_key(info(row))) if column.group_key else None
+        return sort_rows(
+            rows, lambda row: column.sort_key(info(row)), then, sort["descending"], group
+        )
 
     def auto_playlist_rows(self, playlist: Playlist) -> list[int]:
         """Library rows of a playlist's songs: in library order, or as its limit chose them."""
@@ -5124,7 +5247,12 @@ class MusicHive:
         return list(self.auto_playlist_cache[key])
 
     def album_key(self, row: int) -> str:
-        return group_key("album", self.library_model.info(row), self.tracks[row].parent)
+        """Which album a song is on, as the Albums tab groups them: the album's name,
+        and its album artist or else its folder. "" for a song without an album."""
+        info = self.library_model.info(row)
+        if info is None or not 0 <= row < len(self.tracks):
+            return ""
+        return group_key("album", info, self.tracks[row].parent)
 
     def without_duplicates(self, rows: list[int]) -> list[int]:
         """Keep the first of the songs with the same artist and title.

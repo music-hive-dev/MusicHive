@@ -4865,6 +4865,7 @@ QPushButton:disabled {
     <addaction name="separator"/>
     <addaction name="actionEqualiser"/>
     <addaction name="actionStopAfterCurrentSong"/>
+    <addaction name="actionStopAfterAlbum"/>
     <addaction name="actionScrobble"/>
     <addaction name="actionDiscordPresence"/>
     <addaction name="actionRepeat"/>
@@ -6541,6 +6542,20 @@ QWidget {
    </property>
    <property name="text">
     <string>Stop After Current Song</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="actionStopAfterAlbum">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Stop After Current Album</string>
+   </property>
+   <property name="toolTip">
+    <string>End playback after the last song of the playing album in the Upcoming list</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>

@@ -303,7 +303,7 @@
            <item>
             <widget class="QComboBox" name="playlistEditSortOrderCombo">
              <property name="toolTip">
-              <string>Ascending goes from A to Z, from the oldest or from the fewest; descending the other way round. Songs added at the same time are grouped by album.</string>
+              <string>Ascending goes from A to Z, from the oldest or from the fewest; descending the other way round. By date added, an album's songs stay together, in album order.</string>
              </property>
              <item>
               <property name="text">

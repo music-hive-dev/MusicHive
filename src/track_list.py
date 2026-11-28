@@ -75,6 +75,9 @@ class Column:
     # What songs that sort the same are put in order by, always A to Z
     # (None keeps them in library order).
     then_key: Callable[[TrackInfo], object] | None = None
+    # Songs it gives the same value (not None) sort together, where the first
+    # of them would: an album added over a few seconds stays in one piece.
+    group_key: Callable[[TrackInfo], object] | None = None
 
     @property
     def key(self) -> str:
@@ -173,6 +176,13 @@ def _album_key(info: TrackInfo) -> tuple:
     )
 
 
+def _album_group(info: TrackInfo) -> tuple | None:
+    """Which album a song is on; None for a song without one."""
+    if not info.album.strip():
+        return None
+    return sort_text(info.album), sort_text(info.album_artist)
+
+
 LAST_PLAYED_COLUMN = Column(
     QT_TR_NOOP("Last Played"),
     text=lambda info: _date_text(info.last_played),
@@ -187,7 +197,8 @@ OPTIONAL_COLUMNS = (
         text=lambda info: _date_text(info.added_at),
         sort_key=lambda info: info.added_at or 0,
         width=130,
-        then_key=_album_key,  # songs added at the same time stay together by album
+        then_key=_album_key,  # then by album, and by disc and track within it
+        group_key=_album_group,  # an album sorts at the time its first song was added
     ),
     LAST_PLAYED_COLUMN,
     Column(
@@ -245,10 +256,23 @@ def built_in_column(key: str) -> Column | None:
     return next((c for c in (*COLUMNS, *OPTIONAL_COLUMNS) if c.key == key), None)
 
 
-def sort_rows(rows: list[int], key, then_key, descending: bool) -> list[int]:
+def sort_rows(
+    rows: list[int], key, then_key, descending: bool, group_key=None
+) -> list[int]:
     """Rows sorted by `key`; rows that sort the same go by `then_key`, A to Z
-    (None keeps their order). Both are functions of a row."""
+    (None keeps their order). Rows with the same `group_key` (not None) all sort
+    by the smallest `key` among them, so they stay together. All three are
+    functions of a row; `then_key` and `group_key` can be None."""
     rows = list(rows)
+    if group_key is not None:
+        keys = {row: key(row) for row in rows}
+        groups = {row: group_key(row) for row in rows}
+        first: dict = {}
+        for row in rows:
+            group = groups[row]
+            if group is not None and (group not in first or keys[row] < first[group]):
+                first[group] = keys[row]
+        key = lambda row: keys[row] if groups[row] is None else first[groups[row]]  # noqa: E731
     if then_key is not None:
         rows.sort(key=then_key)
     # The sort is stable, even reversed, so equal rows keep the order they have.
@@ -336,12 +360,13 @@ class TrackListModel(QAbstractTableModel):
         """The JPEG thumbnail kept for this cover key, or None."""
         return self._cover_data.get(key) if key else None
 
-    def sort_key(self, row: int, column: int, then: bool = False):
-        """What `row` sorts by in `column`; with `then`, what equal rows go by."""
-        chosen = self.columns[column]
-        if then:
-            return chosen.then_key(self._infos[row]) if chosen.then_key else 0
-        return chosen.sort_key(self._infos[row])
+    def sort_key(self, row: int, column: int, part: str = "sort"):
+        """What `row` sorts by in `column`: part "sort", "then" (what equal rows go
+        by) or "group" (see Column.group_key)."""
+        function = getattr(self.columns[column], f"{part}_key")
+        if function is None:
+            return None if part == "group" else 0
+        return function(self._infos[row])
 
     def drag_data(self, rows: list[int]) -> QMimeData:
         return make_track_drag(rows)
@@ -625,11 +650,14 @@ class SortedTrackModel(QAbstractProxyModel):
         column = self._sort_column
         if source is not None and 0 <= column < source.columnCount():
             keys = {row: source.sort_key(row, column) for row in rows}
-            then = None
-            if source.columns[column].then_key is not None:
-                then = {row: source.sort_key(row, column, True) for row in rows}.__getitem__
+            chosen = source.columns[column]
+            then = group = None
+            if chosen.then_key is not None:
+                then = {row: source.sort_key(row, column, "then") for row in rows}.__getitem__
+            if chosen.group_key is not None:
+                group = {row: source.sort_key(row, column, "group") for row in rows}.__getitem__
             descending = self._sort_order == Qt.SortOrder.DescendingOrder
-            rows = sort_rows(rows, keys.__getitem__, then, descending)
+            rows = sort_rows(rows, keys.__getitem__, then, descending, group)
         self._order = rows
         inverse = [-1] * count  # -1 means the row is not shown
         for position, row in enumerate(rows):

@@ -5,16 +5,23 @@ written if the user types in it, so nothing changes by accident.
 """
 
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
-from PySide6.QtGui import QIcon, QImage, QPixmap
-from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox, QTableWidgetItem, QWidget
+from PySide6.QtGui import QIcon, QImage, QPalette, QPixmap, QTextCursor
+from PySide6.QtWidgets import (
+    QDialog,
+    QFileDialog,
+    QMessageBox,
+    QTableWidgetItem,
+    QTextEdit,
+    QWidget,
+)
 
 from src.i18n import QT_TR_NOOP, tr
 from src.lastfm_dialog import load_dialog
-from src.lyrics import is_timed, shift_lyrics
+from src.lyrics import is_sung_line, is_timed, line_time, shift_lyrics, untimed_lines
 from src.online_search import (
     LYRICS_PREFERENCE_KEY,
     ONLY_TIMED,
@@ -56,6 +63,18 @@ LRC_SOURCE, EMBEDDED_SOURCE = 0, 1  # the entries of tagEditLyricsSource, in ord
 IMAGE_PREVIEW_SIDE = 320
 
 
+SYNC_BACK_MS = 3000  # how far Back goes before the line it takes back
+
+
+@dataclass
+class LyricsSyncLink:
+    """How Tap to Sync uses the main window's player, for the song being edited."""
+
+    play: Callable[[Path], None]  # play the song from its start
+    position: Callable[[Path], int | None]  # where the song is, in ms; None if it isn't playing
+    seek: Callable[[Path, int], None]  # go to this point in the song, if it is playing
+
+
 def _shared(values: list) -> tuple[bool, object]:
     """Whether all values are equal, and that value."""
     return all(value == values[0] for value in values), values[0]
@@ -80,12 +99,18 @@ class TagEditorDialog:
         equaliser_names: list[str] | None = None,
         visualiser_names: list[str] | None = None,
         find_cover: bool = False,
+        lyrics_sync: LyricsSyncLink | None = None,
     ) -> None:
         """`siblings` are the songs the arrow buttons go through, one song at a time.
         `load_presets` reads songs' presets (the Settings tab); `equaliser_names`
         and `visualiser_names` are the presets to choose from. With `find_cover`,
-        the search for a cover starts as soon as the window opens."""
+        the search for a cover starts as soon as the window opens. `lyrics_sync`
+        lets Tap to Sync play the song (without it, the button is hidden)."""
         self._find_cover_at_start = find_cover
+        self._sync_link = lyrics_sync
+        self._sync_lines: list[str] | None = None  # the lines being timed, while syncing
+        self._sync_times: dict[int, int] = {}  # line number -> ms, for the lines tapped
+        self._sync_next = -1  # the line the next tap times
         self._paths = paths
         self._files = files
         self._placeholder = placeholder
@@ -124,6 +149,12 @@ class TagEditorDialog:
         ):
             button.clicked.connect(lambda _checked=False, ms=ms: self._shift_lyrics(ms))
         d.tagEditLyrics.textChanged.connect(self._show_lyrics_timing)
+        # Tap to Sync: the song plays, and each tap times the next line.
+        d.tagEditLyricsSyncButton.setVisible(lyrics_sync is not None)
+        d.tagEditLyricsSyncButton.toggled.connect(self._on_sync_toggled)
+        d.tagEditLyricsTapButton.clicked.connect(lambda _checked=False: self._tap())
+        d.tagEditLyricsUndoTapButton.clicked.connect(lambda _checked=False: self._undo_tap())
+        self._show_sync_controls(False)
         d.tagEditAddTagButton.clicked.connect(lambda _checked=False: self._add_tag_row())
         d.tagEditRemoveTagButton.clicked.connect(lambda _checked=False: self._remove_tag_rows())
         d.tagEditPreviousButton.clicked.connect(lambda _checked=False: self._go_to_song(-1))
@@ -210,6 +241,7 @@ class TagEditorDialog:
             QTimer.singleShot(0, self._find_covers)
         if d.exec() != QDialog.DialogCode.Accepted:
             self.preset_changes = {}  # noted while going through songs, then cancelled
+        self._stop_sync()
         self._online.covers_found.disconnect(self._on_covers_found)
         self._online.genres_found.disconnect(self._on_genres_found)
         self._online.latin_found.disconnect(self._on_latin_found)
@@ -576,6 +608,7 @@ class TagEditorDialog:
             d.tagEditTabs.setTabEnabled(d.tagEditTabs.indexOf(d.tagEditLyricsTab), False)
             self._lyrics_initial = self._lyrics = None
             return
+        self._stop_sync()  # another song: its lyrics start untouched
         file = self._files[0]
         self._lyrics_initial = [file.lrc_text or "", file.tags.get("lyrics", "")]
         self._lyrics = list(self._lyrics_initial)
@@ -588,6 +621,7 @@ class TagEditorDialog:
 
     def _on_lyrics_source_changed(self, source: int) -> None:
         d = self.dialog
+        self._stop_sync()
         self._lyrics[self._lyrics_source] = d.tagEditLyrics.toPlainText()
         self._lyrics_source = source
         self._lyrics_shift = 0
@@ -606,6 +640,8 @@ class TagEditorDialog:
 
     def _show_lyrics_timing(self) -> None:
         """The buttons only work on timed lyrics; the label says how far they moved."""
+        if self._sync_lines is not None:
+            return  # tapping: they stay off until it ends
         d = self.dialog
         timed = is_timed(d.tagEditLyrics.toPlainText())
         for widget in (
@@ -621,6 +657,130 @@ class TagEditorDialog:
             d.tagEditLyricsShifted.setText(tr("{seconds} s later").format(seconds=seconds))
         else:
             d.tagEditLyricsShifted.setText(tr("{seconds} s earlier").format(seconds=seconds))
+
+    # ----- Tap to Sync -----
+
+    def _show_sync_controls(self, syncing: bool) -> None:
+        d = self.dialog
+        d.tagEditLyricsTapButton.setVisible(syncing)
+        d.tagEditLyricsUndoTapButton.setVisible(syncing)
+        d.tagEditLyrics.setReadOnly(syncing)
+        for widget in (
+            d.tagEditLyricsSource, d.tagEditFindLyricsButton, d.tagEditLyricsShiftLabel,
+            d.tagEditLyricsEarlier1, d.tagEditLyricsEarlierTenth,
+            d.tagEditLyricsLaterTenth, d.tagEditLyricsLater1,
+        ):
+            widget.setEnabled(not syncing)
+        if not syncing:
+            self._show_lyrics_timing()  # the timing buttons follow the text again
+            d.tagEditLyrics.setExtraSelections([])
+
+    def _on_sync_toggled(self, syncing: bool) -> None:
+        if syncing:
+            self._start_sync()
+        else:
+            self._end_sync()
+
+    def _start_sync(self) -> None:
+        d = self.dialog
+        lines = untimed_lines(d.tagEditLyrics.toPlainText())
+        if not any(is_sung_line(line) for line in lines) or self._sync_link is None:
+            d.tagEditLyricsSyncStatus.setText(tr("Type or paste the lyrics first, one line per line"))
+            d.tagEditLyricsSyncButton.blockSignals(True)
+            d.tagEditLyricsSyncButton.setChecked(False)
+            d.tagEditLyricsSyncButton.blockSignals(False)
+            return
+        self._sync_lines = lines
+        self._sync_times = {}
+        self._sync_next = self._next_sung_line(0)
+        self._lyrics_shift = 0
+        self._show_sync_controls(True)
+        self._show_synced_text()
+        self._sync_link.play(self._paths[0])
+        d.tagEditLyricsTapButton.setFocus()  # so Space taps
+
+    def _end_sync(self) -> None:
+        """Stop tapping. The lines tapped so far keep their times."""
+        if self._sync_lines is None:
+            return
+        tapped, total = len(self._sync_times), self._sung_count()
+        self._sync_lines = None
+        self._show_sync_controls(False)
+        status = self.dialog.tagEditLyricsSyncStatus
+        if tapped == total:
+            status.setText(tr("All lines are timed. If they are a little off, move them with the buttons above."))
+        else:
+            status.setText(tr("{tapped} of {total} lines timed").format(tapped=tapped, total=total))
+
+    def _stop_sync(self) -> None:
+        """End syncing without a word (the window closes, or other lyrics are shown)."""
+        button = self.dialog.tagEditLyricsSyncButton
+        if button.isChecked():
+            button.setChecked(False)  # ends it through _on_sync_toggled
+        self.dialog.tagEditLyricsSyncStatus.setText("")
+
+    def _next_sung_line(self, start: int) -> int:
+        """The first line from `start` on that is to be timed, or -1."""
+        lines = self._sync_lines or []
+        return next((i for i in range(start, len(lines)) if is_sung_line(lines[i])), -1)
+
+    def _sung_count(self) -> int:
+        return sum(1 for line in self._sync_lines or [] if is_sung_line(line))
+
+    def _tap(self) -> None:
+        if self._sync_lines is None or self._sync_next < 0:
+            return
+        position = self._sync_link.position(self._paths[0])
+        if position is None:
+            self.dialog.tagEditLyricsSyncStatus.setText(
+                tr("The song isn't playing; stop syncing and start again to play it")
+            )
+            return
+        self._sync_times[self._sync_next] = position
+        self._sync_next = self._next_sung_line(self._sync_next + 1)
+        self._show_synced_text()
+        if self._sync_next < 0:
+            self.dialog.tagEditLyricsSyncButton.setChecked(False)  # every line is timed
+
+    def _undo_tap(self) -> None:
+        """Take back the last tap, and go back a little before it to tap it again."""
+        if self._sync_lines is None or not self._sync_times:
+            return
+        line = max(self._sync_times)
+        position = self._sync_times.pop(line)
+        self._sync_next = line
+        self._show_synced_text()
+        self._sync_link.seek(self._paths[0], max(0, position - SYNC_BACK_MS))
+        self.dialog.tagEditLyricsTapButton.setFocus()
+
+    def _show_synced_text(self) -> None:
+        """The lines with the times tapped so far, and the next line highlighted."""
+        d = self.dialog
+        field = d.tagEditLyrics
+        lines = [
+            line_time(self._sync_times[i]) + line if i in self._sync_times else line
+            for i, line in enumerate(self._sync_lines)
+        ]
+        field.setPlainText("\n".join(lines))
+        d.tagEditLyricsSyncStatus.setText(
+            tr("Tap when the highlighted line starts: {tapped} of {total}").format(
+                tapped=len(self._sync_times), total=self._sung_count()
+            )
+        )
+        if self._sync_next < 0:
+            field.setExtraSelections([])
+            return
+        block = field.document().findBlockByNumber(self._sync_next)
+        highlight = QTextEdit.ExtraSelection()
+        highlight.format.setBackground(field.palette().color(QPalette.ColorRole.Highlight))
+        highlight.format.setForeground(field.palette().color(QPalette.ColorRole.HighlightedText))
+        highlight.cursor = QTextCursor(block)
+        highlight.cursor.movePosition(
+            QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor
+        )
+        field.setExtraSelections([highlight])
+        field.setTextCursor(QTextCursor(block))
+        field.centerCursor()  # the next lines stay in view
 
     # ----- saving -----
 

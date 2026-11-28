@@ -685,6 +685,16 @@ class AudioPlayer(QObject):
         else:
             self._halt_active()
 
+    def position_now(self) -> int:
+        """Where the playing track is right now, in ms: asked of GStreamer, not
+        the last position reported (which can be a few hundred ms old)."""
+        deck = self._active
+        if self._cast is None and deck.ready:
+            position = deck.position_ms()
+            if position is not None:
+                return position
+        return self._position
+
     def seek(self, position_ms: int) -> None:
         if self._cast is not None:
             if self._active.track is None:

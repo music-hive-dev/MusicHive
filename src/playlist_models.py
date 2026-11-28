@@ -169,10 +169,10 @@ class PlaylistTrackModel(QAbstractTableModel):
     def drag_data(self, rows: list[int]) -> QMimeData:
         return make_track_drag([self._rows[row] for row in rows], self.name)
 
-    def sort_key(self, row: int, column: int, then: bool = False):
+    def sort_key(self, row: int, column: int, part: str = "sort"):
         if self.is_position_column(column):
-            return 0 if then else row
-        return self._library.sort_key(self._rows[row], column, then)
+            return {"sort": row, "then": 0}.get(part)
+        return self._library.sort_key(self._rows[row], column, part)
 
     # ----- QAbstractTableModel -----
 
@@ -228,12 +228,12 @@ class HistoryTrackModel(PlaylistTrackModel):
     def _is_extra_column(self, column: int) -> bool:
         return self._library.columnCount() <= column < len(self.columns)
 
-    def sort_key(self, row: int, column: int, then: bool = False):
+    def sort_key(self, row: int, column: int, part: str = "sort"):
         if self._is_extra_column(column):
-            if then:
-                return 0
+            if part != "sort":
+                return None if part == "group" else 0
             return LAST_PLAYED_COLUMN.sort_key(self._library.info(self.library_row(row)))
-        return super().sort_key(row, column, then)
+        return super().sort_key(row, column, part)
 
     def columnCount(self, parent: QModelIndex = QModelIndex()) -> int:
         return 0 if parent.isValid() else len(self.columns)

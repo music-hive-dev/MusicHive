@@ -88,3 +88,33 @@ def shift_lyrics(text: str, ms: int) -> str:
             lines.append(_TIME_TAG.sub(moved, line))
     ending = "\n" if text.endswith("\n") else ""
     return "\n".join(lines) + ending
+
+
+# ----- tapping in the timing (the tag editor's Lyrics tab) -----
+
+
+def untimed_lines(text: str) -> list[str]:
+    """The lines of lyrics with their line and word times taken off, ready to be
+    timed afresh. Info lines such as "[ar:Artist]" stay as they are."""
+    lines = []
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if _INFO_TAG.match(line) and not _LINE_TIME.match(line):
+            lines.append(line)
+            continue
+        position = 0
+        while match := _LINE_TIME.match(line, position):
+            position = match.end()
+        lines.append(_WORD_TIME.sub("", line[position:]).strip())
+    return lines
+
+
+def is_sung_line(line: str) -> bool:
+    """Whether a line from untimed_lines() is one to time (not empty, not info)."""
+    return bool(line) and not _INFO_TAG.match(line)
+
+
+def line_time(ms: int) -> str:
+    """A line time as LRC writes it: "[01:23.45]"."""
+    minutes, rest = divmod(max(0, ms), 60_000)
+    return f"[{minutes:02d}:{rest // 1000:02d}.{rest % 1000 // 10:02d}]"
