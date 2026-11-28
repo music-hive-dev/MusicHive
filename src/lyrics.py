@@ -52,3 +52,39 @@ def parse_lyrics(text: str) -> Lyrics:
     timed.sort(key=lambda entry: entry[0])
     # A positive offset means the lyrics should come earlier.
     return Lyrics([words for _, words in timed], [max(0, ms - offset) for ms, _ in timed])
+
+
+# ----- moving the timing (the tag editor's Lyrics tab) -----
+
+_TIME_TAG = re.compile(r"([\[<])(\d+):(\d{1,2})(?:([.:])(\d{1,3}))?([\]>])")
+
+
+def is_timed(text: str) -> bool:
+    """Whether the lyrics have any line times to move."""
+    return any(_LINE_TIME.match(line.strip()) for line in text.splitlines())
+
+
+def shift_lyrics(text: str, ms: int) -> str:
+    """Timed lyrics with every time moved by `ms` (later if positive): line times
+    "[01:23.45]" and word times "<01:23.45>" alike, each written as it was (with
+    hundredths or thousandths). Nothing goes below 0:00. Info lines such as
+    "[ar:Artist]" and the words themselves stay as they are."""
+
+    def moved(match: re.Match) -> str:
+        opening, minutes, seconds, mark, fraction, closing = match.groups()
+        digits = len(fraction) if fraction else 2
+        fraction_ms = int((fraction or "0").ljust(3, "0")[:3])
+        total = max(0, (int(minutes) * 60 + int(seconds)) * 1000 + fraction_ms + ms)
+        minutes, rest = divmod(total, 60_000)
+        seconds, millis = divmod(rest, 1000)
+        part = f"{millis:03d}"[:digits] if digits <= 3 else f"{millis:03d}"
+        return f"{opening}{minutes:02d}:{seconds:02d}{mark or '.'}{part}{closing}"
+
+    lines = []
+    for line in text.splitlines():
+        if _INFO_TAG.match(line.strip()) and not _LINE_TIME.match(line.strip()):
+            lines.append(line)  # "[ar:…]", "[offset:…]" and the like
+        else:
+            lines.append(_TIME_TAG.sub(moved, line))
+    ending = "\n" if text.endswith("\n") else ""
+    return "\n".join(lines) + ending

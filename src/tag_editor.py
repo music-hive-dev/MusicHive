@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox, QTableWidgetIte
 
 from src.i18n import QT_TR_NOOP, tr
 from src.lastfm_dialog import load_dialog
+from src.lyrics import is_timed, shift_lyrics
 from src.online_search import (
     LYRICS_PREFERENCE_KEY,
     ONLY_TIMED,
@@ -115,6 +116,14 @@ class TagEditorDialog:
         self._stars = StarRating(d.tagEditRating, empty_star, full_star)
         self._stars.rated.connect(self._on_rated)
         d.tagEditLyricsSource.currentIndexChanged.connect(self._on_lyrics_source_changed)
+        # Moving the timing: the buttons under the lyrics, later (+) or earlier (-).
+        self._lyrics_shift = 0  # ms moved since these lyrics were shown
+        for button, ms in (
+            (d.tagEditLyricsEarlier1, -1000), (d.tagEditLyricsEarlierTenth, -100),
+            (d.tagEditLyricsLaterTenth, 100), (d.tagEditLyricsLater1, 1000),
+        ):
+            button.clicked.connect(lambda _checked=False, ms=ms: self._shift_lyrics(ms))
+        d.tagEditLyrics.textChanged.connect(self._show_lyrics_timing)
         d.tagEditAddTagButton.clicked.connect(lambda _checked=False: self._add_tag_row())
         d.tagEditRemoveTagButton.clicked.connect(lambda _checked=False: self._remove_tag_rows())
         d.tagEditPreviousButton.clicked.connect(lambda _checked=False: self._go_to_song(-1))
@@ -574,13 +583,44 @@ class TagEditorDialog:
         d.tagEditLyricsSource.blockSignals(True)  # the text below is not an edit
         d.tagEditLyricsSource.setCurrentIndex(self._lyrics_source)
         d.tagEditLyricsSource.blockSignals(False)
+        self._lyrics_shift = 0
         d.tagEditLyrics.setPlainText(self._lyrics[self._lyrics_source])
 
     def _on_lyrics_source_changed(self, source: int) -> None:
         d = self.dialog
         self._lyrics[self._lyrics_source] = d.tagEditLyrics.toPlainText()
         self._lyrics_source = source
+        self._lyrics_shift = 0
         d.tagEditLyrics.setPlainText(self._lyrics[source])
+
+    def _shift_lyrics(self, ms: int) -> None:
+        """Every time in the lyrics moved by `ms`: saved, like any edit, with OK."""
+        field = self.dialog.tagEditLyrics
+        text = field.toPlainText()
+        if not is_timed(text):
+            return
+        scroll = field.verticalScrollBar().value()
+        self._lyrics_shift += ms
+        field.setPlainText(shift_lyrics(text, ms))  # (which shows the total, below)
+        field.verticalScrollBar().setValue(scroll)
+
+    def _show_lyrics_timing(self) -> None:
+        """The buttons only work on timed lyrics; the label says how far they moved."""
+        d = self.dialog
+        timed = is_timed(d.tagEditLyrics.toPlainText())
+        for widget in (
+            d.tagEditLyricsShiftLabel, d.tagEditLyricsEarlier1, d.tagEditLyricsEarlierTenth,
+            d.tagEditLyricsLaterTenth, d.tagEditLyricsLater1,
+        ):
+            widget.setEnabled(timed)
+        shift = self._lyrics_shift
+        seconds = f"{abs(shift) / 1000:.1f}"
+        if not timed or shift == 0:
+            d.tagEditLyricsShifted.setText("" if timed else tr("Only timed lyrics can be moved"))
+        elif shift > 0:
+            d.tagEditLyricsShifted.setText(tr("{seconds} s later").format(seconds=seconds))
+        else:
+            d.tagEditLyricsShifted.setText(tr("{seconds} s earlier").format(seconds=seconds))
 
     # ----- saving -----
 
