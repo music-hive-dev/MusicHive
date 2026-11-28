@@ -232,7 +232,10 @@ you can move or remove them like any other. While you cast to a web browser or
 with the visualiser and lyrics, the TV shows who added the song too, and *Show on
 TV* puts the QR code in a corner of the TV so people can join from there. The
 browser page also gets a QR button next to play and pause. The page uses the same ports as
-casting (8471 to 8480), and the address stops working when you end the party.
+casting (8471 to 8480): casting's browser page always gets 8471 and the party
+8480, and each keeps its address from one time to the next, so you can bookmark
+them on a TV. The party page only answers while a party is on. New Address in
+the Party Mode window makes a fresh one, so earlier guests can't get back in.
 
 ### Phone remote
 
@@ -240,7 +243,8 @@ Playback → Phone Remote… shows a QR code: scan it with your phone, enter the
 and your phone controls MusicHive: play and pause, previous and next, the volume,
 the queue (remove songs from it) and searching or browsing your library to queue
 songs. It's the same page as Party Mode's, with only the host's parts, and the PIN
-is the same as Party Mode's host PIN.
+is the same as Party Mode's host PIN. Its address stays the same too (port 8480), so you
+can bookmark it.
 
 ### Playlists
 

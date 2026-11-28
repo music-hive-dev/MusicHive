@@ -147,6 +147,20 @@
              </property>
             </widget>
            </item>
+           <item>
+            <widget class="QToolButton" name="partyNewAddress">
+             <property name="toolTip">
+              <string>Make a new address: the old one, and bookmarks of it, stop working. Phones need the new QR code.</string>
+             </property>
+             <property name="styleSheet">
+              <string notr="true">QToolButton { border-radius: 14px; min-width: 28px; min-height: 28px; }</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normaloff>../assets/refresh-cw.svg</normaloff>../assets/refresh-cw.svg</iconset>
+             </property>
+            </widget>
+           </item>
           </layout>
          </item>
          <item alignment="Qt::AlignmentFlag::AlignHCenter">

@@ -4,7 +4,7 @@
 <context>
     <name></name>
     <message>
-        <location filename="../main.py" line="+428"/>
+        <location filename="../main.py" line="+431"/>
         <source>Repeat off</source>
         <translation>Wiederholen aus</translation>
     </message>
@@ -24,7 +24,7 @@
         <location filename="../src/check_tags.py" line="+898"/>
         <location filename="../src/find_duplicates.py" line="+581"/>
         <location filename="../src/musicbrainz_dialog.py" line="+41"/>
-        <location filename="../src/party.py" line="+531"/>
+        <location filename="../src/party.py" line="+553"/>
         <location filename="../src/track_list.py" line="+119"/>
         <source>Artist</source>
         <translation>Künstler</translation>
@@ -1162,7 +1162,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     <message>
         <location line="+4"/>
         <location line="+50"/>
-        <location line="+3607"/>
+        <location line="+3632"/>
         <location filename="../src/podcast_view.py" line="+349"/>
         <location line="+335"/>
         <location filename="../src/radio_view.py" line="-263"/>
@@ -1170,7 +1170,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Abspielen</translation>
     </message>
     <message>
-        <location line="-3654"/>
+        <location line="-3679"/>
         <source>Show</source>
         <translation>Anzeigen</translation>
     </message>
@@ -1780,12 +1780,12 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
     <message>
         <location line="+61"/>
         <location line="+1031"/>
-        <location line="+54"/>
+        <location line="+55"/>
         <source>Address copied</source>
         <translation>Adresse kopiert</translation>
     </message>
     <message>
-        <location line="-1082"/>
+        <location line="-1083"/>
         <source>No TVs or speakers found yet.</source>
         <translation>Noch keine Fernseher oder Lautsprecher gefunden.</translation>
     </message>
@@ -2018,7 +2018,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Der Partymodus kann nicht gestartet werden</translation>
     </message>
     <message>
-        <location line="+55"/>
+        <location line="+56"/>
         <source>Party Mode is on: its host PIN works as a remote too</source>
         <translation>Der Partymodus ist an: Seine Host-PIN funktioniert auch als Fernbedienung</translation>
     </message>
@@ -2028,7 +2028,12 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Die Fernbedienung kann nicht gestartet werden</translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+52"/>
+        <source>New address made; the old one no longer works</source>
+        <translation>Neue Adresse erstellt; die alte funktioniert nicht mehr</translation>
+    </message>
+    <message>
+        <location line="+7"/>
         <source>The phone remote is off</source>
         <translation>Die Handy-Fernbedienung ist aus</translation>
     </message>
@@ -4941,7 +4946,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Der Ordner kann nicht erstellt werden: {error}</translation>
     </message>
     <message>
-        <location filename="../src/party.py" line="-346"/>
+        <location filename="../src/party.py" line="-358"/>
         <source>No genre</source>
         <translation>Kein Genre</translation>
     </message>
@@ -4956,12 +4961,12 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>{decade}er</translation>
     </message>
     <message>
-        <location line="+173"/>
+        <location line="+178"/>
         <source>MusicHive could not offer the party page on the network</source>
         <translation>MusicHive konnte die Partyseite nicht im Netzwerk anbieten</translation>
     </message>
     <message>
-        <location line="+125"/>
+        <location line="+132"/>
         <source>MusicHive is busy. Try again in a moment.</source>
         <translation>MusicHive ist gerade beschäftigt. Versuche es gleich noch einmal.</translation>
     </message>
@@ -8459,6 +8464,11 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
         <translation>Adresse kopieren</translation>
     </message>
     <message>
+        <location line="+14"/>
+        <source>Make a new address: the old one, and bookmarks of it, stop working. Phones need the new QR code.</source>
+        <translation>Eine neue Adresse erstellen: Die alte und Lesezeichen darauf funktionieren dann nicht mehr. Handys brauchen den neuen QR-Code.</translation>
+    </message>
+    <message>
         <location line="+16"/>
         <source>Show on TV</source>
         <translation>Auf dem Fernseher zeigen</translation>
@@ -8800,6 +8810,11 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
         <location line="+31"/>
         <source>Copy the address</source>
         <translation>Adresse kopieren</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Make a new address: the old one, and bookmarks of it, stop working. Phones need the new QR code.</source>
+        <translation>Eine neue Adresse erstellen: Die alte und Lesezeichen darauf funktionieren dann nicht mehr. Handys brauchen den neuen QR-Code.</translation>
     </message>
     <message>
         <location line="+18"/>

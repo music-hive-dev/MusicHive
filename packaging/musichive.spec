@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.10.0
+Version:        1.10.1
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -71,6 +71,10 @@ install -Dm644 packaging/musichive.desktop \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Sat Nov 28 2026 MusicHive - 1.10.1-1
+- The party page and the phone remote keep the same address every time (port 8480), so they can be bookmarked on a TV; casting's browser page always gets port 8471
+- New Address in the Party Mode and Phone Remote windows makes a fresh one, so earlier guests can't get back in
+
 * Sat Nov 28 2026 MusicHive - 1.10.0-1
 - Party Mode: a host PIN turns your phone into the party's remote (play, pause, skip, volume, removing songs)
 - Party guests can browse the whole library, sorted by artist, album artist, title, album, genre, year or decade, and search by genre

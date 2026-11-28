@@ -65,11 +65,21 @@ STATE_DELAY_MS = 150  # changes this close together go out to the phones as one
 PIN_TRIES = 5  # wrong host PINs from one phone before it has to wait
 PIN_LOCKOUT_SECONDS = 300
 HOST_ACTIONS = ("playpause", "next", "previous", "volume", "remove")
+PARTY_PORT = SERVER_PORTS[-1]  # 8480: always this one if it is free, so it can be bookmarked
 BROWSE_PAGE = 60  # songs the Browse tab loads at a time, as the guest scrolls
 REACTIONS = ("🔥", "💃", "🕺", "💩", "👍", "👎")  # the only ones guests can send
 LOVED = {"🔥": 2, "💃": 1, "🕺": 1, "👍": 1, "💩": -1, "👎": -1}  # for the recap's favourite
 REACTION_GAP_SECONDS = 1.0  # one reaction a second from each guest
 _GENRE_SPLIT = re.compile(r"\s*[;,/|]\s*")  # "Rock; Pop" is two genres
+
+
+def new_code() -> str:
+    """A code for a party or remote address: hard to guess, safe in an address."""
+    return secrets.token_urlsafe(9)
+
+
+def valid_code(code: str) -> bool:
+    return bool(re.fullmatch(r"[A-Za-z0-9_-]{8,64}", code or ""))
 
 
 class PartyError(Exception):
@@ -343,15 +353,20 @@ class PartyHost(QObject):
     def running(self) -> bool:
         return self._server is not None
 
-    def start(self, mode: str = "party") -> str:
+    def start(self, mode: str = "party", code: str = "") -> str:
         """Start the party (or the remote, mode "remote"), if it hasn't; returns the
-        address for the phones. Raises OSError when no port can be had."""
+        address for the phones. `code` is the address's code, kept by main.py so
+        that the address stays the same and can be bookmarked (a new one if "").
+        Raises OSError when no port can be had."""
         if self._server is not None and mode != self.mode:
             self.stop()  # from the remote to a party, or back: a fresh start
         self.mode = mode
         if self._server is None:
             address = lan_address()
-            for port in (*SERVER_PORTS, 0):
+            # Always the same port, so a bookmark keeps working: the last of the
+            # range, as casting to a browser takes the first. The others only if
+            # it is taken.
+            for port in (PARTY_PORT, *reversed(SERVER_PORTS), 0):
                 try:
                     server = _PartyServer((address, port), _PartyHandler)
                     break
@@ -360,7 +375,7 @@ class PartyHost(QObject):
             else:
                 raise OSError(tr("MusicHive could not offer the party page on the network"))
             server.host = self
-            self._code = secrets.token_urlsafe(9)
+            self._code = code if valid_code(code) else new_code()
             self._server = server
             self.recap = Recap()
             self._song_key = None
@@ -394,6 +409,13 @@ class PartyHost(QObject):
         threading.Thread(target=close, name="party server stop", daemon=True).start()
         self.guests_changed.emit()
         self.stopped.emit()
+
+    def set_code(self, code: str) -> str:
+        """A new code for the address while it runs (the old address stops working;
+        open pages get "not found" on their next request). Returns the address."""
+        if valid_code(code):
+            self._code = code
+        return self.address()
 
     def address(self) -> str:
         server = self._server

@@ -224,6 +224,8 @@ from src.podcasts import PodcastManager
 from src.auto_dj import KEEP_AHEAD, NOTHING_FOUND_WAIT_MS, SEEDS, AutoDj, Candidate, Seed
 from src.party import (
     Guest,
+    new_code,
+    valid_code,
     LibrarySource,
     PartyError,
     PartyHost,
@@ -323,6 +325,7 @@ CAST_WINDOW_UI_FILE = UI_DIR / "cast_window.ui"
 PARTY_WINDOW_UI_FILE = UI_DIR / "party.ui"
 PARTY_RECAP_UI_FILE = UI_DIR / "party_recap.ui"
 REMOTE_WINDOW_UI_FILE = UI_DIR / "remote.ui"
+PARTY_CODE_KEY = "partyAddressCode"  # + "/party" or "/remote": the code in the address
 REMOTE_QR_SIDE = 280  # points; the QR code in the Phone Remote window
 AUTO_DJ_ID = "auto-dj"  # the Auto-DJ's "guest id", for its songs from the server
 RECENT_KEPT = 50  # songs played lately, which the Suggestions tab leaves out
@@ -7627,7 +7630,7 @@ class MusicHive:
         if self.remote_window is not None:
             self.remote_window.close()  # the remote becomes a party (the PIN still works)
         try:
-            address = self.party.start("party")
+            address = self.party.start("party", self.address_code("party"))
         except OSError as error:
             QMessageBox.warning(self.window, tr("Cannot start Party Mode"), str(error))
             return
@@ -7643,6 +7646,7 @@ class MusicHive:
             window.partyCopyAddress.clicked.connect(
                 lambda: self.copy_text(self.party.address(), tr("Address copied"))
             )
+            window.partyNewAddress.clicked.connect(lambda: self.new_address("party"))
             window.partyVoteSkip.setChecked(self.party.vote_skip)
             window.partyVoteSkip.toggled.connect(self.set_party_vote_skip)
             window.partyEnd.clicked.connect(self.end_party)
@@ -7688,7 +7692,7 @@ class MusicHive:
             self.show_party_window()
             return
         try:
-            address = self.party.start("remote")
+            address = self.party.start("remote", self.address_code("remote"))
         except OSError as error:
             QMessageBox.warning(self.window, tr("Cannot start the remote"), str(error))
             return
@@ -7697,6 +7701,7 @@ class MusicHive:
             window.remoteCopyAddress.clicked.connect(
                 lambda: self.copy_text(self.party.address(), tr("Address copied"))
             )
+            window.remoteNewAddress.clicked.connect(lambda: self.new_address("remote"))
             window.remotePin.setValidator(
                 QRegularExpressionValidator(QRegularExpression(r"\d{0,8}"), window.remotePin)
             )
@@ -7719,6 +7724,29 @@ class MusicHive:
         window.show()
         window.raise_()
         window.activateWindow()
+
+    def address_code(self, mode: str) -> str:
+        """The code in the party's (or the remote's) address. It is kept, so the
+        address stays the same from one time to the next and can be bookmarked."""
+        key = f"{PARTY_CODE_KEY}/{mode}"
+        code = self.settings.value(key, "", type=str)
+        if not valid_code(code):
+            code = new_code()
+            self.settings.setValue(key, code)
+        return code
+
+    def new_address(self, mode: str) -> None:
+        """A new code: the old address (and bookmarks of it) stop working."""
+        code = new_code()
+        self.settings.setValue(f"{PARTY_CODE_KEY}/{mode}", code)
+        if self.party.running and self.party.mode == mode:
+            self.party.set_code(code)
+            if mode == "party":
+                self.show_party_window()  # the new QR code and address
+                self.send_party_to_tv()
+            else:
+                self.show_remote_window()
+        self.show_status(tr("New address made; the old one no longer works"))
 
     def stop_remote(self) -> None:
         if self.party.mode == "remote":
