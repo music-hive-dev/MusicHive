@@ -27,6 +27,7 @@ optdepends=(
     'dolphin: opening portable devices'
     'python-pychromecast: casting to Chromecasts'
     'python-segno: the QR code guests scan in Party Mode'
+    'python-pykakasi: romaji under Japanese lyrics'
     'gst-plugin-openh264: casting the visualiser and lyrics to DLNA TVs'
 )
 source=("$pkgname-$pkgver.tar.gz")

@@ -1404,6 +1404,16 @@
               </property>
              </widget>
             </item>
+            <item row="2" column="0" colspan="2">
+             <widget class="QCheckBox" name="lyricsRomaji">
+              <property name="toolTip">
+               <string>Under each line of Japanese lyrics, the same in Latin letters (romaji), in small print, so you can sing along.</string>
+              </property>
+              <property name="text">
+               <string>Romaji under Japanese lyrics</string>
+              </property>
+             </widget>
+            </item>
            </layout>
           </widget>
          </item>

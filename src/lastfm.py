@@ -194,6 +194,24 @@ def fetch_artist_bio(api_key: str, artist: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", "", summary)).strip()
 
 
+def fetch_similar_artists(api_key: str, artist: str, limit: int = 30) -> list[str]:
+    """Artists Last.fm's listeners find like `artist`, the most alike first; [] if
+    Last.fm does not know the artist."""
+    try:
+        payload = _call(
+            api_key, "", "artist.getSimilar",
+            {"artist": artist, "autocorrect": "1", "limit": str(limit)},
+        )
+    except LastFmError as error:
+        if error.code == 6:
+            return []
+        raise
+    found = payload.get("similarartists", {}).get("artist", [])
+    if isinstance(found, dict):  # Last.fm sends one result without the list around it
+        found = [found]
+    return [str(entry.get("name")) for entry in found if isinstance(entry, dict) and entry.get("name")]
+
+
 def fetch_top_tags(api_key: str, artist: str, title: str, album: str) -> list[str]:
     """The tags listeners gave a song, or else its album, or else its artist; best first."""
     lookups = [
@@ -255,6 +273,7 @@ class LastFmClient(QObject):
     """Everything MusicHive does with Last.fm."""
 
     state_changed = Signal()  # login state, or the number of waiting scrobbles, changed
+    log_imported = Signal(object)  # the new plays of an imported player log (list of dicts)
     status_message = Signal(str)  # something worth telling the user
     counts_progress = Signal(int, int)
     counts_ready = Signal(object)  # {track_key: play count}
@@ -433,8 +452,10 @@ class LastFmClient(QObject):
     # ----- an imported log -----
 
     def import_scrobble_log(self, path: Path) -> ImportResult:
-        """Add a player's log to the backlog. Raises OSError if it cannot be read."""
+        """Add a player's log to the backlog. Raises OSError if it cannot be read.
+        `log_imported` hands its new plays on, so the library can count them too."""
         result = self._backlog.add(path)
+        self.log_imported.emit(list(result.new_plays))
         self.state_changed.emit()
         self.flush()
         return result

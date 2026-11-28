@@ -28,6 +28,8 @@ pacman -S --needed --noconfirm \
     "$p-pyinstaller" "$p-pyinstaller-hooks-contrib" git unzip zip
 # MSYS2 does not package these three; all are plain Python.
 python -m pip install -q --no-deps --break-system-packages "PyChromecast>=14" casttube "segno>=1.5"
+# pykakasi (romaji under Japanese lyrics) and the plain-Python packages it needs.
+python -m pip install -q --break-system-packages "pykakasi>=2.2"
 
 echo "Checking that everything loads..."
 python - <<'EOF'
@@ -37,7 +39,7 @@ gi.require_version("GstApp", "1.0")
 gi.require_version("GstVideo", "1.0")
 from gi.repository import Gst, GstApp, GstVideo  # noqa: F401
 from PySide6 import QtMultimedia, QtNetwork, QtUiTools  # noqa: F401
-import mutagen, pychromecast, segno  # noqa: F401, E401
+import mutagen, pychromecast, segno, pykakasi  # noqa: F401, E401
 Gst.init(None)
 missing = [name for name in ("playbin", "autoaudiosink", "equalizer-nbands", "spectrum",
                              "level", "rganalysis", "souphttpsrc", "appsrc", "x264enc")

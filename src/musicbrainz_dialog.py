@@ -50,6 +50,7 @@ class AlbumToLookUp:
     artist: str
     year: str  # what most songs say, to help pick the right release; "" if unknown
     songs: list  # check_tags.Song
+    also: tuple[str, str] | None = None  # (artist, title) written another way, tried if none fit
 
 
 def _songs(count: int) -> str:
@@ -172,12 +173,17 @@ class MusicBrainzLookup(QObject):
         d.mbRelease.clear()
         d.mbRelease.blockSignals(False)
         self._show_nothing(tr("Searching MusicBrainz…"))
-        self._start(
-            lambda: search_releases(
-                album.artist, album.title, len(album.songs), album.year, self._cancel
-            ),
-            SEARCH,
-        )
+        def search():
+            found = search_releases(album.artist, album.title, len(album.songs), album.year, self._cancel)
+            if found == [] and album.also:  # nothing (None: stopped): the other names
+                artist, title = album.also
+                found = search_releases(
+                    artist or album.artist, title or album.title, len(album.songs), album.year,
+                    self._cancel,
+                )
+            return found
+
+        self._start(search, SEARCH)
 
     def _start(self, work: Callable[[], object], kind: str) -> None:
         self._request += 1

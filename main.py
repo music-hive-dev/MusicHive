@@ -13,8 +13,10 @@ import sys
 import time
 from pathlib import Path
 import random
+import re
 import json
 import secrets
+from collections import deque
 from dataclasses import dataclass
 
 STARTUP_HANG_SECONDS = 30  # see log_to_file
@@ -49,28 +51,31 @@ memory.limit_pools()
 
 import shiboken6
 from PySide6.QtCore import (
+    QDate,
     QDir,
     QEvent,
     QFile,
     QIODevice,
     QItemSelection,
     QItemSelectionModel,
+    QLocale,
     QMimeData,
     QModelIndex,
     QObject,
     QRect,
+    QRegularExpression,
     QSettings,
     QSize,
     QStandardPaths,
-    Qt,
     QThreadPool,
     QTimer,
     QUrl,
+    Qt,
 )
 from PySide6.QtGui import (
     QAction,
-    QColor,
     QActionGroup,
+    QColor,
     QCursor,
     QDesktopServices,
     QFontDatabase,
@@ -79,6 +84,7 @@ from PySide6.QtGui import (
     QPainter,
     QPalette,
     QPixmap,
+    QRegularExpressionValidator,
     QTextDocumentFragment,
 )
 if sys.platform != "win32":  # the Windows build's Qt has no D-Bus, and nothing there uses it
@@ -203,6 +209,7 @@ from src.subsonic import LEVEL_KEY as SUBSONIC_LEVEL_KEY
 from src.subsonic import LYRICS_KEY as SUBSONIC_LYRICS_KEY
 from src.subsonic import (
     SubsonicConfig,
+    artist_key,
     SubsonicService,
     SubsonicSong,
     load_config,
@@ -210,9 +217,22 @@ from src.subsonic import (
     save_password,
 )
 from src.subsonic_view import SubsonicPartySource, SubsonicTab
+from src.suggestions_view import SuggestionsTab
+from src.letter_bar import LetterBar
 from src.sleep_timer import DEFAULT_FADE_SECONDS, FADE_KEY, SleepTimer
 from src.podcasts import PodcastManager
-from src.party import Guest, LibrarySource, PartyError, PartyHost, PartyState, qr_image, qr_png
+from src.auto_dj import KEEP_AHEAD, NOTHING_FOUND_WAIT_MS, SEEDS, AutoDj, Candidate, Seed
+from src.party import (
+    Guest,
+    LibrarySource,
+    PartyError,
+    PartyHost,
+    PartySong,
+    PartyState,
+    genres_of,
+    qr_image,
+    qr_png,
+)
 from src.shortcuts import Shortcuts, ShortcutsSettingsTab
 from src.lyrics_settings import LyricsSettings, LyricsSettingsTab, load_lyrics_settings
 from src.number_field import NumberField
@@ -233,7 +253,13 @@ from src.visualiser_settings import (
 from src.song_settings import SoundPresets, chosen_presets
 from src.star_rating import StarRating
 from src.tray import TrayMinimizer
-from src.track_metadata import TagChanges, TrackInfo, read_editable_file, read_track_details
+from src.track_metadata import (
+    LATIN_TAGS,
+    TagChanges,
+    TrackInfo,
+    read_editable_file,
+    read_track_details,
+)
 from src.playlist_models import (
     ClickFilter,
     HistoryTrackModel,
@@ -295,6 +321,46 @@ TAG_HISTORY_UI_FILE = UI_DIR / "tag_history.ui"
 COVER_WINDOW_UI_FILE = UI_DIR / "cover_window.ui"
 CAST_WINDOW_UI_FILE = UI_DIR / "cast_window.ui"
 PARTY_WINDOW_UI_FILE = UI_DIR / "party.ui"
+PARTY_RECAP_UI_FILE = UI_DIR / "party_recap.ui"
+REMOTE_WINDOW_UI_FILE = UI_DIR / "remote.ui"
+REMOTE_QR_SIDE = 280  # points; the QR code in the Phone Remote window
+AUTO_DJ_ID = "auto-dj"  # the Auto-DJ's "guest id", for its songs from the server
+RECENT_KEPT = 50  # songs played lately, which the Suggestions tab leaves out
+DISCOVER_KEY = "suggestions/weeklyDiscover"
+DISCOVER_WEEK_KEY = "suggestions/discoverWeek"  # per library: the week it was made last
+DISCOVER_CHECK_MS = 60 * 60 * 1000  # how often to see whether a new week began
+DISCOVER_FIRST_CHECK_MS = 15_000  # after starting, once the library is open
+DISCOVER_SEED_DAYS = 7  # the songs it goes by: played this long ago at most
+DISCOVER_SEEDS = 12
+DISCOVER_FRESH_DAYS = 30  # songs played this lately aren't picked
+DISCOVER_LIBRARY_SONGS = 25
+DISCOVER_SERVER_SONGS = 5
+OTHER_SPELLINGS_SEARCHED = 3  # other ways a searched name is written, asked of the server too
+# What the search field searches in each tab (by the tab's name in player.ui).
+TAB_SEARCH = {
+    "nowPlayingTab": "nowplaying",
+    "songsTab": "songs",
+    "playlistsTab": "playlists",
+    "artistsTab": "artists",
+    "albumsTab": "albums",
+    "historyTab": "history",
+    "radioTab": "radio",
+    "podcastsTabPage": "podcasts",
+    "subsonicTab": "subsonic",
+}
+LIVE_SEARCHES = {"songs", "playlists", "artists", "albums", "history"}  # search while typing
+SEARCH_PLACEHOLDERS = {
+    "nowplaying": QT_TR_NOOP("Search your songs…"),
+    "songs": QT_TR_NOOP("Search your songs…"),
+    "playlists": QT_TR_NOOP("Search this playlist…"),
+    "artists": QT_TR_NOOP("Search artists and their songs…"),
+    "albums": QT_TR_NOOP("Search albums and their songs…"),
+    "history": QT_TR_NOOP("Search what you played…"),
+    "radio": QT_TR_NOOP("Search stations, or paste a stream address…"),
+    "podcasts": QT_TR_NOOP("Search podcasts, or paste a feed address…"),
+    "subsonic": QT_TR_NOOP("Search your Subsonic server…"),
+}
+NOTHING_TO_SEARCH = QT_TR_NOOP("Nothing to search here")
 
 
 @dataclass
@@ -306,6 +372,11 @@ class PartyImport:
     placeholder: str  # the key of its place in the queue ("" if it has none)
 
 SERVER_COVER_SIDE = 600  # pixels asked of the Subsonic server for the playing song's cover
+def is_host_pin(pin: str) -> bool:
+    """4 to 8 digits: enough not to be guessed in the tries a phone gets."""
+    return re.fullmatch(r"[0-9]{4,8}", pin) is not None
+
+
 PARTY_QR_SIDE = 320  # points; the QR code in the Party Mode window
 PARTY_TV_QR_SIDE = 200  # pixels; the QR code on a cast video (cast_screen.ui)
 PARTY_PAGE_QR_SIDE = 600  # pixels; the QR code on a TV's browser page
@@ -876,6 +947,7 @@ class MusicHive:
             w,
         )
         self.lastfm.status_message.connect(self.show_status)
+        self.lastfm.log_imported.connect(self.on_player_log_imported)
         self._lastfm_dialog: LastFmDialog | None = None
         w.actionAudioScrobbleLastFm.triggered.connect(self.show_lastfm_dialog)
 
@@ -1069,19 +1141,25 @@ class MusicHive:
 
         # The search bar of the Songs tab, which waits for a pause in the typing
         self.song_search_index: list[str] | None = None  # one text per library row
+        # The Localised tab's tags of every song, and artists' other names: read when
+        # first needed, forgotten when the library or its tags change.
+        self._latin_tags: dict[str, dict[str, str]] | None = None
+        self._latin_artists: dict[str, str] | None = None
+        self._latin_pairs: list[tuple[str, str, str, str]] | None = None
         self.song_search_timer = QTimer(w)
         self.song_search_timer.setSingleShot(True)
         self.song_search_timer.setInterval(SONG_SEARCH_DELAY_MS)
-        self.song_search_timer.timeout.connect(self.show_song_filter)
-        w.lineEdit.textChanged.connect(lambda _text: self.song_search_timer.start())
-        w.lineEdit.returnPressed.connect(self.search_songs_now)
+        self.song_search_timer.timeout.connect(self.run_tab_search)
+        w.lineEdit.textChanged.connect(self.on_tab_search_typed)
+        w.lineEdit.returnPressed.connect(self.run_tab_search)
         clear_action = w.lineEdit.findChild(QAction, "_q_qlineeditclearaction")  # Qt's own
         if clear_action is not None:
             clear_action.setIcon(small_asset_icon("x", SEARCH_CLEAR_ICON_SCALE))
-        w.pushButton.clicked.connect(lambda _checked=False: self.search_songs_now())
+        w.pushButton.clicked.connect(lambda _checked=False: self.run_tab_search())
 
         # The Artists and Albums tabs: the filter bar picks an artist or album.
         self.artist_info = ArtistInfoService(LASTFM_API_KEY, library_db.data_dir() / "artists", w)
+        self.artist_info.other_name = self.other_artist_name  # its name written another way
         self.artist_info.artist_updated.connect(self.on_artist_updated)
         # The boxes behind those headers, coloured from their pictures.
         self.playlist_header = HeaderBox(w.playlistHeaderBox, w.playlistsTabIcon)
@@ -1326,6 +1404,9 @@ class MusicHive:
         self.setup_podcasts()
         self.setup_radio()
         self.setup_subsonic()
+        self.setup_suggestions()
+        self.setup_tab_search()
+        self.setup_letter_bars()
         self.setup_pinned_media()
         self.setup_sleep_timer()
         self.setup_casting()
@@ -2041,8 +2122,14 @@ class MusicHive:
         self.stop_station()  # finishes a tape and a scrobble
         self.podcasts.shutdown()
         self.radio.shutdown()
-        self.party.stop()
+        if self.party.running:
+            party = self.party.mode == "party"
+            self.party.stop()
+            if party and self.keeps_party_playlist():
+                self.save_party_playlist()
         self.subsonic.shutdown()
+        if self.auto_dj is not None:
+            self.auto_dj.shutdown()
         self.artist_info.shutdown()
         self.online_search.shutdown()
         if self.level_tool is not None:
@@ -2353,6 +2440,9 @@ class MusicHive:
         """A track was loaded: start measuring how long it is listened to."""
         self.check_listening()  # settle the previous play first
         library = self.loaded_library
+        if self.server_song is not None:
+            self.begin_listening_to_server_song()
+            return
         info = self.library_model.info(self.current_index)
         if library is None or info is None or not 0 <= self.current_index < len(self.tracks):
             self.listening.reset()
@@ -2371,6 +2461,26 @@ class MusicHive:
         }
         self.listening.begin(info.duration_ms or 0, self.playback_state == "playing")
 
+    def begin_listening_to_server_song(self) -> None:
+        """A song from the Subsonic server: it is scrobbled like any other, and if the
+        library has the same song (by its names, other spellings too), that copy's
+        play count and history go up as well."""
+        song = self.server_song
+        library = self.loaded_library
+        row = self.library_row_of(song)
+        path = self.tracks[row] if library is not None and 0 <= row < len(self.tracks) else None
+        self.listen_entry = {
+            "db_path": library.db_path if path is not None else None,
+            "path": path,
+            "rel_path": self.relative_path(path) if path is not None else None,
+            "artist": song.artist,
+            "title": song.title,
+            "album": song.album,
+            "album_artist": "",
+            "duration": song.duration_s,
+        }
+        self.listening.begin(song.duration_s * 1000, self.playback_state == "playing")
+
     def check_listening(self) -> None:
         """Count the current play if it has been listened to for long enough."""
         if self.listening.check() and self.listen_entry is not None:
@@ -2379,10 +2489,12 @@ class MusicHive:
     def count_play(self, entry: dict, started_at: int | None) -> None:
         """A play counts: raise the play count and scrobble it to Last.fm."""
         played_at = time.time()
-        try:
-            count = library_db.increment_play_count(entry["db_path"], entry["rel_path"], played_at)
-        except sqlite3.Error:
-            count = None
+        count = None
+        if entry["db_path"] is not None:  # (a server song the library hasn't got: no count)
+            try:
+                count = library_db.increment_play_count(entry["db_path"], entry["rel_path"], played_at)
+            except sqlite3.Error:
+                count = None
 
         library = self.loaded_library
         if count is not None and library is not None and library.db_path == entry["db_path"]:
@@ -2408,6 +2520,41 @@ class MusicHive:
                     "timestamp": started_at or int(time.time()),
                 }
             )
+
+    def on_player_log_imported(self, plays: list[dict]) -> None:
+        """A portable player's .scrobbler.log (Rockbox) was imported for Last.fm: its
+        plays count in the library too, matched by artist and title (names written
+        another way included). Plays imported before are not in `plays` again."""
+        library = self.loaded_library
+        if library is None or not plays:
+            return
+        counted: list[tuple[str, float]] = []
+        missing = 0
+        for entry in plays:
+            row = self.library_match.get(match_key(entry.get("artist", ""), entry.get("title", "")), -1)
+            if not 0 <= row < len(self.tracks):
+                missing += 1  # (still scrobbled: only the library hasn't got it)
+                continue
+            # A player that didn't know the time: the play counts, but isn't "last".
+            counted.append((self.relative_path(self.tracks[row]), float(entry.get("timestamp") or 0)))
+        try:
+            totals = library_db.add_plays(library.db_path, counted)
+        except sqlite3.Error as error:
+            self.show_status(tr("Cannot count the player's plays: {error}").format(error=error))
+            return
+        rows = self.rows_by_relative_path()
+        for rel_path, (count, last_played) in totals.items():
+            row = rows.get(rel_path, -1)
+            if row >= 0:
+                self.library_model.set_play_count(row, count)
+                self.library_model.set_last_played(row, last_played)
+        if totals:
+            self.refresh_history()
+            self.update_playlists_using(PLAYS_TAG)
+        message = tr("Player log: %n play(s) counted in your library", "", len(counted))
+        if missing:
+            message += " · " + tr("%n not in your library", "", missing)
+        self.show_status(message)
 
     def send_now_playing(self) -> None:
         if self.listen_entry is not None and self.playback_state == "playing":
@@ -2803,6 +2950,7 @@ class MusicHive:
         )
         self.update_stop_after_action()
         self.party.changed()
+        QTimer.singleShot(0, self.auto_dj_check)  # the queue may have run dry
         if self.queue_model.rowCount() > 0:
             # The playing track is always the first row of the Upcoming list.
             view.setCurrentIndex(self.queue_model.index(0, 0))
@@ -3756,7 +3904,9 @@ class MusicHive:
         for row in rows:
             info = self.library_model.info(row)
             artist = info.artist or info.album_artist
-            songs.append(AutoTagSong(self.tracks[row], artist, info.title, info.album))
+            songs.append(AutoTagSong(
+                self.tracks[row], artist, info.title, info.album, self.latin_also(row)
+            ))
         self.auto_tag_library = library
         self.window.actionAutoTagGenres.setText(tr("Stop Auto-Tagging Genres"))
         self.online_search.auto_tag(songs, limit)
@@ -3817,6 +3967,7 @@ class MusicHive:
                 info.title,
                 info.album,
                 (info.duration_ms or 0) / 1000,
+                self.latin_also(row),
             ))
         self.auto_lyrics_library = library
         self.window.actionAutoLyrics.setText(tr("Stop Finding Lyrics"))
@@ -4237,6 +4388,12 @@ class MusicHive:
         """The library changed: rebuild the filter bars of every tab."""
         self.auto_playlist_cache.clear()  # library rows and tags may be different now
         self.song_search_index = None
+        self.forget_latin_names()
+        if hasattr(self, "subsonic_tab"):  # (made after the first refresh, at startup)
+            # Tags may have changed without the library being read again, such as names
+            # written another way: which songs the library has is worked out again.
+            self.refresh_library_match()
+            self.subsonic_tab.relabel()
         self.refresh_history()
         for bar in self.filter_bars():
             bar.forget()
@@ -4315,14 +4472,18 @@ class MusicHive:
         self.show_song_filter()
 
     def song_search_matches(self, rows: list[int]) -> list[int]:
-        """The rows containing every word typed in the search bar, in any tag."""
-        words = text_key(self.window.lineEdit.text()).split()
+        """The rows containing every word searched for in the Songs tab, in any tag."""
+        words = self.search_words("songs")
         if not words:
             return rows
+        index = self.search_index()
+        return [row for row in rows if all(word in index[row] for word in words)]
+
+    def search_index(self) -> list[str]:
+        """Each library row's tags as one searchable text, made when first needed."""
         if self.song_search_index is None:
             self.song_search_index = self.build_song_search_index()
-        index = self.song_search_index
-        return [row for row in rows if all(word in index[row] for word in words)]
+        return self.song_search_index
 
     def build_song_search_index(self) -> list[str]:
         library = self.loaded_library
@@ -4338,10 +4499,16 @@ class MusicHive:
         return index
 
     def clear_song_search(self) -> None:
-        """Empty the search bar, so that it hides no songs."""
-        if self.window.lineEdit.text():
-            self.window.lineEdit.clear()
-            self.search_songs_now()
+        """Forget the Songs tab's search, so that it hides no songs."""
+        if not self.tab_search.get("songs"):
+            return
+        self.tab_search["songs"] = ""
+        if self.search_kind() == "songs":
+            field = self.window.lineEdit
+            field.blockSignals(True)
+            field.clear()
+            field.blockSignals(False)
+        self.search_songs_now()  # at once: the caller wants to show a song it hid
 
     def on_song_filter_chosen(self, kind: str, value: str) -> None:
         self.save_filter(SONGS_FILTER_OWNER, kind, value)
@@ -6184,10 +6351,9 @@ class MusicHive:
 
     def find_in_library(self, text: str) -> None:
         """Show the Songs tab, searching for `text` ("Artist - Title" works as words)."""
-        w = self.window
-        w.lineEdit.setText(text.replace(" - ", " "))
+        self.tab_search["songs"] = text.replace(" - ", " ")
+        self.window.podcastsTab.setCurrentWidget(self.window.songsTab)  # (shows the text)
         self.search_songs_now()
-        w.podcastsTab.setCurrentWidget(w.songsTab)
 
     def play_station(self, station_id: int) -> None:
         """Tune in to a station. The music waits meanwhile."""
@@ -6701,6 +6867,334 @@ class MusicHive:
         guests = self.play_order.upcoming_guests()
         return guests[0] if guests else ""
 
+    # ----- one search field for every tab -----
+
+    def setup_tab_search(self) -> None:
+        """The search field sits next to the tabs and searches the tab that is open.
+        Each tab keeps its own words; player.ui holds the field in tabSearchBox."""
+        w = self.window
+        self.tab_search: dict[str, str] = {}  # search kind -> its words
+        self._shown_search_kind: str | None = self.search_kind()
+        w.podcastsTab.setCornerWidget(w.tabSearchBox, Qt.Corner.TopRightCorner)
+        w.tabSearchBox.show()
+        w.podcastsTab.currentChanged.connect(lambda _index: self.on_tab_changed())
+        # A table that is filled again forgets its filter: the search goes back on.
+        refills = [
+            (self.playlist_tracks, "playlists"),
+            (self.history_tracks, "history"),
+            (self.group_pages["artist"].tracks, "artists"),
+            (self.group_pages["album"].tracks, "albums"),
+        ]
+        for model, kind in refills:
+            model.modelReset.connect(
+                lambda k=kind: QTimer.singleShot(0, lambda: self.apply_table_search(k))
+            )
+        self.on_tab_changed()
+
+    def search_kind(self) -> str | None:
+        """What the search field searches in the open tab (None: nothing)."""
+        name = self.window.podcastsTab.currentWidget().objectName()
+        return TAB_SEARCH.get(name)
+
+    def search_words(self, kind: str) -> list[str]:
+        return text_key(self.tab_search.get(kind, "")).split()
+
+    def on_tab_changed(self) -> None:
+        """Another tab: the field shows that tab's words, and says what it searches."""
+        w = self.window
+        kind = self.search_kind()
+        self._shown_search_kind = kind
+        field = w.lineEdit
+        field.blockSignals(True)
+        field.setText(self.tab_search.get(kind, "") if kind else "")
+        field.blockSignals(False)
+        field.setEnabled(kind is not None)
+        w.pushButton.setEnabled(kind is not None)
+        field.setPlaceholderText(tr(SEARCH_PLACEHOLDERS.get(kind, NOTHING_TO_SEARCH)))
+        # The Suggestions tab looks again when it opens after new songs played.
+        if w.podcastsTab.currentWidget() is w.suggestionsTab and self.suggestions_stale:
+            self.refresh_suggestions()
+
+    def on_tab_search_typed(self, text: str) -> None:
+        kind = self._shown_search_kind
+        if kind == "nowplaying":  # Now Playing has nothing to search: the songs do
+            self.tab_search["songs"] = text
+            self.window.podcastsTab.setCurrentWidget(self.window.songsTab)
+            self.window.lineEdit.setFocus()
+            self.window.lineEdit.end(False)
+            kind = "songs"
+        if kind is None:
+            return
+        self.tab_search[kind] = text
+        if kind in LIVE_SEARCHES:  # the internet is only asked on Enter
+            self.song_search_timer.start()
+
+    def run_tab_search(self) -> None:
+        """Search the open tab now (Enter, the search button, or a pause in typing)."""
+        self.song_search_timer.stop()
+        w = self.window
+        kind = self._shown_search_kind
+        text = self.tab_search.get(kind, "") if kind else ""
+        if kind == "songs":
+            self.show_song_filter()
+        elif kind in ("playlists", "history", "artists", "albums"):
+            self.apply_table_search(kind)
+        elif kind == "radio":
+            w.radioSearch.setText(text)
+            if text.strip():
+                self.radio_tab.search()
+        elif kind == "podcasts":
+            w.podcastSearch.setText(text)
+            if text.strip():
+                self.podcast_tab.search()
+        elif kind == "subsonic":
+            w.subsonicSearch.setText(text)
+            if text.strip():
+                self.subsonic_tab.search()
+
+    def apply_table_search(self, kind: str) -> None:
+        """Show only the songs of a tab's table that have every searched word; in the
+        Artists and Albums tabs, the list on the left is narrowed too."""
+        if kind in ("artists", "albums"):
+            page = self.group_pages["artist" if kind == "artists" else "album"]
+            proxy, model = page.proxy, page.tracks
+            words = self.search_words(kind)
+            index = self.search_index()
+            page.filter_bar.narrow(
+                words,
+                text_key,
+                lambda row: 0 <= row < len(index) and all(word in index[row] for word in words),
+            )
+        elif kind == "playlists":
+            proxy, model = self.playlist_proxy, self.playlist_tracks
+        elif kind == "history":
+            proxy, model = self.history_proxy, self.history_tracks
+        else:
+            return
+        words = self.search_words(kind)
+        if not words:
+            proxy.set_shown_rows(None)
+            return
+        index = self.search_index()
+        shown = []
+        for position in range(model.rowCount()):
+            row = model.library_row(position)
+            if 0 <= row < len(index) and all(word in index[row] for word in words):
+                shown.append(position)
+        proxy.set_shown_rows(shown)
+
+    # ----- # A B C … Z 歌 beside the lists -----
+
+    def setup_letter_bars(self) -> None:
+        w = self.window
+        self.letter_bars = [
+            self.table_letters(w.songsLetters, w.libraryList, self.library_proxy),
+            self.table_letters(w.playlistLetters, w.playlistSongList, self.playlist_proxy),
+            self.table_letters(w.historyLetters, w.historyList, self.history_proxy),
+        ]
+        for source, strip, view, button in (
+            ("artist", w.artistLetters, w.artistFilterList, w.artistFilterButton),
+            ("album", w.albumLetters, w.albumFilterList, w.albumFilterButton),
+        ):
+            bar = self.group_pages[source].filter_bar
+            self.letter_bars.append(LetterBar(strip, view, bar.entry_count, bar.entry_name))
+            strip.setVisible(button.isChecked())  # it goes with the list it jumps in
+            button.toggled.connect(strip.setVisible)
+
+    def table_letters(self, strip, view, proxy) -> LetterBar:
+        """A strip for a song table: it jumps by the column the table is sorted by
+        (by title while it isn't sorted)."""
+
+        def text_at(row: int) -> str:
+            column = proxy._sort_column
+            if column < 0:
+                keys = [c.key for c in proxy.columns]
+                column = keys.index("title") if "title" in keys else 0
+            return str(proxy.index(row, column).data(Qt.ItemDataRole.DisplayRole) or "")
+
+        return LetterBar(strip, view, proxy.rowCount, text_at)
+
+    # ----- Suggestions: the Auto-DJ, asking first -----
+
+    def setup_suggestions(self) -> None:
+        self.recent_seeds: deque[Seed] = deque(maxlen=SEEDS)  # what played lately
+        self.recent_keys: deque[str] = deque(maxlen=RECENT_KEPT)  # not suggested again soon
+        self.suggestions_stale = True  # a new song played since the last suggestions
+        self.suggestion_imports: dict[int, tuple[Path, list[SubsonicSong]]] = {}
+        self.suggestions_tab = SuggestionsTab(self.window, self.library_model, self.subsonic, self.window)
+        tab = self.suggestions_tab
+        tab.play_next.connect(lambda rows: self.queue_tracks(rows, play_next=True))
+        tab.add_to_queue.connect(lambda rows: self.queue_tracks(rows))
+        tab.download.connect(self.download_suggestions)
+        tab.refresh_requested.connect(self.refresh_suggestions)
+        self.auto_dj.suggested.connect(self.on_suggested)
+        self.subsonic.job_done.connect(self.on_suggestion_download_done)
+        # The weekly Discover playlist: looked at soon after starting, then every hour.
+        w = self.window
+        w.suggestionsWeekly.setChecked(self.settings.value(DISCOVER_KEY, True, type=bool))
+        w.suggestionsWeekly.toggled.connect(self.set_weekly_discover)
+        self.discover_timer = QTimer(w)
+        self.discover_timer.setInterval(DISCOVER_CHECK_MS)
+        self.discover_timer.timeout.connect(self.discover_check)
+        self.discover_timer.start()
+        QTimer.singleShot(DISCOVER_FIRST_CHECK_MS, self.discover_check)
+
+    def note_listening(self) -> None:
+        """A song started: the suggestions go by it from now on."""
+        if self.server_song is not None:
+            song = self.server_song
+            self.recent_seeds.append(Seed(song.artist, song.title))
+            self.recent_keys.append(match_key(song.artist, song.title))
+        else:
+            info = self.library_model.info(self.current_index)
+            if self.away_from_music or info is None:
+                return
+            self.recent_seeds.append(Seed(info.artist, info.title, info.genre))
+            self.recent_keys.append(match_key(info.artist, info.title))
+        # Not looked for now: the list mustn't change under the user's eyes. The tab
+        # looks again when it is opened, or when "Suggest Others" is clicked.
+        self.suggestions_stale = True
+
+    def refresh_suggestions(self) -> None:
+        dj = self.auto_dj
+        if dj is None or dj.suggesting:
+            return
+        seeds = list(self.recent_seeds)
+        if not seeds:
+            self.suggestions_tab.show([], [])
+            return
+        skip = set(self.recent_keys) | self.suggestions_tab.dismissed
+        candidates, avoid = self.dj_candidates(skip)
+        self.suggestions_stale = False
+        self.suggestions_tab.set_status(tr("Looking for songs…"))
+        dj.suggest(seeds, candidates, avoid, self.library_match)
+
+    def on_suggested(self, rows: list[int], songs: list[SubsonicSong], purpose: str) -> None:
+        if purpose == "discover":
+            self.make_discover_playlist(rows, songs)
+            return
+        dismissed = self.suggestions_tab.dismissed
+        songs = [s for s in songs if match_key(s.artist, s.title) not in dismissed]
+        self.suggestions_tab.show(rows, songs)
+
+    # The weekly Discover playlist.
+
+    def set_weekly_discover(self, on: bool) -> None:
+        self.settings.setValue(DISCOVER_KEY, on)
+        if on:
+            self.discover_check()
+
+    def discover_week(self) -> str:
+        year, week, _day = datetime.date.today().isocalendar()
+        return f"{year}-{week}"  # a new one from each Monday on
+
+    def discover_check(self) -> None:
+        """Make this week's Discover playlist, if it is due and there is something to
+        go by: the songs played in the week before."""
+        library, dj = self.loaded_library, self.auto_dj
+        if (
+            library is None or dj is None or dj.suggesting or self.playlist_store is None
+            or not self.settings.value(DISCOVER_KEY, True, type=bool)
+            or self.settings.value(f"{DISCOVER_WEEK_KEY}/{library.id}", "", type=str) == self.discover_week()
+        ):
+            return
+        now = time.time()
+        model = self.library_model
+        played = [
+            (info.last_played, row) for row in range(model.rowCount())
+            if (info := model.info(row)) is not None and info.last_played
+        ]
+        lately = sorted((p for p in played if now - p[0] < DISCOVER_SEED_DAYS * 86400), reverse=True)
+        if not lately:
+            return  # nothing played this week: there is nothing to go by (yet)
+        seeds = []
+        for _when, row in lately[:DISCOVER_SEEDS]:
+            info = model.info(row)
+            seeds.append(Seed(info.artist, info.title, info.genre))
+        skip = {  # played this month already: not "discovered"
+            match_key(model.info(row).artist, model.info(row).title)
+            for when, row in played if now - when < DISCOVER_FRESH_DAYS * 86400
+        } | self.suggestions_tab.dismissed
+        candidates, avoid = self.dj_candidates(skip)
+        dj.suggest(
+            seeds, candidates, avoid, self.library_match,
+            "discover", DISCOVER_LIBRARY_SONGS, DISCOVER_SERVER_SONGS,
+        )
+
+    def make_discover_playlist(self, rows: list[int], songs: list[SubsonicSong]) -> None:
+        store, library = self.playlist_store, self.loaded_library
+        rows = [row for row in rows if 0 <= row < len(self.tracks)]
+        if store is None or library is None or not rows:
+            return
+        name = tr("Discover")
+        try:
+            playlist = store.load(name) if name in store.names() else Playlist(name)
+        except (OSError, ValueError):
+            playlist = Playlist(name)
+        if playlist.is_auto:  # someone's own auto-playlist has the name: leave it be
+            return
+        playlist.tracks = [self.relative_path(self.tracks[row]) for row in rows]
+        description = tr("Picked for you on {date}, from what you played the week before.").format(
+            date=QLocale.system().toString(QDate.currentDate(), QLocale.FormatType.ShortFormat)
+        )
+        if songs:
+            description += "\n" + tr("Also worth downloading (Suggestions tab): {songs}").format(
+                songs=", ".join(f"{s.artist} – {s.title}" if s.artist else s.title for s in songs)
+            )
+        playlist.description = description
+        try:
+            store.save(playlist)
+        except OSError as error:
+            self.show_status(tr("Cannot save the Discover playlist: {error}").format(error=error))
+            return
+        self.settings.setValue(f"{DISCOVER_WEEK_KEY}/{library.id}", self.discover_week())
+        self.refresh_playlist_list(select=self.current_playlist)
+        if self.current_playlist == name:
+            self.show_playlist(name)
+        self.show_status(tr("Your Discover playlist has %n new song(s)", "", len(rows)))
+
+    def download_suggestions(self, songs: list[SubsonicSong]) -> None:
+        library = self.loaded_library
+        if library is None:
+            self.suggestions_tab.download_failed(songs, tr("Open a library first"))
+            return
+        self._party_import_job += 1  # the same numbers as the party's downloads
+        job = self._party_import_job
+        self.suggestion_imports[job] = (library.root, songs)
+        self.subsonic.import_songs(job, songs, library.root)
+
+    def on_suggestion_download_done(self, job: int, result, error: str) -> None:
+        entry = self.suggestion_imports.pop(job, None)
+        if entry is None:
+            return  # someone else's
+        root, songs = entry
+        rows = self.add_imported_songs(root, result) if not error and result else []
+        if not rows:
+            self.suggestions_tab.download_failed(songs, error or tr("That song could not be fetched."))
+            return
+        self.queue_tracks(rows)
+        self.suggestions_tab.downloaded(songs)
+
+    def dj_candidates(self, skip: set[str]) -> tuple[list[Candidate], set[str]]:
+        """The library songs the Auto-DJ may pick or suggest (not those in `skip`, by
+        match_key, nor queued or playing ones), and every match_key it must avoid."""
+        model = self.library_model
+        queued = self.play_order.queued_rows()
+        playing = self.play_order.current_row
+        avoid = set(skip)
+        candidates = []
+        for row in range(model.rowCount()):
+            info = model.info(row)
+            key = match_key(info.artist, info.title)
+            if row in queued or row == playing:
+                avoid.add(key)
+                continue
+            if key in skip:
+                continue
+            genres = frozenset(genre.casefold() for genre in genres_of(info.genre))
+            candidates.append(Candidate(row, artist_key(info.artist), genres))
+        return candidates, avoid
+
     # ----- Subsonic -----
 
     def setup_subsonic(self) -> None:
@@ -6718,6 +7212,7 @@ class MusicHive:
             self.subsonic,
             library_root=lambda: self.loaded_library.root if self.loaded_library else None,
             in_library=self.library_row_of,
+            other_spellings=self.other_spellings,
             parent=self.window,
         )
         self.subsonic_tab.play_song.connect(self.play_server_song)
@@ -6731,15 +7226,106 @@ class MusicHive:
         self.subsonic_party_source = SubsonicPartySource(
             self.subsonic, self.party_import, lambda: self.library_match
         )
+        self.auto_dj = AutoDj(LASTFM_API_KEY, self.subsonic, self.window)
+        self.auto_dj.picked.connect(self.on_auto_dj_picked)
         self.use_subsonic_at_party(self.settings.value("subsonic/party", True, type=bool))
 
     def refresh_library_match(self) -> None:
+        self.forget_latin_names()  # the library's rows changed
         model = self.library_model
+        latin = self.latin_tags()
         match: dict[str, int] = {}
         for row in range(model.rowCount()):
             info = model.info(row)
             match.setdefault(match_key(info.artist, info.title), row)
+            # The same song written another way (the Localised tab) is no new song.
+            other = latin.get(self.relative_path(self.tracks[row]), {}) if row < len(self.tracks) else {}
+            artist = other.get(LATIN_TAGS["artist"]) or other.get(LATIN_TAGS["albumartist"])
+            title = other.get(LATIN_TAGS["title"])
+            if artist or title:
+                match.setdefault(match_key(artist or info.artist, title or info.title), row)
         self.library_match = match
+
+    # ----- names written another way (the tag editor's Localised tab) -----
+
+    def forget_latin_names(self) -> None:
+        self._latin_tags = None
+        self._latin_artists = None
+        self._latin_pairs = None
+
+    def other_spellings(self, text: str) -> list[str]:
+        """The searched names written another way, as the library's songs have them:
+        searching "ミラクルミュージカル" gives "Miracle Musical" if songs have that on
+        their Localised tab, and the other way round. Only whole names count, so a
+        search for a word doesn't fan out into many."""
+        wanted = text_key(text).strip()
+        if not wanted:
+            return []
+        if self._latin_pairs is None:
+            pairs: dict[tuple[str, str], tuple[str, str, str, str]] = {}
+            latin = self.latin_tags()
+            for row, path in enumerate(self.tracks):
+                tags = latin.get(self.relative_path(path))
+                info = self.library_model.info(row)
+                if not tags or info is None:
+                    continue
+                for field, tag in (
+                    ("artist", "artist"), ("album_artist", "albumartist"),
+                    ("album", "album"), ("title", "title"),
+                ):
+                    own, other = getattr(info, field), tags.get(LATIN_TAGS[tag], "")
+                    if own and other and text_key(own) != text_key(other):
+                        pairs.setdefault(
+                            (text_key(own), text_key(other)), (text_key(own), own, text_key(other), other)
+                        )
+            self._latin_pairs = list(pairs.values())
+        found: list[str] = []
+        for own_key, own, other_key, other in self._latin_pairs:
+            if wanted == own_key and other not in found:
+                found.append(other)
+            elif wanted == other_key and own not in found:
+                found.append(own)
+        return found[:OTHER_SPELLINGS_SEARCHED]
+
+    def latin_tags(self) -> dict[str, dict[str, str]]:
+        """Every song's Localised tags: {relative path: {tag name: value}}."""
+        if self._latin_tags is None:
+            library = self.loaded_library
+            try:
+                self._latin_tags = (
+                    library_db.load_tag_values(library.db_path, list(LATIN_TAGS.values()))
+                    if library is not None else {}
+                )
+            except sqlite3.Error:
+                self._latin_tags = {}
+        return self._latin_tags
+
+    def latin_also(self, row: int) -> tuple[str, str, str] | None:
+        """A song's (artist, title, album) written another way, for online lookups to
+        try when its own names find nothing; None if it has none."""
+        if not 0 <= row < len(self.tracks):
+            return None
+        tags = self.latin_tags().get(self.relative_path(self.tracks[row]), {})
+        artist = tags.get(LATIN_TAGS["artist"]) or tags.get(LATIN_TAGS["albumartist"]) or ""
+        names = (artist, tags.get(LATIN_TAGS["title"], ""), tags.get(LATIN_TAGS["album"], ""))
+        return names if any(names) else None
+
+    def other_artist_name(self, name: str) -> str:
+        """An artist's name written another way, from its songs' Localised tab ("")."""
+        if self._latin_artists is None:
+            found: dict[str, str] = {}
+            latin = self.latin_tags()
+            for row, path in enumerate(self.tracks):
+                tags = latin.get(self.relative_path(path))
+                info = self.library_model.info(row)
+                if not tags or info is None:
+                    continue
+                for field, tag in (("artist", "artist"), ("album_artist", "albumartist")):
+                    own, other = getattr(info, field), tags.get(LATIN_TAGS[tag])
+                    if own and other:
+                        found.setdefault(own.casefold(), other)
+            self._latin_artists = found
+        return self._latin_artists.get(name.casefold(), "")
 
     def library_row_of(self, song: SubsonicSong) -> int:
         """The library's copy of a server song, or -1 if it has none."""
@@ -6941,6 +7527,8 @@ class MusicHive:
         row = self.library_row_of(song)
         if row >= 0:  # the library has it already: nothing to download
             return self.party_queue_song(row, guest.name)
+        if guest.id != AUTO_DJ_ID:
+            self.party_seeds.append(Seed(song.artist, song.title))
         self._party_import_job += 1
         job = self._party_import_job  # positive: the tab's own jobs are negative
         # Its place in the queue is kept from now on, so songs asked for later stay
@@ -7006,22 +7594,50 @@ class MusicHive:
         self.party.vote_skip = self.settings.value("partyVoteSkip", True, type=bool)
         self.party.guest_limit = self.settings.value("partyGuestLimit", 0, type=int)
         self.party.waiting_for = self.party_waiting_for
+        self.party.host_command = self.party_host_command
+        pin = self.settings.value("partyHostPin", "", type=str)
+        self.party.set_host_pin(pin if is_host_pin(pin) else "")
+        # The host's slider on the phone follows the volume however it changes.
+        self.window.volumeSlider.valueChanged.connect(lambda _value: self.party.changed())
         self.party.guests_changed.connect(self.update_party_window)
         self.party.stopped.connect(self.send_party_to_tv)  # the TV's QR code goes away
         self.party_window = None  # made the first time it opens
         self.party_on_tv = False  # the QR code is shown on a TV cast to
+        self.party.reacted.connect(self.on_party_reaction)
+        # For the recap's playlist, and so the Auto-DJ never repeats a song.
+        self.party_played: list[Path] = []  # library songs that played, in order
+        self.party_played_keys: set[str] = set()  # their match_keys (and server songs')
+        self.party_seeds: deque[Seed] = deque(maxlen=SEEDS)  # the guests' latest picks
+        self.auto_dj: AutoDj | None = None  # made with the Subsonic service
+        self.auto_dj_on = self.settings.value("partyAutoDj", False, type=bool)
+        self.auto_dj_resting = QTimer(self.window)  # after a look that found nothing
+        self.auto_dj_resting.setSingleShot(True)
+        self.auto_dj_resting.setInterval(NOTHING_FOUND_WAIT_MS)
         self.window.actionPartyMode.triggered.connect(
             lambda _checked=False: self.show_party_window()
+        )
+        self.remote_window = None  # the Phone Remote window, made the first time
+        self.window.actionPhoneRemote.triggered.connect(
+            lambda _checked=False: self.show_remote_window()
         )
 
     def show_party_window(self) -> None:
         """Start the party, if it hasn't started, and show its QR code."""
+        starting = not self.party.running or self.party.mode != "party"
+        if self.remote_window is not None:
+            self.remote_window.close()  # the remote becomes a party (the PIN still works)
         try:
-            address = self.party.start()
+            address = self.party.start("party")
         except OSError as error:
             QMessageBox.warning(self.window, tr("Cannot start Party Mode"), str(error))
             return
         self.send_party_to_tv()  # the TV's page gets its QR button
+        if starting:  # a new party: a new recap
+            self.party_played = []
+            self.party_played_keys = set()
+            self.party_seeds.clear()
+            self.note_party_song()  # the song playing as it starts
+            QTimer.singleShot(0, self.auto_dj_check)
         if self.party_window is None:
             window = self.party_window = load_dialog(PARTY_WINDOW_UI_FILE, self.window)
             window.partyCopyAddress.clicked.connect(
@@ -7035,6 +7651,19 @@ class MusicHive:
             self._party_limit = NumberField(window.partyGuestLimit)
             self._party_limit.setValue(self.party.guest_limit)
             self._party_limit.valueChanged.connect(self.set_party_guest_limit)
+            window.partyHostPin.setValidator(
+                QRegularExpressionValidator(QRegularExpression(r"\d{0,8}"), window.partyHostPin)
+            )
+            window.partyHostPin.setText(self.settings.value("partyHostPin", "", type=str))
+            window.partyHostPin.editingFinished.connect(
+                lambda: self.set_party_host_pin(window.partyHostPin.text())
+            )
+            window.partyAutoDj.setChecked(self.auto_dj_on)
+            window.partyAutoDj.toggled.connect(self.set_auto_dj)
+            window.partyKeepPlaylist.setChecked(self.keeps_party_playlist())
+            window.partyKeepPlaylist.toggled.connect(
+                lambda on: self.settings.setValue("partyKeepPlaylist", on)
+            )
         window = self.party_window
         side = PARTY_QR_SIDE
         ratio = window.devicePixelRatioF()
@@ -7051,12 +7680,209 @@ class MusicHive:
         window.raise_()
         window.activateWindow()
 
+    # ----- the phone remote: the party's page with only the host's parts -----
+
+    def show_remote_window(self) -> None:
+        if self.party.running and self.party.mode == "party":
+            self.show_status(tr("Party Mode is on: its host PIN works as a remote too"))
+            self.show_party_window()
+            return
+        try:
+            address = self.party.start("remote")
+        except OSError as error:
+            QMessageBox.warning(self.window, tr("Cannot start the remote"), str(error))
+            return
+        if self.remote_window is None:
+            window = self.remote_window = load_dialog(REMOTE_WINDOW_UI_FILE, self.window)
+            window.remoteCopyAddress.clicked.connect(
+                lambda: self.copy_text(self.party.address(), tr("Address copied"))
+            )
+            window.remotePin.setValidator(
+                QRegularExpressionValidator(QRegularExpression(r"\d{0,8}"), window.remotePin)
+            )
+            window.remotePin.editingFinished.connect(
+                lambda: self.set_party_host_pin(window.remotePin.text())
+            )
+            window.remoteStop.clicked.connect(self.stop_remote)
+            window.remoteClose.clicked.connect(window.close)
+        window = self.remote_window
+        window.remotePin.setText(self.settings.value("partyHostPin", "", type=str))
+        ratio = window.devicePixelRatioF()
+        code = qr_image(address, round(REMOTE_QR_SIDE * ratio))
+        window.remoteNoQr.setVisible(code is None)
+        window.remoteQrImage.setVisible(code is not None)
+        if code is not None:
+            pixmap = QPixmap.fromImage(code)
+            pixmap.setDevicePixelRatio(ratio)
+            window.remoteQrImage.setPixmap(pixmap)
+        window.remoteAddress.setText(address)
+        window.show()
+        window.raise_()
+        window.activateWindow()
+
+    def stop_remote(self) -> None:
+        if self.party.mode == "remote":
+            self.party.stop()
+        if self.remote_window is not None:
+            self.remote_window.close()
+        self.show_status(tr("The phone remote is off"))
+
     def end_party(self) -> None:
         self.party.stop()
         if self.party_window is not None:
             self.party_window.partyShowOnTv.setChecked(False)
             self.party_window.close()
         self.show_status(tr("The party has ended"))
+        self.show_party_recap(self.save_party_playlist() if self.keeps_party_playlist() else "")
+
+    # ----- the party recap -----
+
+    def keeps_party_playlist(self) -> bool:
+        """Whether the songs that played at a party are kept as a playlist (Party Mode)."""
+        return self.settings.value("partyKeepPlaylist", True, type=bool)
+
+    def save_party_playlist(self) -> str:
+        """Keep the library songs that played at the party as a playlist; its name,
+        or "" if there is none (no songs, or no library)."""
+        store, library = self.playlist_store, self.loaded_library
+        paths = list(dict.fromkeys(self.party_played))
+        if store is None or library is None or not paths:
+            return ""
+        started = datetime.datetime.fromtimestamp(self.party.recap.started)
+        base = tr("Party {date}").format(date=started.strftime("%Y-%m-%d %H.%M"))
+        name, number = base, 2
+        while store.check_name(name) is not None:  # taken (by another party that minute)
+            name = f"{base} ({number})"
+            number += 1
+        playlist = Playlist(name, tracks=[self.relative_path(path) for path in paths])
+        playlist.description = tr("The songs that played at the party.")
+        try:
+            store.save(playlist)
+        except OSError as error:
+            self.show_status(tr("Cannot save the party's playlist: {error}").format(error=error))
+            return ""
+        self.refresh_playlist_list(select=self.current_playlist)
+        return name
+
+    def show_party_recap(self, playlist: str) -> None:
+        recap = self.party.recap
+        if not recap.played:
+            return  # nothing played: nothing to look back on
+        d = load_dialog(PARTY_RECAP_UI_FILE, self.window)
+        d.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        minutes = round((time.time() - recap.started) / 60)
+        lines = [tr("%n song(s) played", "", len(recap.played)),
+                 tr("%n minute(s) of party", "", minutes)]
+        if recap.guests:
+            lines.append(tr("%n guest(s) joined", "", len(recap.guests)))
+        top = recap.added.most_common(1)
+        if top:
+            lines.append(tr("Top DJ: {name}, with %n song(s)", "", top[0][1]).format(name=top[0][0]))
+        loved = recap.loved()
+        if loved is not None:
+            song = f"{loved.title} – {loved.artist}" if loved.artist else loved.title
+            lines.append(tr("Most loved: {song}").format(song=song))
+        if recap.reactions:
+            emoji, count = recap.reactions.most_common(1)[0]
+            lines.append(tr("Favourite reaction: {emoji} (%n time(s))", "", count).format(emoji=emoji))
+        if recap.vote_skips:
+            lines.append(tr("%n song(s) skipped by vote", "", recap.vote_skips))
+        d.partyRecapText.setText("<br>".join(html.escape(line) for line in lines))
+        d.partyRecapPlaylist.setText(
+            tr("The songs are kept as the playlist “{name}”.").format(name=playlist) if playlist else ""
+        )
+        d.partyRecapOpen.setVisible(bool(playlist))
+        d.partyRecapOpen.clicked.connect(lambda: (self.open_party_playlist(playlist), d.close()))
+        d.partyRecapClose.clicked.connect(d.close)
+        d.show()
+
+    def open_party_playlist(self, name: str) -> None:
+        self.window.podcastsTab.setCurrentWidget(self.window.playlistsTab)
+        self.select_playlist(name)
+
+    def note_party_song(self) -> None:
+        """A song started during a party: remember it for the recap and the Auto-DJ."""
+        if not self.party.running or self.party.mode != "party":
+            return
+        if self.server_song is not None:
+            self.party_played_keys.add(match_key(self.server_song.artist, self.server_song.title))
+            return
+        info = self.library_model.info(self.current_index)
+        if self.away_from_music or info is None:
+            return
+        self.party_played.append(self.tracks[self.current_index])
+        self.party_played_keys.add(match_key(info.artist, info.title))
+
+    # ----- emoji reactions -----
+
+    def on_party_reaction(self, emoji: str, _name: str) -> None:
+        """A guest reacted: the emoji floats up over the visualisers and the TV."""
+        for visualizer in (self.visualizer, self.mini_visualizer, self.cast_screen.visualizer):
+            visualizer.add_reaction(emoji)
+        self.player.send_party_reaction(emoji)
+
+    # ----- the Auto-DJ -----
+
+    def set_auto_dj(self, on: bool) -> None:
+        self.auto_dj_on = on
+        self.settings.setValue("partyAutoDj", on)
+        self.auto_dj_resting.stop()
+        if on:
+            self.auto_dj_check()
+
+    def auto_dj_check(self) -> None:
+        """At a party with the Auto-DJ on: if nothing is queued, it looks for a song."""
+        dj = self.auto_dj
+        if (
+            dj is None or dj.busy or not self.auto_dj_on or not self.party.running
+            or self.party.mode != "party"
+            or self.auto_dj_resting.isActive()
+            or self.station_id is not None or self.episode_id is not None
+            or self.play_order.current_row < 0  # nothing to queue behind
+            or self.play_order.queued_ahead() >= KEEP_AHEAD
+            # A playlist, artist or album chosen to play goes first: the Auto-DJ only
+            # takes over once it has run out. (The whole library never runs out, so
+            # while that plays, it adds songs as before.)
+            or (self.playing_a_list() and self.play_order.own_ahead() > 0)
+        ):
+            return
+        model = self.library_model
+        candidates, avoid = self.dj_candidates(self.party_played_keys)
+        seeds = list(self.party_seeds)
+        if not seeds:  # no guest picked anything yet: go by the playing song
+            info = model.info(self.play_order.current_row)
+            if info is not None:
+                seeds = [Seed(info.artist, info.title, info.genre)]
+        dj.pick(seeds, candidates, avoid, self.library_match)
+
+    def playing_a_list(self) -> bool:
+        """A playlist, or an artist's, album's or the history's songs, are playing,
+        rather than the whole library."""
+        return self.play_source is not None or self.source_group is not None
+
+    def on_auto_dj_picked(self, picked) -> None:
+        if not self.party.running or not self.auto_dj_on:
+            return
+        if self.playing_a_list() and self.play_order.own_ahead() > 0:
+            return  # a playlist started while it looked: that goes first
+        name = tr("Auto-DJ")
+        if picked is None:
+            self.auto_dj_resting.start()  # nothing fits now; it tries again in a while
+            return
+        kind, what = picked
+        if kind == "library":
+            info = self.library_model.info(what)
+            if info is None or self.play_order.current_row < 0:
+                return
+            self.play_order.add_party_song(what, name)
+            self.refresh_upcoming(keep_scroll=True)
+            self.show_status(tr("Auto-DJ added {title}").format(title=info.title))
+        else:
+            try:
+                self.party_import(what, Guest(AUTO_DJ_ID, name))
+            except PartyError as problem:
+                self.show_status(str(problem))
+                self.auto_dj_resting.start()
 
     def set_party_on_tv(self, shown: bool) -> None:
         self.party_on_tv = shown
@@ -7066,7 +7892,8 @@ class MusicHive:
 
     def send_party_to_tv(self) -> None:
         """Show the party's QR code on the TV cast to, or take it away."""
-        address = self.party.address()  # "" once the party has ended
+        # "" once the party has ended (and for the phone remote: that is no party)
+        address = self.party.address() if self.party.mode == "party" else ""
         shown = bool(address) and self.party_on_tv
         self.cast_screen.set_party(
             qr_image(address, PARTY_TV_QR_SIDE) if shown else None, address
@@ -7080,6 +7907,42 @@ class MusicHive:
             "text": tr("Scan to add songs"),
             "address": address,
         })
+
+    def set_party_host_pin(self, pin: str) -> None:
+        pin = pin.strip()
+        if pin and not is_host_pin(pin):
+            self.show_status(tr("The host PIN needs 4 to 8 digits; host controls stay off"))
+            pin = ""
+        self.party.set_host_pin(pin)
+        self.settings.setValue("partyHostPin", pin)
+        for window, field in (
+            (self.party_window, "partyHostPin"), (self.remote_window, "remotePin")
+        ):
+            if window is not None and getattr(window, field).text() != pin:
+                getattr(window, field).setText(pin)
+
+    def party_host_command(self, action: str, value: int) -> str:
+        """A button on the host's phone: the same as MusicHive's own."""
+        if action == "playpause":
+            self.on_play_pause()
+            return ""
+        if action == "next":
+            self.play_next()
+            return tr("Skipped!")
+        if action == "previous":
+            self.play_previous()
+            return ""
+        if action == "volume":
+            slider = self.window.volumeSlider
+            slider.setValue(max(slider.minimum(), min(slider.maximum(), value)))
+            return ""
+        if action == "remove":
+            offset = self.play_order.upcoming_offset_of(value)
+            if offset < 1:  # gone already, or the playing song
+                raise PartyError(tr("That song is no longer in the queue."))
+            self.remove_from_upcoming([offset])
+            return tr("Removed from the queue")
+        raise PartyError(tr("That can't be done from here."))
 
     def set_party_guest_limit(self, limit: int) -> None:
         self.party.guest_limit = limit
@@ -7123,7 +7986,9 @@ class MusicHive:
         """What the guests' phones show: the playing song and what comes next."""
         w = self.window
         state = PartyState(
-            cover=self.full_cover_data, playing=self.playback_state == "playing"
+            cover=self.full_cover_data,
+            playing=self.playback_state == "playing",
+            volume=self.window.volumeSlider.value(),
         )
         if self.away_from_music:
             state.title = w.currentTrackLabel.text()
@@ -7135,12 +8000,13 @@ class MusicHive:
         rows = self.play_order.upcoming_rows()
         guests = self.play_order.upcoming_guests()
         waiting = self.play_order.upcoming_placeholders()
+        uids = self.play_order.upcoming_uids()  # for the host's remove buttons
         state.guest = guests[0] if guests else ""
-        for row, guest, coming in list(zip(rows, guests, waiting))[1:]:
+        for row, guest, coming, uid in list(zip(rows, guests, waiting, uids))[1:]:
             if coming is not None:  # still on its way from the server
                 state.upcoming.append({
                     "title": coming.title, "artist": coming.artist, "guest": guest,
-                    "cover": "", "note": tr("fetching…"),
+                    "cover": "", "note": tr("fetching…"), "uid": uid,
                 })
                 continue
             song = self.library_model.info(row)
@@ -7151,16 +8017,30 @@ class MusicHive:
                 "artist": song.artist,
                 "guest": guest,
                 "cover": f"cover/library-{song.cover_key}" if song.cover_key else "",
+                "uid": uid,
             })
         return state
 
-    def party_songs(self) -> list[tuple[int, str, str, str, str | None]]:
-        """Every song of the library, for the guests' search."""
+    def party_songs(self) -> list[PartySong]:
+        """Every song of the library, for the guests' search and Browse tab."""
         model = self.library_model
+        index = self.search_index()  # all of each song's tags, as the Songs tab searches
         songs = []
         for row in range(model.rowCount()):
             info = model.info(row)
-            songs.append((row, info.title, info.artist, info.album, info.cover_key))
+            songs.append(PartySong(
+                row=row,
+                title=info.title,
+                artist=info.artist,
+                album_artist=info.album_artist,
+                album=info.album,
+                genre=info.genre,
+                year=info.year,
+                disc=info.disc_number or 0,
+                track=info.track_number or 0,
+                cover=info.cover_key,
+                search=index[row] if row < len(index) else "",
+            ))
         return songs
 
     def party_queue_song(self, row: int, guest: str) -> str:
@@ -7168,21 +8048,26 @@ class MusicHive:
         info = self.library_model.info(row)
         if info is None or not 0 <= row < len(self.tracks):
             raise PartyError(tr("That song is no longer there. Search again."))
+        if not guest:  # the phone remote: the user's own song, as Add to queue does it
+            self.queue_tracks([row])
+            return tr("Added {title} to the queue").format(title=info.title)
         if self.station_id is not None or self.episode_id is not None:
             raise PartyError(tr("Songs can be added once music from the library plays again."))
         if self.server_song is not None:
             # The library's song waits meanwhile; the guest's song queues behind it.
             if self.play_order.current_row < 0:
                 raise PartyError(tr("Songs can be added once music from the library plays again."))
-            self.play_order.add_to_queue(row, guest)
+            self.play_order.add_party_song(row, guest)
         elif self.current_index < 0:
             self.play_order.start_at(row, self.play_source_rows())
             self.play_index(row)
             self.play_order.set_current_guest(guest)
         else:
-            self.play_order.add_to_queue(row, guest)
+            self.play_order.add_party_song(row, guest)
         self.refresh_upcoming(keep_scroll=True)
         self.show_status(tr("{name} added {title}").format(name=guest, title=info.title))
+        if guest != tr("Auto-DJ"):
+            self.party_seeds.append(Seed(info.artist, info.title, info.genre))
         return tr("Added {title} to the queue").format(title=info.title)
 
     def setup_sleep_timer(self) -> None:
@@ -7388,6 +8273,8 @@ class MusicHive:
 
     def on_track_started(self, track: Path) -> None:
         self.apply_sound_presets(track)
+        self.note_party_song()
+        self.note_listening()
         if self.station_id is not None:
             self.show_station_info()
         elif self.episode_id is not None:

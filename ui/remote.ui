@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>remoteWindow</class>
+ <widget class="QDialog" name="remoteWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>420</width>
+    <height>640</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Phone Remote</string>
+  </property>
+  <layout class="QVBoxLayout" name="remoteLayout">
+   <property name="spacing">
+    <number>12</number>
+   </property>
+   <property name="leftMargin">
+    <number>24</number>
+   </property>
+   <property name="topMargin">
+    <number>24</number>
+   </property>
+   <property name="rightMargin">
+    <number>24</number>
+   </property>
+   <property name="bottomMargin">
+    <number>20</number>
+   </property>
+   <item>
+    <widget class="QLabel" name="remoteTitle">
+     <property name="text">
+      <string>&lt;h2&gt;Phone Remote&lt;/h2&gt;</string>
+     </property>
+     <property name="textFormat">
+      <enum>Qt::TextFormat::RichText</enum>
+     </property>
+     <property name="alignment">
+      <set>Qt::AlignmentFlag::AlignCenter</set>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="remoteIntro">
+     <property name="styleSheet">
+      <string notr="true">color: rgba(255, 255, 255, 170);</string>
+     </property>
+     <property name="text">
+      <string>Scan this code with your phone on the same Wi-Fi, then enter the PIN: you can play, pause, skip, change the volume, search and queue songs from there.</string>
+     </property>
+     <property name="alignment">
+      <set>Qt::AlignmentFlag::AlignCenter</set>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="remoteQrImage">
+     <property name="minimumSize">
+      <size>
+       <width>280</width>
+       <height>280</height>
+      </size>
+     </property>
+     <property name="alignment">
+      <set>Qt::AlignmentFlag::AlignCenter</set>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="remoteNoQr">
+     <property name="styleSheet">
+      <string notr="true">color: rgba(255, 255, 255, 170);</string>
+     </property>
+     <property name="text">
+      <string>The QR code needs the segno package. Type the address below into your phone's browser.</string>
+     </property>
+     <property name="alignment">
+      <set>Qt::AlignmentFlag::AlignCenter</set>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="remoteAddressRow">
+     <property name="spacing">
+      <number>8</number>
+     </property>
+     <item>
+      <widget class="QLabel" name="remoteAddress">
+       <property name="text">
+        <string notr="true">http://…</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignmentFlag::AlignCenter</set>
+       </property>
+       <property name="textInteractionFlags">
+        <set>Qt::TextInteractionFlag::TextSelectableByMouse</set>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QToolButton" name="remoteCopyAddress">
+       <property name="toolTip">
+        <string>Copy the address</string>
+       </property>
+       <property name="styleSheet">
+        <string notr="true">QToolButton { border-radius: 14px; min-width: 28px; min-height: 28px; }</string>
+       </property>
+       <property name="icon">
+        <iconset>
+         <normaloff>../assets/clipboard-copy.svg</normaloff>../assets/clipboard-copy.svg</iconset>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="remotePinRow">
+     <item>
+      <widget class="QLabel" name="remotePinLabel">
+       <property name="text">
+        <string>PIN:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLineEdit" name="remotePin">
+       <property name="maximumSize">
+        <size>
+         <width>110</width>
+         <height>16777215</height>
+        </size>
+       </property>
+       <property name="maxLength">
+        <number>8</number>
+       </property>
+       <property name="placeholderText">
+        <string>4 to 8 digits</string>
+       </property>
+       <property name="toolTip">
+        <string>The same PIN as Party Mode's host PIN.</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="remotePinSpacer">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>0</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QLabel" name="remotePinHint">
+     <property name="styleSheet">
+      <string notr="true">color: rgba(255, 255, 255, 170);</string>
+     </property>
+     <property name="text">
+      <string>Without a PIN the remote can't be unlocked. Five wrong PINs from one phone make it wait five minutes.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <spacer name="remoteSpacer">
+     <property name="orientation">
+      <enum>Qt::Orientation::Vertical</enum>
+     </property>
+     <property name="sizeHint" stdset="0">
+      <size>
+       <width>20</width>
+       <height>0</height>
+      </size>
+     </property>
+    </spacer>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="remoteButtons">
+     <item>
+      <widget class="QPushButton" name="remoteStop">
+       <property name="text">
+        <string>Stop the Remote</string>
+       </property>
+       <property name="styleSheet">
+        <string notr="true">QPushButton { border-radius: 14px; padding: 6px 16px; }</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="remoteButtonSpacer">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>0</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="remoteClose">
+       <property name="text">
+        <string>Keep Running</string>
+       </property>
+       <property name="toolTip">
+        <string>Close this window. The remote keeps working, and Playback → Phone Remote opens it again.</string>
+       </property>
+       <property name="styleSheet">
+        <string notr="true">QPushButton { border-radius: 14px; padding: 6px 16px; }</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

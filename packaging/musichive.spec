@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.9.1
+Version:        1.10.0
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -26,6 +26,8 @@ Recommends:     gstreamer1-plugins-ugly-free
 Recommends:     python3-pychromecast
 # The QR code guests scan in Party Mode (they can type the address without it).
 Recommends:     python3-segno
+# Romaji under Japanese lyrics.
+Recommends:     python3-pykakasi
 # For casting the visualiser and lyrics to a DLNA TV (H.264 video).
 Recommends:     gstreamer1-plugin-openh264
 # For ejecting and opening portable devices.
@@ -69,6 +71,24 @@ install -Dm644 packaging/musichive.desktop \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Sat Nov 28 2026 MusicHive - 1.10.0-1
+- Party Mode: a host PIN turns your phone into the party's remote (play, pause, skip, volume, removing songs)
+- Party guests can browse the whole library, sorted by artist, album artist, title, album, genre, year or decade, and search by genre
+- Party reactions: 🔥 💃 🕺 💩 👍 👎 float up over the visualiser, on the TV and on every phone
+- An Auto-DJ keeps a party's queue going with songs like the guests' picks, from the library first; it waits while a playlist plays
+- A party recap when it ends, with the songs that played kept as a playlist (a tickbox)
+- Guests' songs always go right after the playing song, ahead of a queued playlist
+- The Party Mode window scrolls
+- A Suggestions tab: songs that fit what you've been listening to, to queue or download, and a weekly "Discover" playlist
+- One search field next to the tabs searches the tab that is open
+- A # A–Z 歌 strip beside the lists jumps to a letter; Greek and Cyrillic names sort and jump under their Latin letter
+- The tag editor's Localised tab holds names written another way (such as in Latin letters), with a MusicBrainz lookup; searches, Subsonic, Find Duplicates and online lookups use them
+- Romaji under Japanese lyrics (with the pykakasi package)
+- A phone remote at home: Playback > Phone Remote
+- Songs played from the Subsonic server are scrobbled, and count for the library's own copy
+- An imported Rockbox scrobble log also counts its plays in the library
+- German for everything new
+
 * Fri Nov 27 2026 MusicHive - 1.9.1-1
 - Search results say where a song is: in your library, on the Subsonic server, or from Deezer and the like
 - Party guests aren't offered songs from the server or Deezer that the library already has, and a request for one queues the library's copy instead of downloading it

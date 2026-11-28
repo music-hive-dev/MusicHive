@@ -46,7 +46,7 @@
         <widget class="QLabel" name="aboutVersion">
          <property name="text">
           <string notr="true">&lt;h2&gt;MusicHive&lt;/h2&gt;
-&lt;p&gt;Version 1.9.1&lt;/p&gt;</string>
+&lt;p&gt;Version 1.10.0&lt;/p&gt;</string>
          </property>
          <property name="textFormat">
           <enum>Qt::TextFormat::RichText</enum>
@@ -70,7 +70,8 @@
 &lt;a href=&quot;https://pygobject.gnome.org&quot;&gt;PyGObject&lt;/a&gt;, LGPL-2.1&lt;br&gt;
 &lt;a href=&quot;https://github.com/quodlibet/mutagen&quot;&gt;Mutagen&lt;/a&gt;, GPL-2.0-or-later&lt;br&gt;
 &lt;a href=&quot;https://github.com/home-assistant-libs/pychromecast&quot;&gt;PyChromecast&lt;/a&gt;, MIT License&lt;br&gt;
-&lt;a href=&quot;https://github.com/heuer/segno&quot;&gt;segno&lt;/a&gt;, BSD-3-Clause
+&lt;a href=&quot;https://github.com/heuer/segno&quot;&gt;segno&lt;/a&gt;, BSD-3-Clause&lt;br&gt;
+&lt;a href=&quot;https://codeberg.org/miurahr/pykakasi&quot;&gt;pykakasi&lt;/a&gt;, GPL-3.0-or-later
 &lt;/p&gt;
 &lt;h3&gt;Artwork&lt;/h3&gt;
 &lt;p&gt;

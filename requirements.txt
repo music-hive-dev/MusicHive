@@ -3,3 +3,4 @@ mutagen>=1.47
 PyGObject>=3.50
 PyChromecast>=14
 segno>=1.5
+pykakasi>=2.2

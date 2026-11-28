@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QDialog
 
+from src import romaji
+from src.i18n import tr
 from src.number_field import NumberField
 
 SHADOW_KEY = "lyrics/shadow"
@@ -19,6 +21,7 @@ NO_LYRICS_HOLD_KEY = "lyrics/noLyricsHold"
 NO_LYRICS_FADE_KEY = "lyrics/noLyricsFade"
 SCALE_KEY = "lyrics/scaleWithWindow"
 COVER_COLOUR_KEY = "lyrics/coverColour"
+ROMAJI_KEY = "lyrics/romaji"
 
 
 @dataclass(frozen=True)
@@ -33,6 +36,7 @@ class LyricsSettings:
     no_lyrics_fade: float = 2.0  # seconds the fade takes
     scale_with_window: bool = False  # bigger lyrics in a bigger window (a TV, say)
     cover_colour: bool = False  # the lyrics in a striking colour of the playing cover
+    romaji: bool = True  # Japanese lyrics get each line in Latin letters under it
 
 
 def load_lyrics_settings(settings: QSettings) -> LyricsSettings:
@@ -52,6 +56,7 @@ def load_lyrics_settings(settings: QSettings) -> LyricsSettings:
         no_lyrics_fade=number(NO_LYRICS_FADE_KEY, d.no_lyrics_fade, 0.1, 600.0, float),
         scale_with_window=settings.value(SCALE_KEY, d.scale_with_window, type=bool),
         cover_colour=settings.value(COVER_COLOUR_KEY, d.cover_colour, type=bool),
+        romaji=settings.value(ROMAJI_KEY, d.romaji, type=bool),
     )
 
 
@@ -67,6 +72,7 @@ def save_lyrics_settings(settings: QSettings, style: LyricsSettings) -> None:
         (NO_LYRICS_FADE_KEY, style.no_lyrics_fade),
         (SCALE_KEY, style.scale_with_window),
         (COVER_COLOUR_KEY, style.cover_colour),
+        (ROMAJI_KEY, style.romaji),
     ):
         settings.setValue(key, value)
 
@@ -95,7 +101,7 @@ class LyricsSettingsTab:
             field.valueChanged.connect(lambda _value: self._changed())
         for checkbox in (
             d.lyricsShadow, d.lyricsShowNoLyrics, d.lyricsFadeNoLyrics, d.lyricsScale,
-            d.lyricsCoverColour,
+            d.lyricsCoverColour, d.lyricsRomaji,
         ):
             checkbox.toggled.connect(lambda _on: self._changed())
         d.lyricsReset.clicked.connect(lambda _checked=False: self._reset())
@@ -106,6 +112,10 @@ class LyricsSettingsTab:
         d.lyricsShadow.setChecked(style.shadow)
         d.lyricsScale.setChecked(style.scale_with_window)
         d.lyricsCoverColour.setChecked(style.cover_colour)
+        d.lyricsRomaji.setChecked(style.romaji)
+        if not romaji.available():  # without the package there is nothing to show
+            d.lyricsRomaji.setEnabled(False)
+            d.lyricsRomaji.setToolTip(tr("Needs the pykakasi package, which isn't installed."))
         self._blur.setValue(style.shadow_blur)
         self._distance.setValue(style.shadow_distance)
         self._strength.setValue(style.shadow_strength)
@@ -155,6 +165,7 @@ class LyricsSettingsTab:
             no_lyrics_fade=self._fade.value(),
             scale_with_window=d.lyricsScale.isChecked(),
             cover_colour=d.lyricsCoverColour.isChecked(),
+            romaji=d.lyricsRomaji.isChecked(),
         )
         save_lyrics_settings(self._settings, style)
         self._on_change(style)

@@ -341,3 +341,79 @@ def propose(
             ticked = not current or tag in TICKED_WHEN_DIFFERENT
             changes.append(Change(song.path, tag, current, value, ticked))
     return changes, len(songs) - len(matched)
+
+
+# ----- names in Latin letters (the tag editor's Localised tab) -----
+
+
+def is_latin(text: str) -> bool:
+    """Whether every letter of `text` is a Latin one ("Miracle Musical", "Ärzte")."""
+    letters = [char for char in text if char.isalpha()]
+    return bool(letters) and all(unicodedata.name(char, "").startswith("LATIN") for char in letters)
+
+
+def _same_name(first: str, second: str) -> bool:
+    def plain(text: str) -> str:
+        return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+
+    return plain(first) == plain(second)
+
+
+def _latin_of(entry: dict, wanted: str) -> str:
+    """The Latin way of writing a MusicBrainz entry (artist, release group or
+    recording) that is `wanted`: its own name if that is Latin, else its Latin alias
+    (the language's own romanisation first), else its sort name. "" if none."""
+    name = entry.get("name") or entry.get("title") or ""
+    aliases = entry.get("aliases") or []
+    if not (_same_name(name, wanted) or any(_same_name(a.get("name", ""), wanted) for a in aliases)):
+        return ""  # another entry that only looks alike
+    if is_latin(name) and not _same_name(name, wanted):
+        return name
+    latin = [a for a in aliases if is_latin(a.get("name", "")) and not _same_name(a.get("name", ""), wanted)]
+    for preferred in (
+        lambda a: (a.get("locale") or "").endswith("Latn"),  # "ja-Latn": romanised Japanese
+        lambda a: a.get("primary") and (a.get("locale") or "").startswith("en"),
+        lambda a: True,
+    ):
+        for alias in latin:
+            if preferred(alias):
+                return alias["name"]
+    sort_name = entry.get("sort-name") or ""
+    return sort_name if is_latin(sort_name) and not _same_name(sort_name, wanted) else ""
+
+
+def find_latin_names(
+    artist: str, album: str, title: str, cancel: threading.Event | None = None
+) -> dict[str, str]:
+    """Names written in Latin letters, from MusicBrainz, for those of `artist`, `album`
+    and `title` that aren't: {"artist": …, "album": …, "title": …}, only those found.
+    Raises MusicBrainzError."""
+    def escape(text: str) -> str:
+        return LUCENE_SPECIAL.sub(r"\\\1", text)
+
+    found: dict[str, str] = {}
+    if artist and not is_latin(artist):
+        answer = _get("artist", {"query": f'artist:"{escape(artist)}" OR alias:"{escape(artist)}"', "limit": "5"}, cancel)
+        for entry in (answer or {}).get("artists", []):
+            latin = _latin_of(entry, artist)
+            if latin:
+                found["artist"] = latin
+                break
+    by_artist = f' AND artist:"{escape(artist)}"' if artist else ""
+    if album and not is_latin(album):
+        answer = _get(
+            "release-group", {"query": f'releasegroup:"{escape(album)}"{by_artist}', "limit": "5"}, cancel
+        )
+        for entry in (answer or {}).get("release-groups", []):
+            latin = _latin_of(entry, album)
+            if latin:
+                found["album"] = latin
+                break
+    if title and not is_latin(title):
+        answer = _get("recording", {"query": f'recording:"{escape(title)}"{by_artist}', "limit": "5"}, cancel)
+        for entry in (answer or {}).get("recordings", []):
+            latin = _latin_of(entry, title)
+            if latin:
+                found["title"] = latin
+                break
+    return found

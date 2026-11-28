@@ -831,6 +831,27 @@ QHeaderView::down-arrow {
     height: 10px;
 }
 
+/* The arrows that scroll the tabs when the window is too narrow for them. */
+QTabBar QToolButton {
+    background-color: #312d34;
+    border: none;
+    border-radius: 11px;
+    min-width: 22px;
+    max-width: 22px;
+    min-height: 22px;
+    max-height: 22px;
+    margin: 2px 1px;
+    padding: 0px;
+}
+
+QTabBar QToolButton:hover {
+    background-color: #433d47;
+}
+
+QTabBar QToolButton:disabled {
+    background-color: rgba(49, 45, 52, 110);
+}
+
 QTabBar QToolButton::left-arrow {
     image: url(assets:chevron-left.svg);
 }
@@ -1484,43 +1505,101 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
                </spacer>
               </item>
               <item>
-               <widget class="QLineEdit" name="lineEdit">
-                <property name="maximumSize">
-                 <size>
-                  <width>256</width>
-                  <height>16777215</height>
-                 </size>
-                </property>
+               <widget class="QWidget" name="tabSearchBox" native="true">
                 <property name="toolTip">
-                 <string>Search for song tags.</string>
+                 <string>Searches the tab that is open. MusicHive shows this box next to the tabs.</string>
                 </property>
-                <property name="styleSheet">
-                 <string notr="true">/* Global */
-QWidget {
+                <layout class="QHBoxLayout" name="tabSearchLayout">
+                 <property name="leftMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>6</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>0</number>
+                 </property>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit">
+                      <property name="maximumSize">
+                       <size>
+                        <width>256</width>
+                        <height>16777215</height>
+                       </size>
+                      </property>
+                      <property name="toolTip">
+                       <string>Search the tab that is open</string>
+                      </property>
+                      <property name="styleSheet">
+                       <string notr="true">/* The search field next to the tabs: a pill, and dimmed while a tab has nothing to search. */
+QLineEdit {
     color: #ffffff;
     font-family: &quot;Inter&quot;, sans-serif;
     font-size: 9pt;
+    background-color: #312d34;
     border: none;
+    /* Next to the tabs there is little height: a fixed one, with a radius of half
+       of it, keeps the pill (Qt draws a square box if the radius is too big). */
+    min-height: 26px;
+    max-height: 26px;
+    border-radius: 13px;
+    padding: 0px 12px;
+    placeholder-text-color: rgba(255, 255, 255, 170);
+}
+QLineEdit:focus {
+    background-color: #433d47;
+}
+QLineEdit:disabled {
+    background-color: rgba(49, 45, 52, 110);
+    color: rgba(255, 255, 255, 85);
+    placeholder-text-color: rgba(255, 255, 255, 85);
 }</string>
-                </property>
-                <property name="placeholderText">
-                 <string>Search…</string>
-                </property>
-                <property name="clearButtonEnabled">
-                 <bool>true</bool>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="QPushButton" name="pushButton">
-                <property name="text">
-                 <string/>
-                </property>
-                <property name="icon">
-                 <iconset>
-                  <normalon>../assets/search.svg</normalon>
-                 </iconset>
-                </property>
+                      </property>
+                      <property name="placeholderText">
+                       <string>Search…</string>
+                      </property>
+                      <property name="clearButtonEnabled">
+                       <bool>true</bool>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QPushButton" name="pushButton">
+                      <property name="toolTip">
+                       <string>Search</string>
+                      </property>
+                      <property name="styleSheet">
+                       <string notr="true">QPushButton {
+    background-color: #312d34;
+    border: none;
+    min-width: 26px;
+    max-width: 26px;
+    min-height: 26px;
+    max-height: 26px;
+    border-radius: 13px;
+    padding: 0px;
+}
+QPushButton:hover {
+    background-color: #433d47;
+}
+QPushButton:disabled {
+    background-color: rgba(49, 45, 52, 110);
+}</string>
+                      </property>
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normalon>../assets/search.svg</normalon>
+                       </iconset>
+                      </property>
+                     </widget>
+                    </item>
+                </layout>
                </widget>
               </item>
               <item>
@@ -1560,23 +1639,37 @@ QWidget {
              </layout>
             </item>
             <item>
-             <widget class="QTableView" name="libraryList">
-              <property name="dragEnabled">
-               <bool>false</bool>
+             <layout class="QHBoxLayout" name="songsListRow">
+              <property name="spacing">
+               <number>2</number>
               </property>
-              <property name="alternatingRowColors">
-               <bool>true</bool>
-              </property>
-              <property name="gridStyle">
-               <enum>Qt::PenStyle::NoPen</enum>
-              </property>
-              <attribute name="horizontalHeaderCascadingSectionResizes">
-               <bool>false</bool>
-              </attribute>
-              <attribute name="horizontalHeaderMinimumSectionSize">
-               <number>20</number>
-              </attribute>
-             </widget>
+              <item>
+                 <widget class="QTableView" name="libraryList">
+                  <property name="dragEnabled">
+                   <bool>false</bool>
+                  </property>
+                  <property name="alternatingRowColors">
+                   <bool>true</bool>
+                  </property>
+                  <property name="gridStyle">
+                   <enum>Qt::PenStyle::NoPen</enum>
+                  </property>
+                  <attribute name="horizontalHeaderCascadingSectionResizes">
+                   <bool>false</bool>
+                  </attribute>
+                  <attribute name="horizontalHeaderMinimumSectionSize">
+                   <number>20</number>
+                  </attribute>
+                 </widget>
+              </item>
+              <item>
+               <widget class="QWidget" name="songsLetters" native="true">
+                <property name="toolTip">
+                 <string>Jump to a letter</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
             </item>
            </layout>
           </item>
@@ -1940,11 +2033,25 @@ QWidget {
 </widget>
             </item>
             <item>
-             <widget class="QTableView" name="playlistSongList">
-              <attribute name="horizontalHeaderMinimumSectionSize">
-               <number>20</number>
-              </attribute>
-             </widget>
+             <layout class="QHBoxLayout" name="playlistListRow">
+              <property name="spacing">
+               <number>2</number>
+              </property>
+              <item>
+                 <widget class="QTableView" name="playlistSongList">
+                  <attribute name="horizontalHeaderMinimumSectionSize">
+                   <number>20</number>
+                  </attribute>
+                 </widget>
+              </item>
+              <item>
+               <widget class="QWidget" name="playlistLetters" native="true">
+                <property name="toolTip">
+                 <string>Jump to a letter</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
             </item>
            </layout>
           </item>
@@ -2001,17 +2108,31 @@ QWidget {
              </widget>
             </item>
             <item>
-             <widget class="QListView" name="artistFilterList">
-              <property name="maximumSize">
-               <size>
-                <width>256</width>
-                <height>16777215</height>
-               </size>
+             <layout class="QHBoxLayout" name="artistListRow">
+              <property name="spacing">
+               <number>2</number>
               </property>
-              <property name="alternatingRowColors">
-               <bool>true</bool>
-              </property>
-             </widget>
+              <item>
+                 <widget class="QListView" name="artistFilterList">
+                  <property name="maximumSize">
+                   <size>
+                    <width>256</width>
+                    <height>16777215</height>
+                   </size>
+                  </property>
+                  <property name="alternatingRowColors">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+              </item>
+              <item>
+               <widget class="QWidget" name="artistLetters" native="true">
+                <property name="toolTip">
+                 <string>Jump to a letter</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
             </item>
            </layout>
           </item>
@@ -2288,17 +2409,31 @@ QWidget {
              </widget>
             </item>
             <item>
-             <widget class="QListView" name="albumFilterList">
-              <property name="maximumSize">
-               <size>
-                <width>256</width>
-                <height>16777215</height>
-               </size>
+             <layout class="QHBoxLayout" name="albumListRow">
+              <property name="spacing">
+               <number>2</number>
               </property>
-              <property name="alternatingRowColors">
-               <bool>true</bool>
-              </property>
-             </widget>
+              <item>
+                 <widget class="QListView" name="albumFilterList">
+                  <property name="maximumSize">
+                   <size>
+                    <width>256</width>
+                    <height>16777215</height>
+                   </size>
+                  </property>
+                  <property name="alternatingRowColors">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+              </item>
+              <item>
+               <widget class="QWidget" name="albumLetters" native="true">
+                <property name="toolTip">
+                 <string>Jump to a letter</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
             </item>
            </layout>
           </item>
@@ -2529,11 +2664,190 @@ QWidget {
        </attribute>
        <layout class="QVBoxLayout" name="historyTabLayout">
         <item>
-         <widget class="QTableView" name="historyList">
-          <attribute name="horizontalHeaderMinimumSectionSize">
-           <number>20</number>
-          </attribute>
+         <layout class="QHBoxLayout" name="historyListRow">
+          <property name="spacing">
+           <number>2</number>
+          </property>
+          <item>
+             <widget class="QTableView" name="historyList">
+              <attribute name="horizontalHeaderMinimumSectionSize">
+               <number>20</number>
+              </attribute>
+             </widget>
+          </item>
+          <item>
+           <widget class="QWidget" name="historyLetters" native="true">
+            <property name="toolTip">
+             <string>Jump to a letter</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="suggestionsTab">
+       <attribute name="icon">
+        <iconset>
+         <normalon>../assets/bot.svg</normalon>
+        </iconset>
+       </attribute>
+       <attribute name="title">
+        <string>Suggestions</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="suggestionsLayout">
+        <item>
+         <layout class="QHBoxLayout" name="suggestionsTop">
+          <item>
+           <widget class="QLabel" name="suggestionsIntro">
+            <property name="styleSheet">
+             <string notr="true">color: rgba(255, 255, 255, 170);</string>
+            </property>
+            <property name="text">
+             <string>Songs that fit what you've been listening to. Songs from your library go straight into the queue; songs from the Subsonic server or Deezer are downloaded first, if you want them.</string>
+            </property>
+            <property name="wordWrap">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QCheckBox" name="suggestionsWeekly">
+            <property name="text">
+             <string>Weekly “Discover” playlist</string>
+            </property>
+            <property name="toolTip">
+             <string>Every week, on Monday or the first day MusicHive is open after it, a playlist called “Discover” gets songs from your library that fit what you played that week. Songs from the Subsonic server or Deezer that would fit are listed in its description.</string>
+            </property>
+            <property name="checked">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="suggestionsRefresh">
+            <property name="toolTip">
+             <string>Look for other songs</string>
+            </property>
+            <property name="text">
+             <string>Suggest Others</string>
+            </property>
+            <property name="icon">
+             <iconset>
+              <normalon>../assets/refresh-cw.svg</normalon>
+             </iconset>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <widget class="QListWidget" name="suggestionsList">
+          <property name="toolTip">
+           <string>Double-click a song to queue it, or to download a song you don't have yet. Right-click for more.</string>
+          </property>
+          <property name="alternatingRowColors">
+           <bool>true</bool>
+          </property>
+          <property name="selectionMode">
+           <enum>QAbstractItemView::SelectionMode::ExtendedSelection</enum>
+          </property>
+          <property name="horizontalScrollBarPolicy">
+           <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
+          </property>
+          <property name="iconSize">
+           <size>
+            <width>48</width>
+            <height>48</height>
+           </size>
+          </property>
+          <property name="contextMenuPolicy">
+           <enum>Qt::ContextMenuPolicy::CustomContextMenu</enum>
+          </property>
          </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="suggestionsActions">
+          <item>
+           <widget class="QPushButton" name="suggestionsPlayNext">
+            <property name="toolTip">
+             <string>Play the chosen songs right after this one</string>
+            </property>
+            <property name="text">
+             <string>Play Next</string>
+            </property>
+            <property name="icon">
+             <iconset>
+              <normalon>../assets/list-start.svg</normalon>
+             </iconset>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="suggestionsQueue">
+            <property name="toolTip">
+             <string>Add the chosen songs to the queue</string>
+            </property>
+            <property name="text">
+             <string>Add to Queue</string>
+            </property>
+            <property name="icon">
+             <iconset>
+              <normalon>../assets/list-end.svg</normalon>
+             </iconset>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="suggestionsDownload">
+            <property name="toolTip">
+             <string>Download the chosen songs from the Subsonic server into the library, then add them to the queue</string>
+            </property>
+            <property name="text">
+             <string>Download</string>
+            </property>
+            <property name="icon">
+             <iconset>
+              <normalon>../assets/download.svg</normalon>
+             </iconset>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QPushButton" name="suggestionsDismiss">
+            <property name="toolTip">
+             <string>Don't suggest these songs again for now</string>
+            </property>
+            <property name="text">
+             <string>Not This One</string>
+            </property>
+            <property name="icon">
+             <iconset>
+              <normalon>../assets/circle-x.svg</normalon>
+             </iconset>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="suggestionsStatus">
+            <property name="styleSheet">
+             <string notr="true">color: rgba(255, 255, 255, 170);</string>
+            </property>
+            <property name="text">
+             <string notr="true"/>
+            </property>
+            <property name="alignment">
+             <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+            </property>
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Ignored" vsizetype="Preferred">
+              <horstretch>1</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+           </widget>
+          </item>
+         </layout>
         </item>
        </layout>
       </widget>
@@ -2578,6 +2892,9 @@ QWidget {
           </item>
           <item>
            <widget class="QLineEdit" name="radioSearch">
+            <property name="visible">
+             <bool>false</bool>
+            </property>
             <property name="placeholderText">
              <string>Search stations by name, or paste a stream address</string>
             </property>
@@ -2651,6 +2968,9 @@ QWidget {
           </item>
           <item>
            <widget class="QPushButton" name="radioSearchButton">
+            <property name="visible">
+             <bool>false</bool>
+            </property>
             <property name="sizePolicy">
              <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
               <horstretch>0</horstretch>
@@ -3219,6 +3539,9 @@ QWidget {
           </item>
           <item>
            <widget class="QLineEdit" name="podcastSearch">
+            <property name="visible">
+             <bool>false</bool>
+            </property>
             <property name="placeholderText">
              <string>Search Apple Podcasts, or paste the address of a feed</string>
             </property>
@@ -3229,6 +3552,9 @@ QWidget {
           </item>
           <item>
            <widget class="QPushButton" name="podcastSearchButton">
+            <property name="visible">
+             <bool>false</bool>
+            </property>
             <property name="sizePolicy">
              <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
               <horstretch>0</horstretch>
@@ -3885,6 +4211,9 @@ QWidget {
               </item>
               <item>
                <widget class="QLineEdit" name="subsonicSearch">
+                <property name="visible">
+                 <bool>false</bool>
+                </property>
                 <property name="placeholderText">
                  <string>Search for songs and albums on your server</string>
                 </property>
@@ -3895,6 +4224,9 @@ QWidget {
               </item>
               <item>
                <widget class="QPushButton" name="subsonicSearchButton">
+                <property name="visible">
+                 <bool>false</bool>
+                </property>
                 <property name="toolTip">
                  <string>Search the server</string>
                 </property>
@@ -4543,6 +4875,7 @@ QWidget {
     <addaction name="separator"/>
     <addaction name="actionCastWindow"/>
     <addaction name="actionPartyMode"/>
+    <addaction name="actionPhoneRemote"/>
     <addaction name="menuSleepTimer"/>
    </widget>
    <widget class="QMenu" name="menuHelp">
@@ -6111,6 +6444,21 @@ QWidget {
    </property>
    <property name="toolTip">
     <string>Play on a TV or speaker, or in a web browser</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="actionPhoneRemote">
+   <property name="icon">
+    <iconset>
+     <normaloff>../assets/monitor-smartphone.svg</normaloff>../assets/monitor-smartphone.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Phone Remote…</string>
+   </property>
+   <property name="toolTip">
+    <string>Control MusicHive from your phone</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>

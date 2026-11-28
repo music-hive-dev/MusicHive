@@ -51,7 +51,7 @@ from src.online_search import (
     lyrics_state,
     pick_lyrics,
 )
-from src.track_metadata import TagChanges, TrackInfo, read_track_info, write_tag_changes
+from src.track_metadata import LATIN_TAGS, TagChanges, TrackInfo, read_track_info, write_tag_changes
 
 URL_KEY = "subsonic/url"
 USER_KEY = "subsonic/user"
@@ -141,6 +141,11 @@ _REMASTER = re.compile(
 )
 # Only the first artist counts: "A, B", "A & B", "A feat. B" and "A x B" match "A".
 _MORE_ARTISTS = re.compile(r"\s*(?:,|;|&|\bfeat\.?\s|\bft\.?\s|\bfeaturing\s|\swith\s|\sx\s).*$", re.IGNORECASE)
+
+
+def artist_key(artist: str) -> str:
+    """The first artist, made to match wherever it comes from (see match_key)."""
+    return track_key(_MORE_ARTISTS.sub("", artist) or artist, "")
 
 
 def match_key(artist: str, title: str) -> str:
@@ -411,6 +416,15 @@ def _add_lyrics(path: Path, info: TrackInfo, extras: ImportExtras) -> None:
     if existing is not None or known_instrumental(has_lyrics):
         return
     found = find_lyrics(info.artist, info.title, info.album, (info.duration_ms or 0) / 1000)
+    if not found:  # the names written another way (the Localised tab), if it has them
+        other = {name: info.tags.get(tag, "") for name, tag in LATIN_TAGS.items()}
+        if any(other.values()):
+            found = find_lyrics(
+                other["artist"] or other["albumartist"] or info.artist,
+                other["title"] or info.title,
+                other["album"] or info.album,
+                (info.duration_ms or 0) / 1000,
+            )
     if is_instrumental(found):
         write_tag_changes(path, TagChanges({HAS_LYRICS_TAG: "false"}))
         return
@@ -570,13 +584,24 @@ class SubsonicService(QObject):
 
         self._pool.start(_Task(work))
 
-    def search(self, text: str) -> int:
+    def search(self, text: str, also: list[str] | None = None) -> int:
+        """Search the server for `text`, and for each of `also` (the same names
+        written another way, as the library knows them): one list, each song once."""
         self._request += 1
         request, client = self._request, self.client
+        others = [other for other in (also or []) if other.strip() and other != text]
 
         def work() -> None:
             try:
                 songs, albums = client.search(text)
+                seen_songs = {song.id for song in songs}
+                seen_albums = {album.id for album in albums}
+                for other in others:
+                    more_songs, more_albums = client.search(other)
+                    songs += [s for s in more_songs if s.id not in seen_songs]
+                    albums += [a for a in more_albums if a.id not in seen_albums]
+                    seen_songs.update(s.id for s in more_songs)
+                    seen_albums.update(a.id for a in more_albums)
                 self._signals.searched.emit(request, songs, albums, "")
             except SubsonicError as error:
                 self._signals.searched.emit(request, [], [], str(error))

@@ -19,7 +19,7 @@ import csv
 import re
 import unicodedata
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, QUrl, Qt
@@ -40,7 +40,7 @@ from src.lastfm_dialog import load_dialog
 from src.library_db import LibraryInfo
 from src.number_field import NumberField
 from src.tag_writer import TagJob, TagWriter
-from src.track_metadata import TagChanges, TrackInfo, read_track_details
+from src.track_metadata import LATIN_TAGS, TagChanges, TrackInfo, read_track_details
 
 SKIP_TAG = "musichivenotduplicate"  # "true": this song is not a copy of another
 SETTINGS_PREFIX = "findDuplicates/"
@@ -107,6 +107,7 @@ class Copy:
     path: Path
     info: TrackInfo
     skipped: bool
+    latin: dict[str, str] = field(default_factory=dict)  # its Localised tags, if any
 
     @property
     def lossless(self) -> bool:
@@ -173,18 +174,52 @@ def _by_length(members: list[Copy], within_ms: int) -> list[list[Copy]]:
     return runs
 
 
+def _keys(copy: Copy, options: Options) -> list[tuple]:
+    """What a copy is compared by: its artist, title (and album), and the same written
+    another way if it has its Localised tags, so that ミラクルミュージカル and "Miracle
+    Musical" copies of a song meet."""
+    info, latin = copy.info, copy.latin
+    names = [(info.artist or info.album_artist or "", info.title or copy.path.stem, info.album or "")]
+    other = (
+        latin.get(LATIN_TAGS["artist"]) or latin.get(LATIN_TAGS["albumartist"]) or "",
+        latin.get(LATIN_TAGS["title"], ""),
+        latin.get(LATIN_TAGS["album"], ""),
+    )
+    if any(other):
+        own = names[0]
+        names.append((other[0] or own[0], other[1] or own[1], other[2] or own[2]))
+    keys = []
+    for artist_name, title_name, album_name in names:
+        artist = main_artist_key(artist_name)
+        title = title_key(title_name, options.ignore_notes)
+        if artist and title:
+            album = album_name.strip().casefold() if options.same_album else ""
+            keys.append((artist, title, album))
+    return keys
+
+
 def find_groups(copies: list[Copy], options: Options) -> list[Group]:
-    buckets: dict[tuple, list[Copy]] = {}
-    for copy in copies:
-        if copy.skipped and not options.include_skipped:
-            continue
-        info = copy.info
-        artist = main_artist_key(info.artist or info.album_artist or "")
-        title = title_key(info.title or copy.path.stem, options.ignore_notes)
-        if not artist or not title:
-            continue  # nothing to go by
-        album = (info.album or "").strip().casefold() if options.same_album else ""
-        buckets.setdefault((artist, title, album), []).append(copy)
+    # Copies sharing any key are one song: each key joins the copies it is found on.
+    kept = [c for c in copies if not (c.skipped and not options.include_skipped)]
+    parent = list(range(len(kept)))
+
+    def root(index: int) -> int:
+        while parent[index] != index:
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        return index
+
+    first_with: dict[tuple, int] = {}
+    for index, copy in enumerate(kept):
+        for key in _keys(copy, options):
+            if key in first_with:
+                parent[root(index)] = root(first_with[key])
+            else:
+                first_with[key] = index
+    buckets: dict[int, list[Copy]] = {}
+    for index, copy in enumerate(kept):
+        if _keys(copy, options):  # (a copy with nothing to go by stays alone)
+            buckets.setdefault(root(index), []).append(copy)
 
     groups = []
     for members in buckets.values():
@@ -325,7 +360,7 @@ class FindDuplicatesTool(QObject):
         chosen = self._selected_group()
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            marks = library_db.load_tag_values(library.db_path, [SKIP_TAG])
+            marks = library_db.load_tag_values(library.db_path, [SKIP_TAG, *LATIN_TAGS.values()])
             copies = []
             for path, info in pairs:
                 if info is None:
@@ -334,8 +369,10 @@ class FindDuplicatesTool(QObject):
                     rel_path = path.relative_to(library.root).as_posix()
                 except ValueError:
                     rel_path = str(path)
-                skipped = is_skipped(marks.get(rel_path, {}).get(SKIP_TAG, ""))
-                copies.append(Copy(path, info, skipped))
+                tags = marks.get(rel_path, {})
+                skipped = is_skipped(tags.get(SKIP_TAG, ""))
+                latin = {tag: tags[tag] for tag in LATIN_TAGS.values() if tags.get(tag)}
+                copies.append(Copy(path, info, skipped, latin))
             self._groups = find_groups(copies, self._options_chosen())
         except Exception as error:
             d.findDupesSummary.setText(tr("Cannot read this library: {error}").format(error=error))

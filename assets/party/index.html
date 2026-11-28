@@ -13,7 +13,8 @@
 <body>
   <header id="top">
     <img src="logo.svg" alt="" class="logo">
-    <span class="brand">MusicHive Party</span>
+    <span id="brand" class="brand">MusicHive Party</span>
+    <button id="hostButton" class="pill" data-text="host" hidden>Host</button>
     <button id="changeName" class="pill" data-text="changeName">Change name</button>
   </header>
 
@@ -27,17 +28,72 @@
         <div id="nowArtist" class="dimmed"></div>
         <div id="nowGuest" class="guest" hidden></div>
       </div>
+      <!-- Reactions to the playing song: they float up on the TV and every phone. -->
+      <div id="reactions">
+        <button class="react" data-emoji="🔥">🔥</button>
+        <button class="react" data-emoji="💃">💃</button>
+        <button class="react" data-emoji="🕺">🕺</button>
+        <button class="react" data-emoji="💩">💩</button>
+        <button class="react" data-emoji="👍">👍</button>
+        <button class="react" data-emoji="👎">👎</button>
+      </div>
       <div id="skip" hidden>
         <button id="voteSkip" class="pill accent" data-text="voteSkip">Vote to skip</button>
         <div id="votes" class="dimmed small"></div>
       </div>
+      <!-- Host mode, after the PIN: MusicHive's own buttons.
+           Lucide icons (ISC licence): skip-back, play, pause, skip-forward, volume-2 -->
+      <div id="hostBar" hidden>
+        <div class="host-buttons">
+          <button id="hostPrevious" class="round" aria-label="Previous">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/><path d="M3 20V4"/></svg>
+          </button>
+          <button id="hostPlayPause" class="round large" aria-label="Play or pause">
+            <svg class="play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg>
+            <svg class="pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></svg>
+          </button>
+          <button id="hostNext" class="round" aria-label="Next">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg>
+          </button>
+        </div>
+        <label class="volume-row">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
+          <input id="hostVolume" type="range" min="0" max="100" step="1" data-label="volume" aria-label="Volume">
+        </label>
+        <button id="leaveHost" class="pill" data-text="leaveHost">Leave host mode</button>
+      </div>
     </section>
 
     <section id="find">
-      <input id="search" type="search" autocomplete="off" enterkeyhint="search"
-             data-placeholder="search" placeholder="Search for a song, artist or album">
-      <ul id="results" class="songs"></ul>
-      <div id="noResults" class="dimmed empty" data-text="noResults" hidden>Nothing found</div>
+      <div id="tabs" role="tablist">
+        <button id="searchTab" class="tab on" role="tab" data-text="searchTab">Search</button>
+        <button id="browseTab" class="tab" role="tab" data-text="browseTab">Browse</button>
+      </div>
+      <div id="searchPage">
+        <input id="search" type="search" autocomplete="off" enterkeyhint="search"
+               data-placeholder="searchGenre" placeholder="Search for a song, artist, album or genre">
+        <ul id="results" class="songs"></ul>
+        <div id="noResults" class="dimmed empty" data-text="noResults" hidden>Nothing found</div>
+      </div>
+      <!-- The whole library, A to Z by artist; more comes as the guest scrolls. -->
+      <div id="browsePage" hidden>
+        <div class="browse-options">
+          <select id="sort" data-label="sortBy" aria-label="Sort by">
+            <option value="artist" data-text="sortArtist">Artist</option>
+            <option value="albumartist" data-text="sortAlbumArtist">Album artist</option>
+            <option value="title" data-text="sortTitle">Title</option>
+            <option value="album" data-text="sortAlbum">Album</option>
+            <option value="genre" data-text="sortGenre">Genre</option>
+            <option value="year" data-text="sortYear">Year</option>
+            <option value="decade" data-text="sortDecade">Decade</option>
+          </select>
+          <select id="genre" aria-label="Genre">
+            <option value="" data-text="allGenres">All genres</option>
+          </select>
+        </div>
+        <ul id="library" class="songs"></ul>
+        <div id="moreLibrary" class="dimmed empty">…</div>
+      </div>
     </section>
 
     <section id="next">
@@ -61,10 +117,26 @@
     </form>
   </div>
 
+  <div id="pinDialog" class="overlay" hidden>
+    <form id="pinForm" class="card dialog">
+      <img src="logo.svg" alt="" class="dialog-logo">
+      <h1 data-text="host">Host</h1>
+      <p id="pinAsk" class="dimmed" data-text="hostAskPin">Enter the host PIN from MusicHive's Party Mode window.</p>
+      <input id="pinInput" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off"
+             data-placeholder="pinPlaceholder" placeholder="PIN" required>
+      <button type="submit" class="pill accent wide" data-text="unlock">Unlock</button>
+      <button type="button" id="pinCancel" class="pill wide second" data-text="cancel">Cancel</button>
+    </form>
+  </div>
+
   <div id="endedScreen" class="overlay" hidden>
     <div class="card dialog">
       <img src="logo.svg" alt="" class="dialog-logo">
       <p data-text="ended">The party has ended. Thanks for coming!</p>
+      <div id="recap" hidden>
+        <h1 data-text="recapTitle">How the party went</h1>
+        <ul id="recapLines"></ul>
+      </div>
     </div>
   </div>
 

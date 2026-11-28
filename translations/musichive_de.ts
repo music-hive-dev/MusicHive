@@ -4,7 +4,7 @@
 <context>
     <name></name>
     <message>
-        <location filename="../main.py" line="+357"/>
+        <location filename="../main.py" line="+428"/>
         <source>Repeat off</source>
         <translation>Wiederholen aus</translation>
     </message>
@@ -21,10 +21,11 @@
     <message>
         <location line="+46"/>
         <location filename="../src/check_covers.py" line="+890"/>
-        <location filename="../src/check_tags.py" line="+879"/>
-        <location filename="../src/find_duplicates.py" line="+544"/>
+        <location filename="../src/check_tags.py" line="+898"/>
+        <location filename="../src/find_duplicates.py" line="+581"/>
         <location filename="../src/musicbrainz_dialog.py" line="+41"/>
-        <location filename="../src/track_list.py" line="+118"/>
+        <location filename="../src/party.py" line="+531"/>
+        <location filename="../src/track_list.py" line="+119"/>
         <source>Artist</source>
         <translation>Künstler</translation>
     </message>
@@ -32,6 +33,7 @@
         <location line="+1"/>
         <location filename="../src/find_duplicates.py" line="+0"/>
         <location filename="../src/musicbrainz_dialog.py" line="-1"/>
+        <location filename="../src/party.py" line="+2"/>
         <location filename="../src/track_list.py" line="-6"/>
         <location filename="../src/type_ahead.py" line="+21"/>
         <source>Title</source>
@@ -43,6 +45,7 @@
         <location filename="../src/check_tags.py" line="+0"/>
         <location filename="../src/find_duplicates.py" line="+0"/>
         <location filename="../src/musicbrainz_dialog.py" line="-7"/>
+        <location filename="../src/party.py" line="+1"/>
         <location filename="../src/track_list.py" line="+12"/>
         <source>Album</source>
         <translation>Album</translation>
@@ -50,6 +53,7 @@
     <message>
         <location line="+1"/>
         <location filename="../src/musicbrainz_dialog.py" line="+2"/>
+        <location filename="../src/party.py" line="+2"/>
         <location filename="../src/track_list.py" line="+6"/>
         <source>Year</source>
         <translation>Jahr</translation>
@@ -57,11 +61,13 @@
     <message>
         <location line="+1"/>
         <location filename="../src/musicbrainz_dialog.py" line="-1"/>
+        <location filename="../src/party.py" line="-4"/>
         <source>Album artist</source>
         <translation>Albumskünstler</translation>
     </message>
     <message>
         <location line="+1"/>
+        <location filename="../src/party.py" line="+3"/>
         <location filename="../src/track_list.py" line="+12"/>
         <source>Genre</source>
         <translation>Genre</translation>
@@ -98,17 +104,17 @@
     </message>
     <message>
         <location line="+0"/>
-        <location filename="../src/check_tags.py" line="-280"/>
+        <location filename="../src/check_tags.py" line="-282"/>
         <source> and </source>
         <translation> und </translation>
     </message>
     <message>
-        <location line="+493"/>
+        <location line="+494"/>
         <source>Set DISCORD_CLIENT_ID in main.py first</source>
         <translation>Setze zuerst DISCORD_CLIENT_ID in main.py</translation>
     </message>
     <message>
-        <location line="+225"/>
+        <location line="+231"/>
         <source>Edit this playlist&apos;s title, image and description</source>
         <translation>Titel, Bild und Beschreibung dieser Playlist bearbeiten</translation>
     </message>
@@ -128,7 +134,7 @@
         <translation>Noch keine Audiobibliothek</translation>
     </message>
     <message>
-        <location line="+82"/>
+        <location line="+85"/>
         <source>Click to choose an icon for this playlist</source>
         <translation>Klicken, um ein Symbol für diese Playlist zu wählen</translation>
     </message>
@@ -205,12 +211,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+60"/>
-        <location line="+1301"/>
+        <location line="+1368"/>
         <source>Text copied</source>
         <translation>Text kopiert</translation>
     </message>
     <message>
-        <location line="-1287"/>
+        <location line="-1354"/>
         <location line="+8"/>
         <source>Select some songs first</source>
         <translation>Wähle zuerst Lieder aus</translation>
@@ -243,13 +249,13 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="-6"/>
-        <location line="+1375"/>
+        <location line="+1442"/>
         <location line="+40"/>
         <source>The playing song cannot be removed</source>
         <translation>Das spielende Lied kann nicht entfernt werden</translation>
     </message>
     <message>
-        <location line="-1392"/>
+        <location line="-1459"/>
         <source>Export settings</source>
         <translation>Einstellungen exportieren</translation>
     </message>
@@ -346,7 +352,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Audiovisualisierer</translation>
     </message>
     <message>
-        <location line="+169"/>
+        <location line="+175"/>
         <source>Volume: {volume}%</source>
         <translation>Lautstärke: {volume}%</translation>
     </message>
@@ -361,13 +367,34 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Lautstärke: {volume}% – klicken zum Stummschalten</translation>
     </message>
     <message>
-        <location line="+379"/>
-        <location line="+3893"/>
+        <location line="+345"/>
+        <source>Cannot count the player&apos;s plays: {error}</source>
+        <translation>Die Wiedergaben des Players können nicht gezählt werden: {error}</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+11"/>
+        <source>Player log: %n play(s) counted in your library</source>
+        <translation>
+            <numerusform>Player-Log: %n Wiedergabe in deiner Audiobibliothek gezählt</numerusform>
+            <numerusform>Player-Log: %n Wiedergaben in deiner Audiobibliothek gezählt</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location line="+2"/>
+        <source>%n not in your library</source>
+        <translation>
+            <numerusform>%n nicht in deiner Audiobibliothek</numerusform>
+            <numerusform>%n nicht in deiner Audiobibliothek</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+81"/>
+        <location line="+3912"/>
         <source>Radio: {name}</source>
         <translation>Radio: {name}</translation>
     </message>
     <message>
-        <location line="-3873"/>
+        <location line="-3892"/>
         <source>Podcast</source>
         <translation>Podcast</translation>
     </message>
@@ -406,18 +433,18 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+52"/>
-        <location line="+283"/>
+        <location line="+284"/>
         <source>Save image…</source>
         <translation>Bild speichern…</translation>
     </message>
     <message>
-        <location line="-282"/>
-        <location line="+276"/>
+        <location line="-283"/>
+        <location line="+277"/>
         <source>Copy image</source>
         <translation>Bild kopieren</translation>
     </message>
     <message>
-        <location line="-270"/>
+        <location line="-271"/>
         <source>PNG image</source>
         <translation>PNG-Bild</translation>
     </message>
@@ -452,7 +479,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Nix spielt</translation>
     </message>
     <message>
-        <location line="+52"/>
+        <location line="+53"/>
         <source>Shuffle on</source>
         <translation>Mischen an</translation>
     </message>
@@ -485,12 +512,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="-184"/>
-        <location line="+1639"/>
+        <location line="+1658"/>
         <source>New playlist…</source>
         <translation>Neue Playlist…</translation>
     </message>
     <message>
-        <location line="-1632"/>
+        <location line="-1651"/>
         <source>Go to</source>
         <translation>Gehe zu</translation>
     </message>
@@ -518,42 +545,42 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     <message>
         <location line="+3"/>
         <location line="+620"/>
-        <location line="+990"/>
+        <location line="+1009"/>
         <source>Play next</source>
         <translation>Als Nächstes abspielen</translation>
     </message>
     <message>
-        <location line="-1609"/>
+        <location line="-1628"/>
         <location line="+620"/>
-        <location line="+993"/>
+        <location line="+1012"/>
         <source>Add to queue</source>
         <translation>Zur Warteschlange hinzufügen</translation>
     </message>
     <message>
-        <location line="-1612"/>
+        <location line="-1631"/>
         <source>Add to end of queue</source>
         <translation>Ans Ende der Warteschlange</translation>
     </message>
     <message>
         <location line="+6"/>
         <location line="+620"/>
-        <location line="+1000"/>
+        <location line="+1019"/>
         <source>Edit…</source>
         <translation>Bearbeiten…</translation>
     </message>
     <message>
-        <location line="-1618"/>
+        <location line="-1637"/>
         <location line="+159"/>
         <location line="+37"/>
         <location line="+424"/>
         <location line="+108"/>
-        <location line="+55"/>
-        <location line="+76"/>
+        <location line="+57"/>
+        <location line="+77"/>
         <source>Wait for the scan to finish</source>
         <translation>Warte, bis der Scan fertig ist</translation>
     </message>
     <message>
-        <location line="-856"/>
+        <location line="-859"/>
         <source>Show in File Manager</source>
         <translation>Im Dateimanager anzeigen</translation>
     </message>
@@ -599,12 +626,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <location line="+4"/>
         <location line="+92"/>
         <location line="+4"/>
-        <location line="+1461"/>
+        <location line="+1480"/>
         <source>Paste</source>
         <translation>Einfügen</translation>
     </message>
     <message>
-        <location line="-1553"/>
+        <location line="-1572"/>
         <location line="+93"/>
         <source>Select all</source>
         <translation>Alles auswählen</translation>
@@ -689,13 +716,13 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <location line="+46"/>
         <location line="+24"/>
         <location line="+402"/>
-        <location line="+1634"/>
-        <location line="+1575"/>
+        <location line="+1653"/>
+        <location line="+1994"/>
         <location filename="../src/check_covers.py" line="-772"/>
-        <location filename="../src/check_tags.py" line="-489"/>
-        <location filename="../src/library_groups.py" line="+31"/>
-        <location filename="../src/musicbrainz_dialog.py" line="+22"/>
-        <location filename="../src/subsonic_view.py" line="+170"/>
+        <location filename="../src/check_tags.py" line="-506"/>
+        <location filename="../src/library_groups.py" line="+32"/>
+        <location filename="../src/musicbrainz_dialog.py" line="+23"/>
+        <location filename="../src/subsonic_view.py" line="+175"/>
         <source>%n song(s)</source>
         <translation>
             <numerusform>%n Lied</numerusform>
@@ -703,7 +730,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         </translation>
     </message>
     <message>
-        <location line="-3631"/>
+        <location line="-4069"/>
         <source>Playing next: {what}</source>
         <translation>Als Nächstes: {what}</translation>
     </message>
@@ -783,12 +810,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+67"/>
-        <location line="+550"/>
+        <location line="+553"/>
         <source>That song is no longer in the library</source>
         <translation>Dieses Lied ist nicht mehr in der Audiobibliothek</translation>
     </message>
     <message>
-        <location line="-534"/>
+        <location line="-537"/>
         <source>Could not pass on the play counts: {error}</source>
         <translation>Die Wiedergabezahlen konnten nicht übertragen werden: {error}</translation>
     </message>
@@ -800,7 +827,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message numerus="yes">
         <location line="+54"/>
-        <location line="+346"/>
+        <location line="+349"/>
         <source>Saving tags of %n song(s)…</source>
         <translation>
             <numerusform>Speichere die Tags von %n Lied…</numerusform>
@@ -808,7 +835,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         </translation>
     </message>
     <message>
-        <location line="-343"/>
+        <location line="-346"/>
         <source>Tag editor: {what}</source>
         <translation>Tag-Editor: {what}</translation>
     </message>
@@ -823,7 +850,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Wähle zuerst in einer Tabelle die Lieder aus, die getaggt werden sollen</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+16"/>
         <source>Stop Auto-Tagging Genres</source>
         <translation>Genres auto-taggen stoppen</translation>
     </message>
@@ -844,12 +871,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+0"/>
-        <location line="+63"/>
+        <location line="+64"/>
         <source>The lookup stopped early: {error}</source>
         <translation>Die Suche wurde vorzeitig beendet: {error}</translation>
     </message>
     <message>
-        <location line="-59"/>
+        <location line="-60"/>
         <source>No genres were found for the selected songs</source>
         <translation>Für die ausgewählten Lieder wurden keine Genres gefunden</translation>
     </message>
@@ -880,7 +907,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Wähle zuerst in einer Tabelle die Lieder aus, für die Liedtexte gesucht werden sollen</translation>
     </message>
     <message>
-        <location line="+20"/>
+        <location line="+21"/>
         <source>Stop Finding Lyrics</source>
         <translation>Liedtexte finden stoppen</translation>
     </message>
@@ -896,8 +923,8 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+3"/>
-        <location filename="../src/tag_editor.py" line="+448"/>
-        <location line="+18"/>
+        <location filename="../src/tag_editor.py" line="+466"/>
+        <location line="+66"/>
         <location line="+19"/>
         <location line="+5"/>
         <source>Find lyrics</source>
@@ -951,13 +978,14 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <location line="+17"/>
         <location line="+18"/>
         <location line="+61"/>
-        <location filename="../src/subsonic_view.py" line="+89"/>
+        <location line="+2948"/>
+        <location filename="../src/subsonic_view.py" line="+97"/>
         <location line="+84"/>
         <source>Open a library first</source>
         <translation>Öffne zuerst eine Audiobibliothek</translation>
     </message>
     <message>
-        <location line="-174"/>
+        <location line="-3122"/>
         <source>Wait for the tags to finish saving</source>
         <translation>Warte, bis die Tags gespeichert sind</translation>
     </message>
@@ -973,20 +1001,20 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+3"/>
-        <location line="+619"/>
+        <location line="+635"/>
         <source>Wait for the synchronisation to finish</source>
         <translation>Warte, bis die Synchronisierung fertig ist</translation>
     </message>
     <message>
-        <location line="-614"/>
+        <location line="-630"/>
         <location line="+27"/>
-        <location line="+1753"/>
+        <location line="+1769"/>
         <location line="+28"/>
         <source>Cannot read library &apos;{name}&apos;: {error}</source>
         <translation>Audiobibliothek &apos;{name}&apos; kann nicht gelesen werden: {error}</translation>
     </message>
     <message>
-        <location line="-1670"/>
+        <location line="-1686"/>
         <source>Tag changes</source>
         <translation>Tag-Änderungen</translation>
     </message>
@@ -1077,7 +1105,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         </translation>
     </message>
     <message>
-        <location line="+330"/>
+        <location line="+346"/>
         <source>Could not open {folder}</source>
         <translation>{folder} konnte nicht geöffnet werden</translation>
     </message>
@@ -1134,7 +1162,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     <message>
         <location line="+4"/>
         <location line="+50"/>
-        <location line="+2887"/>
+        <location line="+3607"/>
         <location filename="../src/podcast_view.py" line="+349"/>
         <location line="+335"/>
         <location filename="../src/radio_view.py" line="-263"/>
@@ -1142,7 +1170,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Abspielen</translation>
     </message>
     <message>
-        <location line="-2934"/>
+        <location line="-3654"/>
         <source>Show</source>
         <translation>Anzeigen</translation>
     </message>
@@ -1347,7 +1375,7 @@ Die Playlisten darin bleiben erhalten, außerhalb jedes Ordners.</translation>
     <message>
         <location line="-22"/>
         <location filename="../src/playlist_dialog.py" line="+7"/>
-        <location filename="../src/tag_editor.py" line="-131"/>
+        <location filename="../src/tag_editor.py" line="-188"/>
         <source>That image could not be read.</source>
         <translation>Dieses Bild konnte nicht gelesen werden.</translation>
     </message>
@@ -1700,7 +1728,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>An die Seitenleiste angeheftet</translation>
     </message>
     <message>
-        <location line="+80"/>
+        <location line="+79"/>
         <source>Tuning in to {name}…</source>
         <translation>Schalte {name} ein…</translation>
     </message>
@@ -1751,12 +1779,13 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
     </message>
     <message>
         <location line="+61"/>
-        <location line="+581"/>
+        <location line="+1031"/>
+        <location line="+54"/>
         <source>Address copied</source>
         <translation>Adresse kopiert</translation>
     </message>
     <message>
-        <location line="-578"/>
+        <location line="-1082"/>
         <source>No TVs or speakers found yet.</source>
         <translation>Noch keine Fernseher oder Lautsprecher gefunden.</translation>
     </message>
@@ -1832,14 +1861,47 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
     </message>
     <message>
         <location line="+55"/>
-        <location filename="../src/party.py" line="+345"/>
+        <location filename="../src/party.py" line="-16"/>
         <location filename="../src/track_list.py" line="+571"/>
         <location line="+31"/>
         <source>added by {name}</source>
         <translation>hinzugefügt von {name}</translation>
     </message>
     <message>
-        <location line="+102"/>
+        <location line="+212"/>
+        <source>Looking for songs…</source>
+        <translation>Suche nach Liedern…</translation>
+    </message>
+    <message>
+        <location line="+60"/>
+        <source>Discover</source>
+        <translation>Entdecken</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Picked for you on {date}, from what you played the week before.</source>
+        <translation>Für dich ausgewählt am {date}, nach dem, was du in der Woche davor gehört hast.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Also worth downloading (Suggestions tab): {songs}</source>
+        <translation>Auch zum Herunterladen (Tab Vorschläge): {songs}</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Cannot save the Discover playlist: {error}</source>
+        <translation>Die Playlist „Entdecken“ kann nicht gespeichert werden: {error}</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+6"/>
+        <source>Your Discover playlist has %n new song(s)</source>
+        <translation>
+            <numerusform>Deine Playlist „Entdecken“ hat %n neues Lied</numerusform>
+            <numerusform>Deine Playlist „Entdecken“ hat %n neue Lieder</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+225"/>
         <source>Cannot save the password: {error}</source>
         <translation>Das Passwort kann nicht gespeichert werden: {error}</translation>
     </message>
@@ -1874,7 +1936,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>In MusicHive ist keine Audiobibliothek geöffnet.</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+20"/>
         <source>{name} asked for {title}; fetching it from the server…</source>
         <translation>{name} wünscht sich {title}; es wird vom Server geholt…</translation>
     </message>
@@ -1889,12 +1951,59 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>{title} wird geholt. Es kommt in die Warteschlange, sobald es da ist.</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="-378"/>
+        <location line="+390"/>
         <source>That song could not be fetched.</source>
         <translation>Das Lied konnte nicht geholt werden.</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="-7210"/>
+        <location line="+1"/>
+        <source>Search your songs…</source>
+        <translation>Deine Lieder durchsuchen…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Search this playlist…</source>
+        <translation>Diese Playlist durchsuchen…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Search artists and their songs…</source>
+        <translation>Künstler und ihre Lieder durchsuchen…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Search albums and their songs…</source>
+        <translation>Alben und ihre Lieder durchsuchen…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Search what you played…</source>
+        <translation>Durchsuchen, was du gehört hast…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Search stations, or paste a stream address…</source>
+        <translation>Sender suchen oder eine Stream-Adresse einfügen…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Search podcasts, or paste a feed address…</source>
+        <translation>Podcasts suchen oder eine Feed-Adresse einfügen…</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Search your Subsonic server…</source>
+        <translation>Deinen Subsonic-Server durchsuchen…</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Nothing to search here</source>
+        <translation>Hier gibt es nichts zu suchen</translation>
+    </message>
+    <message>
+        <location line="+7206"/>
         <source>{title} is in the queue</source>
         <translation>{title} ist in der Warteschlange</translation>
     </message>
@@ -1904,27 +2013,150 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>{title} wurde aus der Warteschlange genommen</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="+61"/>
         <source>Cannot start Party Mode</source>
         <translation>Der Partymodus kann nicht gestartet werden</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="+55"/>
+        <source>Party Mode is on: its host PIN works as a remote too</source>
+        <translation>Der Partymodus ist an: Seine Host-PIN funktioniert auch als Fernbedienung</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Cannot start the remote</source>
+        <translation>Die Fernbedienung kann nicht gestartet werden</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>The phone remote is off</source>
+        <translation>Die Handy-Fernbedienung ist aus</translation>
+    </message>
+    <message>
+        <location line="+7"/>
         <source>The party has ended</source>
         <translation>Die Party ist vorbei</translation>
     </message>
     <message>
+        <location line="+17"/>
+        <source>Party {date}</source>
+        <translation>Party {date}</translation>
+    </message>
+    <message>
         <location line="+6"/>
+        <source>The songs that played at the party.</source>
+        <translation>Die Lieder, die auf der Party gespielt wurden.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Cannot save the party&apos;s playlist: {error}</source>
+        <translation>Die Playlist der Party kann nicht gespeichert werden: {error}</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+12"/>
+        <source>%n song(s) played</source>
+        <translation>
+            <numerusform>%n Lied gespielt</numerusform>
+            <numerusform>%n Lieder gespielt</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location line="+1"/>
+        <source>%n minute(s) of party</source>
+        <translation>
+            <numerusform>%n Minute Party</numerusform>
+            <numerusform>%n Minuten Party</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location line="+2"/>
+        <source>%n guest(s) joined</source>
+        <translation>
+            <numerusform>%n Gast war dabei</numerusform>
+            <numerusform>%n Gäste waren dabei</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location line="+3"/>
+        <source>Top DJ: {name}, with %n song(s)</source>
+        <translation>
+            <numerusform>Top-DJ: {name}, mit %n Lied</numerusform>
+            <numerusform>Top-DJ: {name}, mit %n Liedern</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location filename="../src/party.py" line="+23"/>
+        <source>Most loved: {song}</source>
+        <translation>Am meisten gefeiert: {song}</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+3"/>
+        <source>Favourite reaction: {emoji} (%n time(s))</source>
+        <translation>
+            <numerusform>Lieblingsreaktion: {emoji} (%n-mal)</numerusform>
+            <numerusform>Lieblingsreaktion: {emoji} (%n-mal)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location line="+2"/>
+        <source>%n song(s) skipped by vote</source>
+        <translation>
+            <numerusform>%n Lied per Abstimmung übersprungen</numerusform>
+            <numerusform>%n Lieder per Abstimmung übersprungen</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The songs are kept as the playlist “{name}”.</source>
+        <translation>Die Lieder sind als Playlist „{name}“ gespeichert.</translation>
+    </message>
+    <message>
+        <location line="+76"/>
+        <location line="+201"/>
+        <source>Auto-DJ</source>
+        <translation>Auto-DJ</translation>
+    </message>
+    <message>
+        <location line="-190"/>
+        <source>Auto-DJ added {title}</source>
+        <translation>Auto-DJ hat {title} hinzugefügt</translation>
+    </message>
+    <message>
+        <location line="+12"/>
         <source>The code shows on the TV once you cast to it</source>
         <translation>Der Code erscheint auf dem Fernseher, sobald du darauf castest</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+16"/>
         <source>Scan to add songs</source>
         <translation>Scannen, um Lieder hinzuzufügen</translation>
     </message>
+    <message>
+        <location line="+7"/>
+        <source>The host PIN needs 4 to 8 digits; host controls stay off</source>
+        <translation>Die Host-PIN braucht 4 bis 8 Ziffern; die Host-Steuerung bleibt aus</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>That song is no longer in the queue.</source>
+        <translation>Das Lied ist nicht mehr in der Warteschlange.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Removed from the queue</source>
+        <translation>Aus der Warteschlange entfernt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location filename="../src/party.py" line="+81"/>
+        <location line="+17"/>
+        <location line="+54"/>
+        <source>That can&apos;t be done from here.</source>
+        <translation>Das geht von hier aus nicht.</translation>
+    </message>
     <message numerus="yes">
-        <location line="+32"/>
+        <location line="+30"/>
         <source>%n guest(s): {names}</source>
         <translation>
             <numerusform>%n Gast: {names}</numerusform>
@@ -1942,20 +2174,20 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Stimmen zum Überspringen dieses Lieds: {votes} von {needed}</translation>
     </message>
     <message>
-        <location line="+24"/>
+        <location line="+27"/>
         <location filename="../src/track_list.py" line="-30"/>
         <source>fetching…</source>
         <translation>wird geholt…</translation>
     </message>
     <message>
-        <location line="+27"/>
-        <location filename="../src/party.py" line="+41"/>
+        <location line="+41"/>
+        <location filename="../src/party.py" line="-102"/>
         <location filename="../src/subsonic_view.py" line="+101"/>
         <source>That song is no longer there. Search again.</source>
         <translation>Das Lied ist nicht mehr da. Suche erneut.</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location line="+5"/>
         <location line="+4"/>
         <source>Songs can be added once music from the library plays again.</source>
         <translation>Lieder können hinzugefügt werden, sobald wieder Musik aus der Audiobibliothek läuft.</translation>
@@ -1966,7 +2198,8 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>{name} hat {title} hinzugefügt</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-15"/>
+        <location line="+18"/>
         <source>Added {title} to the queue</source>
         <translation>{title} zur Warteschlange hinzugefügt</translation>
     </message>
@@ -2016,7 +2249,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Das ist das letzte Lied</translation>
     </message>
     <message>
-        <location line="+145"/>
+        <location line="+147"/>
         <source>Reached the end of the library</source>
         <translation>Ende der Audiobibliothek erreicht</translation>
     </message>
@@ -2032,7 +2265,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
     </message>
     <message>
         <location line="+5"/>
-        <location filename="../src/party.py" line="-45"/>
+        <location filename="../src/party.py" line="-77"/>
         <source>Paused</source>
         <translation>Pausiert</translation>
     </message>
@@ -2044,7 +2277,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Datei nicht gefunden: {name}</translation>
     </message>
     <message>
-        <location line="+353"/>
+        <location line="+358"/>
         <source>The video for {name} stopped: {problem}</source>
         <translation>Das Video für {name} wurde beendet: {problem}</translation>
     </message>
@@ -2131,7 +2364,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
     </message>
     <message>
         <location filename="../src/check_covers.py" line="+7"/>
-        <location filename="../src/check_tags.py" line="+687"/>
+        <location filename="../src/check_tags.py" line="+704"/>
         <source>… and {count} more</source>
         <translation>… und {count} weitere</translation>
     </message>
@@ -2206,14 +2439,14 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
     <message>
         <location line="+147"/>
         <location filename="../src/check_tags.py" line="+151"/>
-        <location filename="../src/find_duplicates.py" line="-222"/>
+        <location filename="../src/find_duplicates.py" line="-224"/>
         <source>Open a library first.</source>
         <translation>Öffne zuerst eine Audiobibliothek.</translation>
     </message>
     <message>
         <location line="+6"/>
         <location filename="../src/check_tags.py" line="+9"/>
-        <location filename="../src/find_duplicates.py" line="+19"/>
+        <location filename="../src/find_duplicates.py" line="+21"/>
         <location filename="../src/level_volume.py" line="+225"/>
         <location line="+61"/>
         <location line="+73"/>
@@ -2265,7 +2498,7 @@ ohne Coverbild</translation>
     </message>
     <message>
         <location line="+48"/>
-        <location filename="../src/check_tags.py" line="+293"/>
+        <location filename="../src/check_tags.py" line="+295"/>
         <source>Cannot open {folder}</source>
         <translation>{folder} kann nicht geöffnet werden</translation>
     </message>
@@ -2352,7 +2585,7 @@ ohne Coverbild</translation>
     <message>
         <location line="+18"/>
         <location filename="../src/check_tags.py" line="+6"/>
-        <location filename="../src/subsonic_view.py" line="-283"/>
+        <location filename="../src/subsonic_view.py" line="-291"/>
         <source>Songs</source>
         <translation>Lieder</translation>
     </message>
@@ -2410,7 +2643,7 @@ ohne Coverbild</translation>
         <translation>Liste gespeichert unter {path}</translation>
     </message>
     <message>
-        <location filename="../src/check_tags.py" line="-851"/>
+        <location filename="../src/check_tags.py" line="-870"/>
         <source>title</source>
         <translation>Titel</translation>
     </message>
@@ -2455,7 +2688,7 @@ ohne Coverbild</translation>
         <translation> und {count} weitere</translation>
     </message>
     <message>
-        <location line="+142"/>
+        <location line="+159"/>
         <source>Album name written {count} ways</source>
         <translation>Albumname auf {count} Arten geschrieben</translation>
     </message>
@@ -2627,7 +2860,7 @@ ohne Coverbild</translation>
         <translation>Lieder nummerieren: {title}</translation>
     </message>
     <message numerus="yes">
-        <location line="+28"/>
+        <location line="+30"/>
         <source>Saving tags from MusicBrainz in {songs} of %n album(s)…</source>
         <translation>
             <numerusform>Speichere Tags von MusicBrainz in {songs} von %n Album…</numerusform>
@@ -2991,12 +3224,12 @@ Erstes Problem: {first_problem}</translation>
         <translation>Alle Jahre</translation>
     </message>
     <message>
-        <location filename="../src/find_duplicates.py" line="-425"/>
+        <location filename="../src/find_duplicates.py" line="-461"/>
         <source>(no album)</source>
         <translation>(kein Album)</translation>
     </message>
     <message numerus="yes">
-        <location line="+203"/>
+        <location line="+239"/>
         <source>%n song(s) (is/are) in the library more than once: </source>
         <translation>
             <numerusform>%n Lied ist mehrfach in der Audiobibliothek: </numerusform>
@@ -3179,6 +3412,7 @@ ersetzt diese Flagge. Die eingebauten sind im Ordner assets/flags von MusicHive.
     <message>
         <location line="+7"/>
         <location filename="../src/musicbrainz_dialog.py" line="+76"/>
+        <location filename="../src/party.py" line="+35"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
@@ -3304,7 +3538,7 @@ Das kann nicht rückgängig gemacht werden.</translation>
         <translation>unerwartete Antwort von Last.fm</translation>
     </message>
     <message>
-        <location line="+279"/>
+        <location line="+298"/>
         <source>Logged out of Last.fm</source>
         <translation>Von Last.fm abgemeldet</translation>
     </message>
@@ -3319,7 +3553,7 @@ Das kann nicht rückgängig gemacht werden.</translation>
         <translation>Deine Last.fm-Anmeldung ist nicht mehr gültig. Bitte melde dich erneut an.</translation>
     </message>
     <message>
-        <location line="+81"/>
+        <location line="+83"/>
         <source>Last.fm&apos;s daily limit was reached. The rest is sent later.</source>
         <translation>Das Tageslimit von Last.fm wurde erreicht. Der Rest wird später gesendet.</translation>
     </message>
@@ -3497,7 +3731,7 @@ Die Lieder bekommen wieder ihre ursprüngliche Lautstärke. Alle müssten erneut
         </translation>
     </message>
     <message>
-        <location filename="../src/musicbrainz_dialog.py" line="-96"/>
+        <location filename="../src/musicbrainz_dialog.py" line="-97"/>
         <source>Disc</source>
         <translation>CD</translation>
     </message>
@@ -3517,7 +3751,7 @@ Die Lieder bekommen wieder ihre ursprüngliche Lautstärke. Alle müssten erneut
         <translation>Lieder</translation>
     </message>
     <message>
-        <location line="+93"/>
+        <location line="+94"/>
         <source>Stop</source>
         <translation>Stopp</translation>
     </message>
@@ -3552,7 +3786,7 @@ Die Lieder bekommen wieder ihre ursprüngliche Lautstärke. Alle müssten erneut
         <translation>Durchsuche MusicBrainz…</translation>
     </message>
     <message>
-        <location line="+28"/>
+        <location line="+33"/>
         <source>MusicBrainz could not be asked: {error}</source>
         <translation>MusicBrainz konnte nicht gefragt werden: {error}</translation>
     </message>
@@ -3568,7 +3802,7 @@ Die Lieder bekommen wieder ihre ursprüngliche Lautstärke. Alle müssten erneut
     </message>
     <message>
         <location line="+31"/>
-        <location filename="../src/online_search.py" line="+638"/>
+        <location filename="../src/online_search.py" line="+688"/>
         <source>(none)</source>
         <translation>(keins)</translation>
     </message>
@@ -3629,22 +3863,22 @@ Die Lieder bekommen wieder ihre ursprüngliche Lautstärke. Alle müssten erneut
         </translation>
     </message>
     <message>
-        <location filename="../src/now_playing.py" line="+78"/>
+        <location filename="../src/now_playing.py" line="+90"/>
         <source>No lyrics for this song</source>
         <translation>Kein Liedtext für dieses Lied</translation>
     </message>
     <message>
-        <location filename="../src/online_search.py" line="-436"/>
+        <location filename="../src/online_search.py" line="-485"/>
         <source>this needs a Last.fm API key</source>
         <translation>dafür wird ein Last.fm-API-Schlüssel gebraucht</translation>
     </message>
     <message>
-        <location line="+161"/>
+        <location line="+169"/>
         <source>LRCLIB keeps answering “too many requests”; try again later</source>
         <translation>LRCLIB antwortet immer wieder „zu viele Anfragen“; versuche es später erneut</translation>
     </message>
     <message>
-        <location line="+161"/>
+        <location line="+202"/>
         <source>No image</source>
         <translation>Kein Bild</translation>
     </message>
@@ -3929,13 +4163,13 @@ Die Lieder bekommen wieder ihre ursprüngliche Lautstärke. Alle müssten erneut
     </message>
     <message>
         <location line="+15"/>
-        <location filename="../src/subsonic_view.py" line="-22"/>
+        <location filename="../src/subsonic_view.py" line="-23"/>
         <source>Searching for “{text}”…</source>
         <translation>Suche nach „{text}“…</translation>
     </message>
     <message>
         <location line="+11"/>
-        <location filename="../src/subsonic_view.py" line="+14"/>
+        <location filename="../src/subsonic_view.py" line="+15"/>
         <source>Results for “{text}”</source>
         <translation>Ergebnisse für „{text}“</translation>
     </message>
@@ -4219,12 +4453,13 @@ Die Lieder bekommen wieder ihre ursprüngliche Lautstärke. Alle müssten erneut
         <translation>Alle Sprachen</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location filename="../src/party.py" line="-21"/>
+        <location filename="../src/radio_view.py" line="+1"/>
         <source>All genres</source>
         <translation>Alle Genres</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location filename="../src/radio_view.py" line="+13"/>
         <source>Added the station. Play it, and add it to your favourites if you like it.</source>
         <translation>Sender hinzugefügt. Spiele ihn ab und favorisiere ihn, wenn er dir gefällt.</translation>
     </message>
@@ -4387,12 +4622,12 @@ Zu „{action}“ verschieben?</translation>
         <translation>Geräte</translation>
     </message>
     <message>
-        <location filename="../src/tag_editor.py" line="-308"/>
+        <location filename="../src/tag_editor.py" line="-315"/>
         <source>(multiple values)</source>
         <translation>(mehrere Werte)</translation>
     </message>
     <message>
-        <location line="+91"/>
+        <location line="+94"/>
         <source>Edit tags ({position} of {count})</source>
         <translation>Tags bearbeiten ({position} von {count})</translation>
     </message>
@@ -4407,7 +4642,7 @@ Zu „{action}“ verschieben?</translation>
         <translation>Tags von {count} Liedern bearbeiten</translation>
     </message>
     <message>
-        <location line="+203"/>
+        <location line="+207"/>
         <source>Choose an image</source>
         <translation>Wähle ein Bild</translation>
     </message>
@@ -4427,41 +4662,42 @@ Zu „{action}“ verschieben?</translation>
         <translation>Suche…</translation>
     </message>
     <message>
-        <location line="+8"/>
-        <location line="+14"/>
+        <location line="+15"/>
+        <location line="+15"/>
         <source>Find image</source>
         <translation>Bild finden</translation>
     </message>
     <message>
-        <location line="-14"/>
+        <location line="-15"/>
         <source>Enter the album&apos;s name first.</source>
         <translation>Gib zuerst den Namen des Albums ein.</translation>
     </message>
     <message>
-        <location line="+11"/>
-        <location line="+29"/>
-        <location line="+38"/>
+        <location line="+12"/>
+        <location line="+30"/>
+        <location line="+52"/>
+        <location line="+34"/>
         <source>The search failed: {error}</source>
         <translation>Die Suche ist fehlgeschlagen: {error}</translation>
     </message>
     <message>
-        <location line="-65"/>
+        <location line="-114"/>
         <source>No image was found for this album.</source>
         <translation>Für dieses Album wurde kein Bild gefunden.</translation>
     </message>
     <message>
         <location line="+14"/>
-        <location line="+16"/>
+        <location line="+17"/>
         <source>Find genres</source>
         <translation>Genres finden</translation>
     </message>
     <message>
-        <location line="-16"/>
+        <location line="-17"/>
         <source>Enter the artist&apos;s name first.</source>
         <translation>Gib zuerst den Namen des Künstlers ein.</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+16"/>
         <source>No genres were found.</source>
         <translation>Es wurden keine Genres gefunden.</translation>
     </message>
@@ -4471,7 +4707,27 @@ Zu „{action}“ verschieben?</translation>
         <translation>Gib zuerst Titel und Künstler ein.</translation>
     </message>
     <message>
+        <location line="+19"/>
+        <source>Enter the names on the General tab first.</source>
+        <translation>Gib zuerst die Namen im Tab Allgemein ein.</translation>
+    </message>
+    <message>
         <location line="+29"/>
+        <source>Found: {names}. Check them, then click OK to save.</source>
+        <translation>Gefunden: {names}. Prüfe sie und klicke dann auf OK, um zu speichern.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>MusicBrainz found nothing new for the empty fields.</source>
+        <translation>MusicBrainz hat für die leeren Felder nichts Neues gefunden.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>MusicBrainz has no names in Latin letters for these (or they are in Latin letters already).</source>
+        <translation>MusicBrainz hat dafür keine Namen in lateinischen Buchstaben (oder sie sind schon in lateinischen Buchstaben).</translation>
+    </message>
+    <message>
+        <location line="+21"/>
         <source>LRCLIB lists this song as an instrumental: it has no lyrics. Its “{has_lyrics_tag}” tag was set to false (saved with Save).</source>
         <translation>LRCLIB führt dieses Lied als Instrumental: Es hat keinen Liedtext. Sein Tag „{has_lyrics_tag}“ wurde auf false gesetzt (wird mit Speichern gespeichert).</translation>
     </message>
@@ -4655,7 +4911,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>{title} wird noch vom Server geholt</translation>
     </message>
     <message>
-        <location filename="../src/track_metadata.py" line="+262"/>
+        <location filename="../src/track_metadata.py" line="+272"/>
         <source>unknown file format</source>
         <translation>unbekanntes Dateiformat</translation>
     </message>
@@ -4685,12 +4941,27 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Der Ordner kann nicht erstellt werden: {error}</translation>
     </message>
     <message>
-        <location filename="../src/party.py" line="-141"/>
+        <location filename="../src/party.py" line="-346"/>
+        <source>No genre</source>
+        <translation>Kein Genre</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>No year</source>
+        <translation>Kein Jahr</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>{decade}s</source>
+        <translation>{decade}er</translation>
+    </message>
+    <message>
+        <location line="+173"/>
         <source>MusicHive could not offer the party page on the network</source>
         <translation>MusicHive konnte die Partyseite nicht im Netzwerk anbieten</translation>
     </message>
     <message>
-        <location line="+112"/>
+        <location line="+125"/>
         <source>MusicHive is busy. Try again in a moment.</source>
         <translation>MusicHive ist gerade beschäftigt. Versuche es gleich noch einmal.</translation>
     </message>
@@ -4776,11 +5047,106 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
     </message>
     <message>
         <location line="+1"/>
+        <source>Search</source>
+        <translation>Suche</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Browse</source>
+        <translation>Stöbern</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Sort by</source>
+        <translation>Sortieren nach</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Decade</source>
+        <translation>Jahrzehnt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Search for a song, artist, album or genre</source>
+        <translation>Suche nach einem Lied, Künstler, Album oder Genre</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>How the party went</source>
+        <translation>So war die Party</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>{songs} songs in {minutes} minutes</source>
+        <translation>{songs} Lieder in {minutes} Minuten</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Top DJ: {name}, with {count} songs</source>
+        <translation>Top-DJ: {name}, mit {count} Liedern</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Favourite reaction: {emoji}</source>
+        <translation>Lieblingsreaktion: {emoji}</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Host</source>
+        <translation>Host</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>MusicHive Remote</source>
+        <translation>MusicHive-Fernbedienung</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Enter the PIN from MusicHive&apos;s Phone Remote window.</source>
+        <translation>Gib die PIN aus dem Fenster Handy-Fernbedienung von MusicHive ein.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Enter the host PIN from MusicHive&apos;s Party Mode window.</source>
+        <translation>Gib die Host-PIN aus dem Partymodus-Fenster von MusicHive ein.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>PIN</source>
+        <translation>PIN</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unlock</source>
+        <translation>Entsperren</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Leave host mode</source>
+        <translation>Host-Modus verlassen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Remove</source>
+        <translation>Entfernen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Volume</source>
+        <translation>Lautstärke</translation>
+    </message>
+    <message>
+        <location line="+1"/>
         <source>The party has ended. Thanks for coming!</source>
         <translation>Die Party ist vorbei. Danke, dass du da warst!</translation>
     </message>
+    <message>
+        <location line="+31"/>
+        <source>Enter the PIN again.</source>
+        <translation>Gib die PIN noch einmal ein.</translation>
+    </message>
     <message numerus="yes">
-        <location line="+37"/>
+        <location line="+11"/>
         <source>You have %n song(s) waiting already. Add another once one has played.</source>
         <translation>
             <numerusform>Du hast schon %n Lied in der Warteschlange. Füge ein weiteres hinzu, sobald eins gespielt wurde.</numerusform>
@@ -4788,7 +5154,12 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         </translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+30"/>
+        <source>That reaction isn&apos;t one of the party&apos;s.</source>
+        <translation>Diese Reaktion gibt es auf der Party nicht.</translation>
+    </message>
+    <message>
+        <location line="+17"/>
         <source>Skipping by vote is turned off.</source>
         <translation>Überspringen per Abstimmung ist ausgeschaltet.</translation>
     </message>
@@ -4798,14 +5169,45 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Es läuft nichts.</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+414"/>
+        <source>Host controls unlocked</source>
+        <translation>Host-Steuerung entsperrt</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>Something went wrong in MusicHive: {error}</source>
+        <translation>In MusicHive ist etwas schiefgelaufen: {error}</translation>
+    </message>
+    <message>
+        <location filename="../main.py" line="-465"/>
+        <location filename="../src/party.py" line="-436"/>
         <source>Skipped!</source>
         <translation>Übersprungen!</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location filename="../src/party.py" line="+2"/>
         <source>Voted. {votes} of {needed} votes to skip.</source>
         <translation>Abgestimmt. {votes} von {needed} Stimmen zum Überspringen.</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Host controls are turned off.</source>
+        <translation>Die Host-Steuerung ist ausgeschaltet.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Too many wrong PINs. Wait a few minutes.</source>
+        <translation>Zu viele falsche PINs. Warte ein paar Minuten.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Wrong PIN.</source>
+        <translation>Falsche PIN.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Enter the host PIN again.</source>
+        <translation>Gib die Host-PIN noch einmal ein.</translation>
     </message>
     <message>
         <location line="+23"/>
@@ -4813,17 +5215,17 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Sag uns zuerst deinen Namen.</translation>
     </message>
     <message>
-        <location line="+68"/>
+        <location line="+77"/>
         <source>In the library</source>
         <translation>In der Audiobibliothek</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+50"/>
         <source>The library changed. Search again.</source>
         <translation>Die Audiobibliothek hat sich geändert. Suche erneut.</translation>
     </message>
     <message>
-        <location filename="../src/subsonic.py" line="+263"/>
+        <location filename="../src/subsonic.py" line="+268"/>
         <source>Enter the server, user name and password in Settings, Subsonic.</source>
         <translation>Gib Server, Benutzername und Passwort unter Einstellungen, Subsonic ein.</translation>
     </message>
@@ -4870,17 +5272,17 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Zu viele Dateien mit dem Namen {name}</translation>
     </message>
     <message>
-        <location line="+52"/>
+        <location line="+61"/>
         <source>{title} is a .{kind} file, which the library can&apos;t take yet.</source>
         <translation>{title} ist eine .{kind}-Datei, die die Audiobibliothek noch nicht aufnehmen kann.</translation>
     </message>
     <message>
-        <location line="+217"/>
+        <location line="+228"/>
         <source>Cannot save the song: {error}</source>
         <translation>Das Lied kann nicht gespeichert werden: {error}</translation>
     </message>
     <message>
-        <location filename="../src/subsonic_view.py" line="-108"/>
+        <location filename="../src/subsonic_view.py" line="-113"/>
         <source>In your library</source>
         <translation>In deiner Audiobibliothek</translation>
     </message>
@@ -4895,7 +5297,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Auf dem Server</translation>
     </message>
     <message numerus="yes">
-        <location line="+80"/>
+        <location line="+84"/>
         <source>Downloading %n on the server…</source>
         <translation>
             <numerusform>%n Lied wird auf dem Server heruntergeladen…</numerusform>
@@ -4911,12 +5313,12 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         </translation>
     </message>
     <message>
-        <location line="+40"/>
+        <location line="+41"/>
         <source>Albums</source>
         <translation>Alben</translation>
     </message>
     <message>
-        <location line="+43"/>
+        <location line="+51"/>
         <source>Opening {album}…</source>
         <translation>Öffne {album}…</translation>
     </message>
@@ -4957,6 +5359,36 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
             <numerusform>%n schon in deiner Audiobibliothek</numerusform>
         </translation>
     </message>
+    <message>
+        <location filename="../src/suggestions_view.py" line="+69"/>
+        <source>From your library</source>
+        <translation>Aus deiner Audiobibliothek</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>To download</source>
+        <translation>Zum Herunterladen</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Nothing to suggest yet. Play a few songs first.</source>
+        <translation>Noch keine Vorschläge. Spiel zuerst ein paar Lieder.</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+69"/>
+        <location line="+9"/>
+        <location line="+40"/>
+        <source>Downloading %n song(s)…</source>
+        <translation>
+            <numerusform>%n Lied wird heruntergeladen…</numerusform>
+            <numerusform>%n Lieder werden heruntergeladen…</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/lyrics_settings.py" line="+118"/>
+        <source>Needs the pykakasi package, which isn&apos;t installed.</source>
+        <translation>Braucht das Paket pykakasi, das nicht installiert ist.</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>
@@ -4966,7 +5398,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation></translation>
     </message>
     <message>
-        <location line="+793"/>
+        <location line="+814"/>
         <source>Now Playing</source>
         <translation>Spielt jetzt</translation>
     </message>
@@ -4977,83 +5409,78 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
     </message>
     <message>
         <location line="+11"/>
-        <location line="+193"/>
-        <location line="+359"/>
-        <location line="+287"/>
+        <location line="+265"/>
+        <location line="+373"/>
+        <location line="+301"/>
         <source>Album</source>
         <translation>Album</translation>
     </message>
     <message>
-        <location line="-834"/>
-        <location line="+193"/>
-        <location line="+359"/>
-        <location line="+287"/>
+        <location line="-934"/>
+        <location line="+265"/>
+        <location line="+373"/>
+        <location line="+301"/>
         <source>Album Artist</source>
         <translation>Albumskünstler</translation>
     </message>
     <message>
-        <location line="-834"/>
-        <location line="+193"/>
-        <location line="+359"/>
-        <location line="+287"/>
-        <location line="+127"/>
-        <location line="+2322"/>
+        <location line="-934"/>
+        <location line="+265"/>
+        <location line="+373"/>
+        <location line="+301"/>
+        <location line="+141"/>
+        <location line="+2520"/>
         <source>Artist</source>
         <translation>Künstler</translation>
     </message>
     <message>
-        <location line="-3283"/>
-        <location line="+193"/>
-        <location line="+359"/>
-        <location line="+287"/>
+        <location line="-3595"/>
+        <location line="+265"/>
+        <location line="+373"/>
+        <location line="+301"/>
         <source>Decade</source>
         <translation>Dekade</translation>
     </message>
     <message>
-        <location line="-834"/>
-        <location line="+193"/>
-        <location line="+359"/>
-        <location line="+287"/>
+        <location line="-934"/>
+        <location line="+265"/>
+        <location line="+373"/>
+        <location line="+301"/>
         <source>Genre</source>
         <translation>Genre</translation>
     </message>
     <message>
-        <location line="-834"/>
-        <location line="+193"/>
-        <location line="+359"/>
-        <location line="+287"/>
-        <location line="+119"/>
+        <location line="-934"/>
+        <location line="+265"/>
+        <location line="+373"/>
+        <location line="+301"/>
+        <location line="+133"/>
         <source>Year</source>
         <translation>Jahr</translation>
     </message>
     <message>
-        <location line="-909"/>
-        <source>Search for song tags.</source>
-        <translation>Suche nach Lieder-Tags.</translation>
-    </message>
-    <message>
-        <location line="+12"/>
+        <location line="-977"/>
         <source>Search…</source>
         <translation>Suchen…</translation>
     </message>
     <message>
-        <location line="+22"/>
-        <location line="+368"/>
-        <location line="+287"/>
-        <location line="+279"/>
+        <location line="+46"/>
+        <location line="+382"/>
+        <location line="+315"/>
+        <location line="+293"/>
         <source>Choose the table&apos;s columns</source>
         <translation>Tabellenspalten einstellen</translation>
     </message>
     <message>
-        <location line="-920"/>
-        <location line="+377"/>
-        <location line="+287"/>
-        <location line="+279"/>
+        <location line="-976"/>
+        <location line="+391"/>
+        <location line="+315"/>
+        <location line="+293"/>
         <source>Show or hide the filter bar</source>
         <translation>Filter anzeigen oder verstecken</translation>
     </message>
     <message>
-        <location line="-892"/>
+        <location line="-934"/>
         <source>Playlists</source>
         <translation>Playlists</translation>
     </message>
@@ -5069,18 +5496,18 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
     </message>
     <message>
         <location line="+26"/>
-        <location line="+347"/>
-        <location line="+279"/>
+        <location line="+375"/>
+        <location line="+293"/>
         <source>xx Songs, hh:mm:ss</source>
         <translation></translation>
     </message>
     <message>
-        <location line="-462"/>
+        <location line="-490"/>
         <source>Artists</source>
         <translation>Künstler</translation>
     </message>
     <message>
-        <location line="+138"/>
+        <location line="+152"/>
         <source>Artist Name</source>
         <translation>Künstlername</translation>
     </message>
@@ -5095,7 +5522,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Alben</translation>
     </message>
     <message>
-        <location line="+138"/>
+        <location line="+152"/>
         <source>Album Title</source>
         <translation>Albumtitel</translation>
     </message>
@@ -5105,7 +5532,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Verlauf</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+198"/>
         <source>Radio</source>
         <translation>Radio</translation>
     </message>
@@ -5115,7 +5542,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Radiosender anzeigen oder verstecken</translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location line="+24"/>
         <source>Search stations by name, or paste a stream address</source>
         <translation>Suche Sender nach Namen oder füge eine Stream-Adresse ein</translation>
     </message>
@@ -5150,7 +5577,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Alle Genres</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+17"/>
         <source>Search Radio Browser, or add the pasted stream address</source>
         <translation>Suche auf Radio Browser oder füge eine Stream-Adresse ein</translation>
     </message>
@@ -5263,12 +5690,12 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Liste mit Podcasts anzeigen oder verstecken</translation>
     </message>
     <message>
-        <location line="+20"/>
+        <location line="+23"/>
         <source>Search Apple Podcasts, or paste the address of a feed</source>
         <translation>Suche auf Apple Podcasts, oder füge die Webadresse eines Feeds ein</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+19"/>
         <source>Search Apple Podcasts, or open the pasted feed address</source>
         <translation>Suche auf Apple Podcasts, oder öffne die eingefügte Feed-Adresse</translation>
     </message>
@@ -5379,7 +5806,8 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Fortschritt</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="-1283"/>
+        <location line="+1288"/>
         <source>Download</source>
         <translation>Download</translation>
     </message>
@@ -5404,12 +5832,12 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Zurück zu den Suchergebnissen</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+18"/>
         <source>Search for songs and albums on your server</source>
         <translation>Suche nach Liedern und Alben auf deinem Server</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+13"/>
         <source>Search the server</source>
         <translation>Den Server durchsuchen</translation>
     </message>
@@ -5704,7 +6132,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Schlaftimer</translation>
     </message>
     <message>
-        <location line="+1598"/>
+        <location line="+1599"/>
         <source>Cast To…</source>
         <translation>Casten…</translation>
     </message>
@@ -5714,7 +6142,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Auf einem Fernseher, einem Lautsprecher oder in einem Webbrowser abspielen</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+27"/>
         <source>Party Mode…</source>
         <translation>Partymodus…</translation>
     </message>
@@ -5724,12 +6152,106 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Lass Gäste mit ihrem Handy Lieder zur Warteschlange hinzufügen</translation>
     </message>
     <message>
-        <location line="-1578"/>
+        <location line="-1593"/>
         <source>&amp;Help</source>
         <translation>&amp;Hilfe</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="-3373"/>
+        <source>Searches the tab that is open. MusicHive shows this box next to the tabs.</source>
+        <translation>Durchsucht den geöffneten Tab. MusicHive zeigt dieses Feld neben den Tabs.</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Search the tab that is open</source>
+        <translation>Den geöffneten Tab durchsuchen</translation>
+    </message>
+    <message>
+        <location line="+38"/>
+        <source>Search</source>
+        <translation>Suchen</translation>
+    </message>
+    <message>
+        <location line="+96"/>
+        <location line="+382"/>
+        <location line="+81"/>
+        <location line="+301"/>
+        <location line="+249"/>
+        <source>Jump to a letter</source>
+        <translation>Zu einem Buchstaben springen</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Suggestions</source>
+        <translation>Vorschläge</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Songs that fit what you&apos;ve been listening to. Songs from your library go straight into the queue; songs from the Subsonic server or Deezer are downloaded first, if you want them.</source>
+        <translation>Lieder, die zu dem passen, was du gehört hast. Lieder aus deiner Audiobibliothek kommen direkt in die Warteschlange; Lieder vom Subsonic-Server oder von Deezer werden erst heruntergeladen, wenn du sie willst.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Weekly “Discover” playlist</source>
+        <translation>Wöchentliche Playlist „Entdecken“</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Every week, on Monday or the first day MusicHive is open after it, a playlist called “Discover” gets songs from your library that fit what you played that week. Songs from the Subsonic server or Deezer that would fit are listed in its description.</source>
+        <translation>Jede Woche, am Montag oder am ersten Tag danach, an dem MusicHive offen ist, bekommt eine Playlist namens „Entdecken“ Lieder aus deiner Audiobibliothek, die zu dem passen, was du in dieser Woche gehört hast. Passende Lieder vom Subsonic-Server oder von Deezer stehen in ihrer Beschreibung.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Look for other songs</source>
+        <translation>Nach anderen Liedern suchen</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Suggest Others</source>
+        <translation>Andere vorschlagen</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>Double-click a song to queue it, or to download a song you don&apos;t have yet. Right-click for more.</source>
+        <translation>Doppelklicke ein Lied, um es in die Warteschlange zu setzen oder ein Lied herunterzuladen, das du noch nicht hast. Rechtsklick für mehr.</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <source>Play the chosen songs right after this one</source>
+        <translation>Die ausgewählten Lieder direkt nach diesem abspielen</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Play Next</source>
+        <translation>Als Nächstes abspielen</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Add the chosen songs to the queue</source>
+        <translation>Die ausgewählten Lieder zur Warteschlange hinzufügen</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Add to Queue</source>
+        <translation>Zur Warteschlange hinzufügen</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Download the chosen songs from the Subsonic server into the library, then add them to the queue</source>
+        <translation>Die ausgewählten Lieder vom Subsonic-Server in die Audiobibliothek herunterladen und dann zur Warteschlange hinzufügen</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Don&apos;t suggest these songs again for now</source>
+        <translation>Diese Lieder vorerst nicht mehr vorschlagen</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Not This One</source>
+        <translation>Nicht dieses</translation>
+    </message>
+    <message>
+        <location line="+2067"/>
         <source>&amp;Edit</source>
         <translation>&amp;Bearbeiten</translation>
     </message>
@@ -6217,7 +6739,17 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Scrobblen</translation>
     </message>
     <message>
-        <location line="+42"/>
+        <location line="+27"/>
+        <source>Phone Remote…</source>
+        <translation>Handy-Fernbedienung…</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Control MusicHive from your phone</source>
+        <translation>MusicHive mit dem Handy steuern</translation>
+    </message>
+    <message>
+        <location line="+27"/>
         <source>Equaliser</source>
         <translation>Equalizer</translation>
     </message>
@@ -6267,7 +6799,8 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
 &lt;a href=&quot;https://pygobject.gnome.org&quot;&gt;PyGObject&lt;/a&gt;, LGPL-2.1&lt;br&gt;
 &lt;a href=&quot;https://github.com/quodlibet/mutagen&quot;&gt;Mutagen&lt;/a&gt;, GPL-2.0-or-later&lt;br&gt;
 &lt;a href=&quot;https://github.com/home-assistant-libs/pychromecast&quot;&gt;PyChromecast&lt;/a&gt;, MIT License&lt;br&gt;
-&lt;a href=&quot;https://github.com/heuer/segno&quot;&gt;segno&lt;/a&gt;, BSD-3-Clause
+&lt;a href=&quot;https://github.com/heuer/segno&quot;&gt;segno&lt;/a&gt;, BSD-3-Clause&lt;br&gt;
+&lt;a href=&quot;https://codeberg.org/miurahr/pykakasi&quot;&gt;pykakasi&lt;/a&gt;, GPL-3.0-or-later
 &lt;/p&gt;
 &lt;h3&gt;Artwork&lt;/h3&gt;
 &lt;p&gt;
@@ -6291,7 +6824,8 @@ Lyrics from &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, radio
 &lt;a href=&quot;https://pygobject.gnome.org&quot;&gt;PyGObject&lt;/a&gt;, LGPL-2.1&lt;br&gt;
 &lt;a href=&quot;https://github.com/quodlibet/mutagen&quot;&gt;Mutagen&lt;/a&gt;, GPL-2.0-or-later&lt;br&gt;
 &lt;a href=&quot;https://github.com/home-assistant-libs/pychromecast&quot;&gt;PyChromecast&lt;/a&gt;, MIT License&lt;br&gt;
-&lt;a href=&quot;https://github.com/heuer/segno&quot;&gt;segno&lt;/a&gt;, BSD-3-Clause
+&lt;a href=&quot;https://github.com/heuer/segno&quot;&gt;segno&lt;/a&gt;, BSD-3-Clause&lt;br&gt;
+&lt;a href=&quot;https://codeberg.org/miurahr/pykakasi&quot;&gt;pykakasi&lt;/a&gt;, GPL-3.0-or-later
 &lt;/p&gt;
 &lt;h3&gt;Grafik&lt;/h3&gt;
 &lt;p&gt;
@@ -6306,7 +6840,7 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
 &lt;/p&gt;</translation>
     </message>
     <message>
-        <location line="+45"/>
+        <location line="+46"/>
         <source>&lt;h3&gt;Translations&lt;/h3&gt;</source>
         <translation>&lt;h3&gt;Übersetzungen&lt;/h3&gt;</translation>
     </message>
@@ -7875,6 +8409,29 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
     </message>
 </context>
 <context>
+    <name>partyRecapWindow</name>
+    <message>
+        <location filename="../ui/party_recap.ui" line="+14"/>
+        <source>Party Recap</source>
+        <translation>Party-Rückblick</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>&lt;h2&gt;How the party went&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;So war die Party&lt;/h2&gt;</translation>
+    </message>
+    <message>
+        <location line="+57"/>
+        <source>Open Playlist</source>
+        <translation>Playlist öffnen</translation>
+    </message>
+    <message>
+        <location line="+27"/>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+</context>
+<context>
     <name>partyWindow</name>
     <message>
         <location filename="../ui/party.ui" line="+14"/>
@@ -7882,7 +8439,7 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
         <translation>Partymodus</translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location line="+49"/>
         <source>&lt;h2&gt;Party Mode&lt;/h2&gt;</source>
         <translation>&lt;h2&gt;Partymodus&lt;/h2&gt;</translation>
     </message>
@@ -7942,7 +8499,47 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
         <translation>0 heißt keine Grenze. Lieder, die noch vom Server kommen, zählen mit. Sobald ein Lied eines Gastes gespielt wurde, kann er ein weiteres hinzufügen.</translation>
     </message>
     <message>
-        <location line="+32"/>
+        <location line="+12"/>
+        <source>Host PIN:</source>
+        <translation>Host-PIN:</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Off</source>
+        <translation>Aus</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>4 to 8 digits. Leave it empty to turn host controls off.</source>
+        <translation>4 bis 8 Ziffern. Lass das Feld leer, um die Host-Steuerung auszuschalten.</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>On your own phone, open the party page and tap Host, then enter this PIN: you can pause, skip, change the volume and remove songs from there. Leave it empty to turn this off.</source>
+        <translation>Öffne auf deinem eigenen Handy die Partyseite, tippe auf Host und gib diese PIN ein: Dann kannst du von dort pausieren, überspringen, die Lautstärke ändern und Lieder entfernen. Lass das Feld leer, um das auszuschalten.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Auto-DJ: keep the queue going</source>
+        <translation>Auto-DJ: die Warteschlange am Laufen halten</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>When nothing is queued, MusicHive adds a song like the ones guests picked: from your library first, by similar or the same artists, and otherwise from the Subsonic server or Deezer. With Last.fm set up, it knows which artists are similar.</source>
+        <translation>Wenn nichts in der Warteschlange ist, fügt MusicHive ein Lied hinzu, das zu dem passt, was die Gäste gewählt haben: zuerst aus deiner Audiobibliothek, von ähnlichen oder denselben Künstlern, sonst vom Subsonic-Server oder von Deezer. Mit eingerichtetem Last.fm weiß es, welche Künstler ähnlich sind.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Keep the songs that played as a playlist</source>
+        <translation>Die gespielten Lieder als Playlist behalten</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>When the party ends, the library songs that played are saved as a playlist called “Party” and the date</source>
+        <translation>Wenn die Party endet, werden die gespielten Lieder aus der Audiobibliothek als Playlist mit dem Namen „Party“ und dem Datum gespeichert</translation>
+    </message>
+    <message>
+        <location line="+48"/>
         <source>End the Party</source>
         <translation>Party beenden</translation>
     </message>
@@ -8178,6 +8775,69 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
     </message>
 </context>
 <context>
+    <name>remoteWindow</name>
+    <message>
+        <location filename="../ui/remote.ui" line="+14"/>
+        <source>Phone Remote</source>
+        <translation>Handy-Fernbedienung</translation>
+    </message>
+    <message>
+        <location line="+21"/>
+        <source>&lt;h2&gt;Phone Remote&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Handy-Fernbedienung&lt;/h2&gt;</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>Scan this code with your phone on the same Wi-Fi, then enter the PIN: you can play, pause, skip, change the volume, search and queue songs from there.</source>
+        <translation>Scanne diesen Code mit deinem Handy im selben WLAN und gib dann die PIN ein: Von dort kannst du abspielen, pausieren, überspringen, die Lautstärke ändern, suchen und Lieder in die Warteschlange setzen.</translation>
+    </message>
+    <message>
+        <location line="+29"/>
+        <source>The QR code needs the segno package. Type the address below into your phone&apos;s browser.</source>
+        <translation>Für den QR-Code wird das Paket segno gebraucht. Tippe die Adresse unten in den Browser deines Handys ein.</translation>
+    </message>
+    <message>
+        <location line="+31"/>
+        <source>Copy the address</source>
+        <translation>Adresse kopieren</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>PIN:</source>
+        <translation>PIN:</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>4 to 8 digits</source>
+        <translation>4 bis 8 Ziffern</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The same PIN as Party Mode&apos;s host PIN.</source>
+        <translation>Dieselbe PIN wie die Host-PIN des Partymodus.</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Without a PIN the remote can&apos;t be unlocked. Five wrong PINs from one phone make it wait five minutes.</source>
+        <translation>Ohne PIN lässt sich die Fernbedienung nicht entsperren. Nach fünf falschen PINs muss ein Handy fünf Minuten warten.</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Stop the Remote</source>
+        <translation>Fernbedienung beenden</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Keep Running</source>
+        <translation>Weiterlaufen lassen</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Close this window. The remote keeps working, and Playback → Phone Remote opens it again.</source>
+        <translation>Schließt dieses Fenster. Die Fernbedienung funktioniert weiter, und Wiedergabe → Handy-Fernbedienung öffnet es wieder.</translation>
+    </message>
+</context>
+<context>
     <name>settingsDialog</name>
     <message>
         <location filename="../ui/settings.ui" line="+14"/>
@@ -8279,14 +8939,14 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
     <message>
         <location line="+3"/>
         <location line="+473"/>
-        <location line="+957"/>
+        <location line="+967"/>
         <location line="+38"/>
         <location line="+499"/>
         <source> s</source>
         <translation> s</translation>
     </message>
     <message>
-        <location line="-1925"/>
+        <location line="-1935"/>
         <source>Data folder</source>
         <translation>Datenordner</translation>
     </message>
@@ -8448,12 +9108,12 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
     </message>
     <message>
         <location line="+9"/>
-        <location line="+995"/>
+        <location line="+1005"/>
         <source>Fade out over:</source>
         <translation>Ausblenden über:</translation>
     </message>
     <message>
-        <location line="-982"/>
+        <location line="-992"/>
         <source>Type a number, or use the Up and Down keys. Before the sleep timer pauses, the sound gets quieter for this long.</source>
         <translation>Tippe eine Zahl oder nutze die Pfeiltasten. Bevor der Schlaftimer pausiert, wird der Ton so lange leiser.</translation>
     </message>
@@ -8483,7 +9143,7 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
         <location line="+35"/>
         <location line="+141"/>
         <location line="+155"/>
-        <location line="+191"/>
+        <location line="+201"/>
         <location line="+35"/>
         <location line="+35"/>
         <location line="+67"/>
@@ -8495,7 +9155,7 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
         <translation>Tippe eine Zahl oder nutze die Pfeiltasten</translation>
     </message>
     <message>
-        <location line="-1410"/>
+        <location line="-1420"/>
         <source> seconds</source>
         <translation> Sekunden</translation>
     </message>
@@ -8619,13 +9279,13 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
     <message>
         <location line="-315"/>
         <location line="+141"/>
-        <location line="+346"/>
+        <location line="+356"/>
         <location line="+35"/>
         <source> px</source>
         <translation> Pixel</translation>
     </message>
     <message>
-        <location line="-503"/>
+        <location line="-513"/>
         <source>Opacity:</source>
         <translation>Deckkraft:</translation>
     </message>
@@ -8638,12 +9298,12 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
         <location line="+3"/>
         <location line="+141"/>
         <location line="+155"/>
-        <location line="+226"/>
+        <location line="+236"/>
         <source> %</source>
         <translation> %</translation>
     </message>
     <message>
-        <location line="-503"/>
+        <location line="-513"/>
         <source>Bars fall:</source>
         <translation>Balken fallen:</translation>
     </message>
@@ -8816,6 +9476,16 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
         <location line="+3"/>
         <source>Colour from the cover</source>
         <translation>Farbe aus dem Coverbild</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Under each line of Japanese lyrics, the same in Latin letters (romaji), in small print, so you can sing along.</source>
+        <translation>Unter jeder Zeile japanischer Liedtexte dieselbe Zeile in lateinischen Buchstaben (Romaji), klein gedruckt, damit du mitsingen kannst.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Romaji under Japanese lyrics</source>
+        <translation>Romaji unter japanischen Liedtexten</translation>
     </message>
     <message>
         <location line="+10"/>
@@ -9274,12 +9944,13 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
     <message>
         <location line="+5"/>
         <location line="+5"/>
-        <location line="+34"/>
+        <location line="+6"/>
+        <location line="+36"/>
         <source>Find online…</source>
         <translation>Online finden…</translation>
     </message>
     <message>
-        <location line="-38"/>
+        <location line="-46"/>
         <source>Choose…</source>
         <translation>Wählen…</translation>
     </message>
@@ -9300,26 +9971,30 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
     </message>
     <message>
         <location line="+2"/>
+        <location line="+5"/>
         <source>Title</source>
         <translation>Titel</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="-5"/>
+        <location line="+5"/>
         <source>Artist</source>
         <translation>Künstler</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="-5"/>
+        <location line="+5"/>
         <source>Album Artist</source>
         <translation>Albumskünstler</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="-5"/>
+        <location line="+5"/>
         <source>Album</source>
         <translation>Album</translation>
     </message>
     <message>
-        <location line="+0"/>
+        <location line="-5"/>
         <source>Year</source>
         <translation>Jahr</translation>
     </message>
@@ -9375,6 +10050,21 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
     </message>
     <message>
         <location line="+2"/>
+        <source>Localised</source>
+        <translation>Lokalisiert</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The same names written another way, such as in Latin letters: &quot;Miracle Musical&quot; for ミラクルミュージカル. Searching finds the songs by either, and online lookups try these when the names on the General tab find nothing.</source>
+        <translation>Dieselben Namen anders geschrieben, zum Beispiel in lateinischen Buchstaben: „Miracle Musical“ für ミラクルミュージカル. Die Suche findet die Lieder unter beiden, und Online-Suchen versuchen diese, wenn die Namen im Tab Allgemein nichts finden.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Look up these names in Latin letters on MusicBrainz. Only empty fields are filled; nothing is saved until you click OK.</source>
+        <translation>Diese Namen in lateinischen Buchstaben auf MusicBrainz nachschlagen. Nur leere Felder werden gefüllt; gespeichert wird erst, wenn du auf OK klickst.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
         <source>More</source>
         <translation>Mehr</translation>
     </message>

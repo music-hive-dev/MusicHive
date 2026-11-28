@@ -16,6 +16,13 @@ let searchTimer = 0;
 let searchNumber = 0; // only the newest search's results are shown
 let toastTimer = 0;
 let votedFor = ""; // the song this guest voted to skip
+let hostKey = load("musichive-party-host"); // set while this phone is in host mode
+let draggingVolume = false; // the slider isn't moved by news while a finger is on it
+// The Browse tab: how far down the library it has loaded, and for which genre.
+const browse = {
+  offset: 0, total: null, loading: false, started: false,
+  genre: "", sort: load("musichive-party-sort") || "artist", group: "",
+};
 
 if (!guestId) {
   guestId = randomId();
@@ -61,27 +68,38 @@ function connect() {
     showState(lastState);
   });
   events.addEventListener("notice", (event) => toast(JSON.parse(event.data).message));
-  events.addEventListener("ended", () => {
+  events.addEventListener("reaction", (event) => floatReaction(JSON.parse(event.data).emoji));
+  events.addEventListener("ended", (event) => {
     events.close();
     $("banner").hidden = true;
+    showRecap(event.data ? JSON.parse(event.data) : {});
     $("endedScreen").hidden = false;
   });
 }
 
-async function post(what, body) {
+// MusicHive's answer, {message} or {error}; its words are shown as a toast.
+async function send(what, body) {
   try {
     const answer = await fetch(what, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ guest: guestId, name: guestName, ...body }),
+      body: JSON.stringify({ guest: guestId, name: guestName, key: hostKey, ...body }),
     });
     const reply = await answer.json();
     toast(reply.error || reply.message || "");
-    return !reply.error;
+    if (reply.relogin && what !== "host") { // the PIN changed: ask for it again
+      leaveHost();
+      askPin();
+    }
+    return reply;
   } catch (e) {
     toast(texts.lost || "…");
-    return false;
+    return { error: "lost" };
   }
+}
+
+async function post(what, body) {
+  return !(await send(what, body)).error;
 }
 
 // ----- showing things -----
@@ -93,9 +111,35 @@ function showTexts() {
   for (const element of document.querySelectorAll("[data-placeholder]")) {
     if (texts[element.dataset.placeholder]) element.placeholder = texts[element.dataset.placeholder];
   }
+  for (const element of document.querySelectorAll("[data-label]")) {
+    if (texts[element.dataset.label]) element.setAttribute("aria-label", texts[element.dataset.label]);
+  }
+}
+
+// The phone remote (MusicHive's Phone Remote window): the host's own phone. It
+// needs no name, has no reactions or votes, and asks for the PIN at once.
+let remoteShown = null;
+let askedName = false;
+function showMode(state) {
+  const remote = Boolean(state.remote);
+  if (remote !== remoteShown) {
+    remoteShown = remote;
+    document.body.classList.toggle("remote", remote);
+    $("brand").textContent = remote ? (texts.remoteTitle || "MusicHive Remote") : "MusicHive Party";
+    $("pinAsk").textContent = remote ? (texts.remoteAskPin || "") : (texts.hostAskPin || "");
+    document.title = $("brand").textContent;
+  }
+  if (remote) {
+    $("nameDialog").hidden = true;
+    if (!hostKey && $("pinDialog").hidden) askPin();
+  } else if (!guestName && !askedName) {
+    askedName = true;
+    askName();
+  }
 }
 
 function showState(state) {
+  showMode(state);
   const playing = Boolean(state.title);
   $("nowLabel").textContent = playing
     ? (state.playing ? text("nowPlaying") : text("paused"))
@@ -117,8 +161,19 @@ function showState(state) {
     ? text("votes", { votes: state.votes, needed: state.votesNeeded })
     : "";
 
+  // Host mode: the controls, and a remove button on each song coming up.
+  $("hostButton").hidden = !state.hostRemote;
+  if (!state.hostRemote && hostKey) leaveHost();
+  const host = Boolean(hostKey);
+  $("hostButton").classList.toggle("on", host);
+  $("hostBar").hidden = !host;
+  $("hostPlayPause").classList.toggle("playing", Boolean(state.playing));
+  if (!draggingVolume) $("hostVolume").value = state.volume || 0;
+
   const list = $("upcoming");
-  list.replaceChildren(...state.upcoming.map((song) => songRow(song, null)));
+  list.replaceChildren(...state.upcoming.map((song) => songRow(
+    song, null, host && song.uid !== undefined ? () => hostDo("remove", song.uid) : null
+  )));
   $("nothingNext").hidden = state.upcoming.length > 0;
 }
 
@@ -127,7 +182,7 @@ function showGuest(element, name) {
   element.textContent = name ? text("addedBy", { name }) : "";
 }
 
-function songRow(song, onAdd) {
+function songRow(song, onAdd, onRemove = null) {
   const row = document.createElement("li");
   if (song.cover) {
     const cover = document.createElement("img");
@@ -177,8 +232,64 @@ function songRow(song, onAdd) {
     });
     row.append(add);
   }
+  if (onRemove) {
+    const remove = document.createElement("button");
+    remove.className = "remove";
+    remove.textContent = "✕";
+    remove.setAttribute("aria-label", text("remove") || "Remove");
+    remove.addEventListener("click", () => { remove.disabled = true; onRemove(); });
+    row.append(remove);
+  }
   return row;
 }
+
+// ----- host mode -----
+
+async function hostDo(action, value = 0) {
+  const reply = await send("host", { key: hostKey, action, value });
+  if (reply.relogin) {
+    leaveHost();
+    askPin();
+  }
+}
+
+function askPin() {
+  $("pinInput").value = "";
+  $("pinDialog").hidden = false;
+  $("pinInput").focus();
+}
+
+function leaveHost() {
+  hostKey = "";
+  save("musichive-party-host", "");
+  if (lastState) showState(lastState);
+}
+
+$("hostButton").addEventListener("click", () => (hostKey ? leaveHost() : askPin()));
+$("leaveHost").addEventListener("click", leaveHost);
+$("pinCancel").addEventListener("click", () => { $("pinDialog").hidden = true; });
+$("pinForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const reply = await send("host/login", { pin: $("pinInput").value.trim() });
+  if (reply.key) {
+    hostKey = reply.key;
+    save("musichive-party-host", hostKey);
+    $("pinDialog").hidden = true;
+    if (lastState) showState(lastState);
+  } else {
+    $("pinInput").select();
+  }
+});
+$("hostPrevious").addEventListener("click", () => hostDo("previous"));
+$("hostPlayPause").addEventListener("click", () => hostDo("playpause"));
+$("hostNext").addEventListener("click", () => hostDo("next"));
+const volume = $("hostVolume");
+volume.addEventListener("pointerdown", () => { draggingVolume = true; });
+volume.addEventListener("pointercancel", () => { draggingVolume = false; });
+volume.addEventListener("change", () => {
+  draggingVolume = false;
+  hostDo("volume", Number(volume.value));
+});
 
 function toast(message) {
   if (!message) return;
@@ -222,6 +333,125 @@ async function search() {
   }
 }
 
+// ----- browsing the whole library -----
+
+function showTab(browsing) {
+  $("searchTab").classList.toggle("on", !browsing);
+  $("browseTab").classList.toggle("on", browsing);
+  $("searchPage").hidden = browsing;
+  $("browsePage").hidden = !browsing;
+  if (browsing && !browse.started) {
+    browse.started = true;
+    loadLibrary(true);
+  }
+}
+$("searchTab").addEventListener("click", () => showTab(false));
+$("browseTab").addEventListener("click", () => showTab(true));
+
+$("genre").addEventListener("change", () => {
+  browse.genre = $("genre").value;
+  loadLibrary(true);
+});
+$("sort").value = browse.sort;
+$("sort").addEventListener("change", () => {
+  browse.sort = $("sort").value;
+  save("musichive-party-sort", browse.sort);
+  loadLibrary(true);
+});
+
+async function loadLibrary(fromStart) {
+  if (fromStart) {
+    browse.offset = 0;
+    browse.total = null;
+    browse.group = "";
+    browse.loading = false;
+    $("library").replaceChildren();
+  }
+  if (browse.loading || (browse.total !== null && browse.offset >= browse.total)) return;
+  browse.loading = true;
+  const genre = browse.genre, sort = browse.sort;
+  const current = () => genre === browse.genre && sort === browse.sort;
+  try {
+    const answer = await fetch(
+      `browse?offset=${browse.offset}&genre=${encodeURIComponent(genre)}&sort=${encodeURIComponent(sort)}`
+    );
+    const reply = await answer.json();
+    if (!current()) return; // another genre or order was picked meanwhile
+    if (reply.genres) showGenres(reply.genres);
+    const rows = [];
+    for (const song of reply.songs || []) {
+      if (song.group !== browse.group) { // A, B, C… or Rock, Pop… or 1990s… as it goes
+        browse.group = song.group;
+        const heading = document.createElement("li");
+        heading.className = "heading";
+        heading.textContent = song.group;
+        rows.push(heading);
+      }
+      rows.push(songRow(song, () => post("add", { id: song.id })));
+    }
+    $("library").append(...rows);
+    browse.offset += (reply.songs || []).length;
+    browse.total = reply.total || 0;
+    $("moreLibrary").hidden = browse.offset >= browse.total;
+    $("moreLibrary").textContent = browse.total ? "…" : (texts.noResults || "");
+    if (!browse.total) $("moreLibrary").hidden = false;
+  } catch (e) {
+    toast(texts.lost || "…");
+  } finally {
+    if (current()) browse.loading = false;
+  }
+}
+
+function showGenres(genres) {
+  const select = $("genre");
+  const chosen = select.value;
+  select.replaceChildren(select.options[0]);
+  for (const genre of genres) {
+    const option = document.createElement("option");
+    option.value = genre;
+    option.textContent = genre;
+    select.append(option);
+  }
+  select.value = chosen;
+}
+
+// More of the library loads when the end of the list comes into view.
+new IntersectionObserver((entries) => {
+  if (entries.some((entry) => entry.isIntersecting) && browse.started) loadLibrary(false);
+}, { rootMargin: "600px" }).observe($("moreLibrary"));
+
+// ----- reactions -----
+
+for (const button of document.querySelectorAll(".react")) {
+  button.addEventListener("click", () => send("react", { emoji: button.dataset.emoji }));
+}
+
+function floatReaction(emoji) {
+  if (document.querySelectorAll(".floating").length > 30) return;
+  const item = document.createElement("div");
+  item.className = "floating";
+  item.textContent = emoji;
+  item.style.left = `${8 + Math.random() * 84}vw`;
+  item.addEventListener("animationend", () => item.remove());
+  document.body.append(item);
+}
+
+// ----- the end of the party -----
+
+function showRecap(recap) {
+  const lines = [];
+  if (recap.songs) lines.push(text("recapSongs", { songs: recap.songs, minutes: recap.minutes || 0 }));
+  if (recap.topGuest) lines.push(text("recapTopGuest", { name: recap.topGuest, count: recap.topGuestSongs }));
+  if (recap.loved) lines.push(text("recapLoved", { song: recap.loved }));
+  if (recap.topEmoji) lines.push(text("recapEmoji", { emoji: recap.topEmoji }));
+  $("recapLines").replaceChildren(...lines.map((line) => {
+    const item = document.createElement("li");
+    item.textContent = line;
+    return item;
+  }));
+  $("recap").hidden = lines.length === 0;
+}
+
 // ----- voting and the name -----
 
 function songKey(state) {
@@ -252,5 +482,4 @@ $("nameForm").addEventListener("submit", (event) => {
 });
 $("changeName").addEventListener("click", askName);
 
-if (!guestName) askName();
-connect();
+connect(); // the name is asked for once MusicHive says whether this is a party

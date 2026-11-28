@@ -149,6 +149,10 @@ class BrowserSession(CastSession):
         """How the page should look (see screen_style)."""
         self._queue(self._send, "style", style)
 
+    def send_reaction(self, emoji: str) -> None:
+        """A party guest's emoji; not kept, so a page that opens later doesn't get it."""
+        self._queue(self._send, "reaction", {"emoji": emoji})
+
     def set_party(self, card: dict) -> None:
         """The Party Mode card: {shown, qr (a data: address), text, address}."""
         self._queue(self._send, "party", card)

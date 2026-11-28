@@ -9,6 +9,7 @@ from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Qt
 from PySide6.QtGui import QImage
 
 from src.i18n import QT_TR_NOOP, tr
+from src.letter_bar import sort_text
 from src.track_list import TrackListModel
 from src.track_metadata import TrackInfo
 
@@ -32,12 +33,12 @@ def songs_text(count: int) -> str:
 
 
 def _album_order(info: TrackInfo) -> tuple:
-    return (info.disc_number or 0, info.track_number or 0, info.title.casefold())
+    return (info.disc_number or 0, info.track_number or 0, sort_text(info.title))
 
 
 def _browse_order(info: TrackInfo) -> tuple:
     owner = info.album_artist or info.artist
-    return (owner.casefold(), info.album.casefold(), _album_order(info))
+    return (sort_text(owner), sort_text(info.album), _album_order(info))
 
 
 def _genres(info: TrackInfo) -> list[str]:
@@ -72,7 +73,7 @@ def group_by_name(
     for key, rows in rows_by_key.items():
         rows.sort(key=lambda row: _browse_order(infos[row]))
         groups.append(TrackGroup(key, names[key], rows, subtitle=songs_text(len(rows))))
-    groups.sort(key=lambda group: group.name.casefold())
+    groups.sort(key=lambda group: sort_text(group.name))
     return groups
 
 
@@ -102,7 +103,7 @@ def group_by_album(infos: Sequence[TrackInfo], folders: Sequence[Path]) -> list[
         groups.append(
             TrackGroup(key, infos[rows[0]].album, rows, subtitle, artist=artist, year=year)
         )
-    groups.sort(key=lambda group: (group.name.casefold(), group.artist.casefold()))
+    groups.sort(key=lambda group: (sort_text(group.name), sort_text(group.artist)))
     return groups
 
 

@@ -88,6 +88,38 @@ class PlayOrder:
             return []
         return [entry.placeholder for entry in self._entries[self._position :]]
 
+    def queued_ahead(self) -> int:
+        """How many queued songs (songs on their way included) wait after the playing one."""
+        if self._position < 0:
+            return 0
+        return sum(1 for entry in self._entries[self._position + 1 :] if entry.queued)
+
+    def own_ahead(self) -> int:
+        """How many songs that no party guest (or the Auto-DJ) asked for come after
+        the playing one: the rest of a playlist, or songs the user queued."""
+        if self._position < 0:
+            return 0
+        return sum(1 for entry in self._entries[self._position + 1 :] if not entry.guest)
+
+    def queued_rows(self) -> set[int]:
+        """The library rows queued after the playing one."""
+        if self._position < 0:
+            return set()
+        return {e.row for e in self._entries[self._position + 1 :] if e.queued and e.row >= 0}
+
+    def upcoming_uids(self) -> list[int]:
+        """Each of upcoming_rows()'s entry, by an id that stays while songs move."""
+        if self._position < 0:
+            return []
+        return [entry.uid for entry in self._entries[self._position :]]
+
+    def upcoming_offset_of(self, uid: int) -> int:
+        """Where the entry `uid` is down the Upcoming list, or -1."""
+        for offset, entry_uid in enumerate(self.upcoming_uids()):
+            if entry_uid == uid:
+                return offset
+        return -1
+
     def upcoming_guests(self) -> list[str]:
         """Who queued each of upcoming_rows() at a party ("" for the user)."""
         if self._position < 0:
@@ -230,18 +262,32 @@ class PlayOrder:
         entry.guest = guest
         self._entries.insert(index, entry)
 
+    def _party_slot(self) -> int:
+        """Where a party guest's song goes: right after the playing song, behind the
+        songs guests asked for before, but ahead of everything else, songs the user
+        queued too (a whole playlist may be queued, and would swallow it)."""
+        index = self._position + 1
+        while index < len(self._entries) and self._entries[index].guest:
+            index += 1
+        return index
+
+    def add_party_song(self, row: int, guest: str) -> None:
+        """Queue a song a party guest (or the Auto-DJ) asked for, at _party_slot()."""
+        if self._position < 0 or not 0 <= row < self._count:
+            return
+        entry = self._new_entry(row, queued=True)
+        entry.guest = guest
+        self._entries.insert(self._party_slot(), entry)
+
     def add_placeholder(self, placeholder: Placeholder, guest: str) -> bool:
-        """Queue a song that is still on its way, where add_to_queue would put it.
-        Returns False if nothing plays, so there is no queue to hold its place."""
+        """Queue a party song that is still on its way, where add_party_song would put
+        it. Returns False if nothing plays, so there is no queue to hold its place."""
         if self._position < 0:
             return False
-        index = self._position + 1
-        while index < len(self._entries) and self._entries[index].queued:
-            index += 1
         entry = self._new_entry(-1, queued=True)
         entry.guest = guest
         entry.placeholder = placeholder
-        self._entries.insert(index, entry)
+        self._entries.insert(self._party_slot(), entry)
         return True
 
     def fill_placeholder(self, key: str, row: int) -> bool:
@@ -442,7 +488,12 @@ class PlayOrder:
         if self._position >= 0:
             queued = [e for e in self._entries[self._position + 1 :] if e.queued]
             if shuffle_queue:
-                random.shuffle(queued)
+                # Party guests' songs stay first, in the order they were asked for;
+                # only the user's own queued songs are mixed.
+                party = [e for e in queued if e.guest]
+                own = [e for e in queued if not e.guest]
+                random.shuffle(own)
+                queued = party + own
 
         context = list(context)
         if first not in context:

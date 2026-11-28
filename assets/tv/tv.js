@@ -116,6 +116,7 @@ on("stop", () => {
 });
 on("volume", (d) => { volume = d.percent / 100; applyVolume(); });
 on("party", showParty);
+on("reaction", (d) => floatReaction(d.emoji));
 on("mute", (d) => { muted = d.muted; applyVolume(); });
 on("style", (d) => { style = d; applyStyle(); });
 on("bars", (d) => {
@@ -253,6 +254,18 @@ function showParty(d) {
     el("partyAddress").textContent = d.address || "";
   }
 }
+// A guest's emoji floats up from the bottom and fades (the stylesheet animates it).
+function floatReaction(emoji) {
+  if (document.querySelectorAll(".reaction").length > 40) return;
+  const item = document.createElement("div");
+  item.className = "reaction";
+  item.textContent = emoji;
+  item.style.left = `${8 + Math.random() * 84}vw`;
+  item.style.setProperty("--sway", `${(Math.random() - 0.5) * 8}vw`);
+  item.addEventListener("animationend", () => item.remove());
+  document.body.append(item);
+}
+
 el("partyButton").addEventListener("click", () => {
   el("party").hidden = !el("party").hidden;
 });

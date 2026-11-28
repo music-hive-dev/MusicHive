@@ -236,6 +236,16 @@ def _stars_from_text(text: str) -> int:
     return max(1, min(5, round(value / 20)))
 
 
+# Each name written another way, such as in Latin letters ("Miracle Musical" for
+# ミラクルミュージカル): tags of MusicHive's own, so that searches find either.
+LATIN_TAGS = {
+    "title": "titlelatin",
+    "artist": "artistlatin",
+    "albumartist": "albumartistlatin",
+    "album": "albumlatin",
+}
+
+
 @dataclass
 class TagChanges:
     """What to change in a file's tags. Whatever is not mentioned stays as it is."""

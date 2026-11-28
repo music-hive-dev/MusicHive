@@ -17,6 +17,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -121,9 +122,14 @@ def _write_file(path: Path, data: bytes) -> None:
     os.replace(temp, path)
 
 
-def lookup_artist(name: str, api_key: str, record_path: Path, image_path: Path) -> ArtistRecord:
-    """Ask the internet about an artist and save what it says."""
+def lookup_artist(
+    name: str, api_key: str, record_path: Path, image_path: Path, other_name: str = ""
+) -> ArtistRecord:
+    """Ask the internet about an artist and save what it says. `other_name` is the
+    name written another way (the Localised tab): asked about when the name isn't found."""
     picture_url = find_deezer_picture(name)
+    if not picture_url and other_name:
+        picture_url = find_deezer_picture(other_name)
     picture = download(picture_url) if picture_url else None
 
     description = ""
@@ -131,6 +137,8 @@ def lookup_artist(name: str, api_key: str, record_path: Path, image_path: Path) 
     if api_key:
         try:
             description = fetch_artist_bio(api_key, name)
+            if not description and other_name:
+                description = fetch_artist_bio(api_key, other_name)
             bio_checked = True
         except LastFmError as error:
             if error.code in LASTFM_RETRY_CODES:
@@ -165,10 +173,17 @@ class _Signals(QObject):
 
 class _LookupTask(QRunnable):
     def __init__(
-        self, name: str, api_key: str, record_path: Path, image_path: Path, signals: _Signals
+        self,
+        name: str,
+        api_key: str,
+        record_path: Path,
+        image_path: Path,
+        signals: _Signals,
+        other_name: str = "",
     ) -> None:
         super().__init__()
         self._name = name
+        self._other_name = other_name
         self._api_key = api_key
         self._record_path = record_path
         self._image_path = image_path
@@ -177,7 +192,7 @@ class _LookupTask(QRunnable):
     def run(self) -> None:
         try:
             record = lookup_artist(
-                self._name, self._api_key, self._record_path, self._image_path
+                self._name, self._api_key, self._record_path, self._image_path, self._other_name
             )
             time.sleep(LOOKUP_PAUSE_SECONDS)
         except Exception as error:  # never let a thread die silently
@@ -197,6 +212,9 @@ class ArtistInfoService(QObject):
     """
 
     artist_updated = Signal(str)  # the artist's name
+
+    # The artist's name written another way (the Localised tab), or "": main.py sets it.
+    other_name: Callable[[str], str] | None = None
 
     def __init__(self, api_key: str, folder: Path, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -273,6 +291,7 @@ class ArtistInfoService(QObject):
             return
         self._busy = True
         name = self._waiting.pop()
+        other = self.other_name(name) if self.other_name is not None else ""
         self._pool.start(
             _LookupTask(
                 name,
@@ -280,6 +299,7 @@ class ArtistInfoService(QObject):
                 self._path(name, ".json"),
                 self._path(name, ".jpg"),
                 self._signals,
+                other if other and other != name else "",
             )
         )
 

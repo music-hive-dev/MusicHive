@@ -33,6 +33,7 @@ from src.tag_writer import TagJob
 from src.track_metadata import (
     PROTECTED_TAGS,
     EditableFile,
+    LATIN_TAGS,
     TagChanges,
     clean_tag_name,
     read_editable_file,
@@ -47,6 +48,7 @@ FIELD_NAMES = (
     "originalartist", "originalalbum", "originaldate", "keywords", "occasion", "mood",
     "language", "grouping", "subtitle", "bpm", "initialkey",
     "lyricist", "remixer", "copyright", "encodedby", "isrc",
+    "titlelatin", "artistlatin", "albumartistlatin", "albumlatin",  # the Localised tab
 )
 MULTIPLE_VALUES = QT_TR_NOOP("(multiple values)")
 LRC_SOURCE, EMBEDDED_SOURCE = 0, 1  # the entries of tagEditLyricsSource, in order
@@ -91,6 +93,7 @@ class TagEditorDialog:
         self._cover_search: int | None = None  # the request being waited for
         self._genre_search: int | None = None
         self._lyrics_search: int | None = None
+        self._latin_search: int | None = None
         self._settings = QSettings("MusicHive", "MusicHive")
         self._pending: dict[Path, TagJob] = {}  # what to write, by song
         self._jobs: list[TagJob] = []
@@ -124,6 +127,7 @@ class TagEditorDialog:
         d.tagEditFindImageButton.clicked.connect(lambda _checked=False: self._find_covers())
         d.tagEditFindGenreButton.clicked.connect(lambda _checked=False: self._find_genres())
         d.tagEditFindLyricsButton.clicked.connect(lambda _checked=False: self._find_lyrics())
+        d.tagEditFindLatinButton.clicked.connect(lambda _checked=False: self._find_latin_names())
         d.tagEditLyricsPreference.setCurrentIndex(
             self._settings.value(LYRICS_PREFERENCE_KEY, PREFER_TIMED, type=int)
         )
@@ -133,6 +137,7 @@ class TagEditorDialog:
         online.covers_found.connect(self._on_covers_found)
         online.genres_found.connect(self._on_genres_found)
         online.lyrics_found.connect(self._on_lyrics_found)
+        online.latin_found.connect(self._on_latin_found)
         self._show_songs()
 
     def _show_songs(self) -> None:
@@ -170,6 +175,9 @@ class TagEditorDialog:
         self._show_lyrics()
         self._show_presets()
         self._cover_search = self._genre_search = None  # those results were for another song
+        self._latin_search = None
+        self.dialog.tagEditLatinStatus.setText("")
+        self._set_searching(self.dialog.tagEditFindLatinButton, False)
         self._set_searching(d.tagEditFindImageButton, False)
         self._set_searching(d.tagEditFindGenreButton, False)
 
@@ -195,6 +203,7 @@ class TagEditorDialog:
             self.preset_changes = {}  # noted while going through songs, then cancelled
         self._online.covers_found.disconnect(self._on_covers_found)
         self._online.genres_found.disconnect(self._on_genres_found)
+        self._online.latin_found.disconnect(self._on_latin_found)
         d.deleteLater()
         return self._jobs
 
@@ -382,13 +391,21 @@ class TagEditorDialog:
     def _search_artist(self) -> str:
         return self._field_text("albumartist").strip() or self._field_text("artist").strip()
 
+    def _latin(self, name: str) -> str:
+        """A name from the Localised tab: the same name written another way."""
+        return self._field_text(LATIN_TAGS[name]).strip()
+
+    def _latin_artist(self) -> str:
+        return self._latin("artist") or self._latin("albumartist")
+
     def _find_covers(self) -> None:
         album = self._field_text("album").strip()
         if not album:
             QMessageBox.information(self.dialog, tr("Find image"), tr("Enter the album's name first."))
             return
         self._set_searching(self.dialog.tagEditFindImageButton, True)
-        self._cover_search = self._online.find_covers(self._search_artist(), album)
+        also = (self._latin("albumartist") or self._latin("artist"), self._latin("album"))
+        self._cover_search = self._online.find_covers(self._search_artist(), album, also)
 
     def _on_covers_found(self, request: int, covers: list, error: str) -> None:
         if request != self._cover_search:
@@ -416,7 +433,8 @@ class TagEditorDialog:
             return
         self._set_searching(self.dialog.tagEditFindGenreButton, True)
         self._genre_search = self._online.find_genres(
-            artist, self._field_text("title").strip(), self._field_text("album").strip()
+            artist, self._field_text("title").strip(), self._field_text("album").strip(),
+            (self._latin_artist(), self._latin("title"), self._latin("album")),
         )
 
     def _on_genres_found(self, request: int, genres: list, error: str) -> None:
@@ -453,8 +471,56 @@ class TagEditorDialog:
             duration_ms = 0
         self._set_searching(self.dialog.tagEditFindLyricsButton, True)
         self._lyrics_search = self._online.find_lyrics(
-            artist, title, self._field_text("album").strip(), duration_ms / 1000
+            artist, title, self._field_text("album").strip(), duration_ms / 1000,
+            (self._latin_artist(), self._latin("title"), self._latin("album")),
         )
+
+    def _find_latin_names(self) -> None:
+        """Ask MusicBrainz for the names in Latin letters (the Localised tab)."""
+        artist = self._search_artist()
+        album, title = self._field_text("album").strip(), self._field_text("title").strip()
+        if len(self._paths) > 1:
+            title = ""  # several songs: their titles differ, the album and artist don't
+        if not (artist or album or title):
+            self.dialog.tagEditLatinStatus.setText(tr("Enter the names on the General tab first."))
+            return
+        self._set_searching(self.dialog.tagEditFindLatinButton, True)
+        self.dialog.tagEditLatinStatus.setText("")
+        self._latin_search = self._online.find_latin_names(artist, album, title)
+
+    def _on_latin_found(self, request: int, found, error: str) -> None:
+        if request != self._latin_search:
+            return
+        self._latin_search = None
+        d = self.dialog
+        self._set_searching(d.tagEditFindLatinButton, False)
+        if error:
+            d.tagEditLatinStatus.setText(tr("The search failed: {error}").format(error=error))
+            return
+        found = found if isinstance(found, dict) else {}
+        # The album artist's field gets the artist's name when it is the same artist.
+        same_artist = self._field_text("albumartist").strip() in ("", self._search_artist())
+        targets = {"artist": ["artist", "albumartist"] if same_artist else ["albumartist"],
+                   "album": ["album"], "title": ["title"]}
+        filled = []
+        for kind, name in found.items():
+            for field in targets.get(kind, []):
+                widget = self._field(LATIN_TAGS[field])
+                if not widget.text().strip():  # what is typed there already stays
+                    widget.setText(name)
+                    filled.append(name)
+        if filled:
+            d.tagEditLatinStatus.setText(
+                tr("Found: {names}. Check them, then click OK to save.").format(
+                    names=", ".join(dict.fromkeys(filled))
+                )
+            )
+        elif found:
+            d.tagEditLatinStatus.setText(tr("MusicBrainz found nothing new for the empty fields."))
+        else:
+            d.tagEditLatinStatus.setText(
+                tr("MusicBrainz has no names in Latin letters for these (or they are in Latin letters already).")
+            )
 
     def _on_lyrics_found(self, request: int, found: list, error: str) -> None:
         if request != self._lyrics_search:

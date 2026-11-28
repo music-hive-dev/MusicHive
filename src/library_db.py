@@ -579,6 +579,31 @@ def increment_play_count(db_path: Path, rel_path: str, played_at: float) -> int:
             ).fetchone()[0]
 
 
+def add_plays(db_path: Path, plays: list[tuple[str, float]]) -> dict[str, tuple[int, float]]:
+    """Count plays from elsewhere (a portable player's log): [(relative path, when)].
+    "Last played" only moves forward, as those plays are often older than the ones
+    here. Returns each song's play count and last play: {relative path: (count, when)}."""
+    if not plays:
+        return {}
+    with connect(db_path) as conn:
+        with conn:
+            conn.executemany(
+                "INSERT INTO plays (rel_path, count, last_played) VALUES (?, 1, ?) "
+                "ON CONFLICT(rel_path) DO UPDATE SET count = count + 1, "
+                "last_played = MAX(COALESCE(last_played, 0), excluded.last_played)",
+                plays,
+            )
+            paths = list(dict.fromkeys(rel_path for rel_path, _when in plays))
+            marks = ", ".join("?" * len(paths))
+            return {
+                rel_path: (count, last_played or 0.0)
+                for rel_path, count, last_played in conn.execute(
+                    f"SELECT rel_path, count, last_played FROM plays WHERE rel_path IN ({marks})",
+                    paths,
+                )
+            }
+
+
 def set_rating(db_path: Path, rel_path: str, rating: int) -> None:
     """Save a track's star rating (0 removes it)."""
     with connect(db_path) as conn:

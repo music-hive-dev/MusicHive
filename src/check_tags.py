@@ -45,7 +45,7 @@ from src.lastfm_dialog import load_dialog
 from src.musicbrainz_dialog import AlbumToLookUp, MusicBrainzLookup
 from src.library_db import LibraryInfo
 from src.tag_writer import TagJob, TagWriter
-from src.track_metadata import TagChanges, TrackInfo
+from src.track_metadata import LATIN_TAGS, TagChanges, TrackInfo
 
 SKIP_TAG = "musichiveskiptags"  # "true": leave this song's tags alone
 SETTINGS_PREFIX = "checkTags/"
@@ -128,6 +128,7 @@ class Song:
     disc_total: int | None = None
     duration_ms: int | None = None
     full_date: str = ""  # the date tag as it is, such as "1969-09-26"
+    latin: dict[str, str] = field(default_factory=dict)  # the Localised tab's tags it has
 
     @property
     def disc_key(self) -> int:
@@ -181,11 +182,26 @@ class Issue:
         return bool(value) and artist_key(value) == self.spelling
 
 
+def _latin_album(songs: list[Song]) -> tuple[str, str] | None:
+    """An album's artist and title written another way (the Localised tab), as most
+    of its songs have them; None if none has."""
+    def most(tag: str) -> str:
+        values = Counter(song.latin.get(tag, "") for song in songs)
+        values.pop("", None)
+        return values.most_common(1)[0][0] if values else ""
+
+    artist = most(LATIN_TAGS["albumartist"]) or most(LATIN_TAGS["artist"])
+    album = most(LATIN_TAGS["album"])
+    return (artist, album) if artist or album else None
+
+
 def make_songs(
     library: LibraryInfo, songs: list[tuple[Path, TrackInfo | None]]
 ) -> list[Song]:
     """The library's songs with the tags the check needs, read from its database."""
-    tags = library_db.load_tag_values(library.db_path, [*TEXT_FIELDS, *NUMBER_TAGS, SKIP_TAG])
+    tags = library_db.load_tag_values(
+        library.db_path, [*TEXT_FIELDS, *NUMBER_TAGS, SKIP_TAG, *LATIN_TAGS.values()]
+    )
     made = []
     for path, info in songs:
         try:
@@ -209,6 +225,7 @@ def make_songs(
                 _total(disc_text, found.get("disctotal", "")),
                 info.duration_ms if info is not None else None,
                 found.get("date", "").strip(),
+                {tag: found[tag].strip() for tag in LATIN_TAGS.values() if found.get(tag, "").strip()},
             )
         )
     return made
@@ -827,7 +844,9 @@ class CheckTagsTool(QObject):
                 continue
             years = Counter(song.values["date"] for song in issue.songs if song.values["date"])
             year = years.most_common(1)[0][0] if years else ""
-            albums.append(AlbumToLookUp(issue.title, issue.artist, year, list(issue.songs)))
+            albums.append(AlbumToLookUp(
+                issue.title, issue.artist, year, list(issue.songs), _latin_album(issue.songs)
+            ))
         if not albums:
             return
         lookup = MusicBrainzLookup(self._musicbrainz_ui_path, self.dialog, albums, self._save_tags)

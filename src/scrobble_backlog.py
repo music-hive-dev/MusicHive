@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 # Last.fm's cap is about 2800 a day; the rest is left for what is played here.
@@ -33,6 +33,9 @@ class ImportResult:
     already_imported: int
     skipped_on_player: int  # marked in the log as skipped, so not really listened to
     unreadable: int
+    # The plays added, each {artist, title, album, timestamp…}: for counting them in the
+    # library too. Not part of comparing two results.
+    new_plays: tuple = field(default=(), compare=False)
 
 
 def _as_real_time(stamp: int, is_utc: bool) -> int:
@@ -120,7 +123,10 @@ class ScrobbleBacklog:
         self._entries.extend(entry for _identity, entry in new)
         self._entries.sort(key=lambda entry: entry["timestamp"])  # oldest go first
         self._save()
-        return ImportResult(len(new), len(plays) - len(new), skipped, unreadable)
+        return ImportResult(
+            len(new), len(plays) - len(new), skipped, unreadable,
+            tuple(entry for _identity, entry in new),
+        )
 
     def clear(self) -> None:
         self._entries.clear()

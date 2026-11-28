@@ -15,6 +15,10 @@ datas.append((str(root / "LICENSE"), "."))
 datas += [(str(path), ".") for path in (*root.glob("*.svg"), *root.glob("*.png"))]
 # Inter, the interface font, downloaded by build.sh; Windows does not have it.
 datas.append((str(here / "fonts"), "bundled_fonts"))
+# pykakasi (romaji under Japanese lyrics) reads its dictionaries from data files.
+from PyInstaller.utils.hooks import collect_data_files  # noqa: E402
+
+datas += collect_data_files("pykakasi")
 
 # GStreamer's HTTP plugin opens libsoup itself while running, so PyInstaller
 # cannot see that it is needed. Its own libraries are then found as usual.

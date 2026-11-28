@@ -29,6 +29,13 @@ Plasma. Yes, this project is heavily inspired by [MusicBee](https://getmusicbee.
 - A History tab shows what you've been listening to.
 - Artist pictures and descriptions are fetched from the internet and kept on disk.
 - Start typing in any list or table to jump to a matching song, searching the sorted column first.
+- One search field next to the tabs searches the tab that is open: your songs, the
+  open playlist, artists and albums with their songs, your history, radio stations,
+  podcasts or your Subsonic server. Each tab keeps its own search.
+- A strip of letters, # A to Z and 歌, runs down the side of the song tables and
+  the artist and album lists: click one to jump there. Accents don't matter, Greek
+  and Cyrillic names go under their Latin letter (α under A, Ж under Z), and names
+  in other scripts under 歌.
 
 ### Playback
 
@@ -59,6 +66,7 @@ Plasma. Yes, this project is heavily inspired by [MusicBee](https://getmusicbee.
 - Pride flags are plain JSON files, so you can add your own to the `flags` folder in the data folder.
 - Timed lyrics in LRC format, read from your files or from a `.lrc` file next to the song. The current line is highlighted and centred, and plain lyrics work too.
 - Lyrics can have a text shadow, take a colour from the cover and grow with the window, which is nice on a TV.
+- Japanese lyrics can show each line in romaji, in small print underneath, to sing along (needs the pykakasi package).
 - Scrolling moves one line per wheel click. After you scroll, the lyrics stay put for a few seconds before following the song again.
 
 ### Podcasts
@@ -140,6 +148,21 @@ whoever has its address). Chromecasts need the PyChromecast package; DLNA TVs ne
 an H.264 encoder such as openh264 for the video mode; the browser page needs
 nothing extra. The AppImage and the Windows version have all of that built in.
 
+### Suggestions
+
+The Suggestions tab shows songs that fit what you've been listening to, picked
+the way the party's Auto-DJ does: songs in your library by similar artists (with
+Last.fm set up) or the same artists, songs of the same genre, and, from your
+Subsonic server or Deezer, songs by similar artists you don't have yet. Nothing
+happens by itself: play a suggestion next, add it to the queue, or download one
+you don't have, and it joins the library and the queue. "Not This One" keeps a
+song out of the suggestions for the rest of the session.
+
+Every week a playlist called "Discover" gets 25 songs from your library that fit
+what you played that week (and that you haven't played this month). Songs from
+the server or Deezer that would fit are listed in its description. A tickbox in
+the Suggestions tab turns it off.
+
 ### Subsonic and octo-fiesta
 
 Connect MusicHive to your own Subsonic server, such as Navidrome, in Settings →
@@ -153,7 +176,8 @@ Navidrome's, with your usual Navidrome login (octo-fiesta passes it on).
   octo-fiesta's folder. Whether one song or its whole album comes down is
   octo-fiesta's own setting. Nothing is saved on your computer.
 - **Download and Play** plays a song straight from the server. When it ends, or
-  you press Next, the library carries on where it was.
+  you press Next, the library carries on where it was. It's scrobbled to Last.fm,
+  and if your library has the same song, that copy's play count goes up too.
 - **Import to Library** copies songs from the server into the open library,
   named with the Organise Files template, and adds them without a rescan. If
   you want (two tickboxes in Settings → Subsonic), each one's volume is levelled
@@ -174,7 +198,10 @@ MusicHive logo in the middle; guests on the same Wi-Fi scan it with their phone
 camera, type their name once and get a page where they can:
 
 - see what's playing and what's coming up,
-- search your library and add songs to the queue,
+- search your library by song, artist, album or genre, or browse all of it A to Z
+  (with a genre picker), and add songs to the queue,
+- react to the playing song with 🔥 💃 🕺 💩 👍 👎, which float up over the
+  visualiser on your computer, on the TV and on every phone,
 - vote to skip the playing song. It's skipped once more than half of the guests
   vote for it, and you can turn voting off.
 
@@ -182,12 +209,38 @@ With a Subsonic server set up, guests can also search that (see above). In the
 Party Mode window you can limit how many songs each guest can have waiting; once
 one of theirs has played, they can add another.
 
+Turn on the Auto-DJ in the Party Mode window and the queue never runs dry: when
+nothing is queued, it adds a song like the ones guests picked. It prefers your
+library (songs by similar artists, using Last.fm if you've set it up, or by the
+same artists), and only when the library has nothing that fits does it fetch one
+from the Subsonic server or Deezer. Its songs say "added by Auto-DJ", and it never
+repeats a song from the same party.
+
+When you end the party, MusicHive keeps the songs that played as a playlist
+("Party" and the date) and shows a short recap: how long it went, the top DJ,
+the most loved song and the favourite reaction. The guests' phones get the recap
+too.
+
+Set a host PIN in the Party Mode window to run the party from your own phone:
+tap Host on the party page and enter it, and you get play and pause, previous
+and next (skipping without a vote), a volume slider, and a remove button on
+every song coming up. Five wrong PINs from one phone make it wait five minutes,
+and changing the PIN locks out the phones that had it.
+
 Their songs show up in your Upcoming list with "added by" and their name, and
 you can move or remove them like any other. While you cast to a web browser or
 with the visualiser and lyrics, the TV shows who added the song too, and *Show on
 TV* puts the QR code in a corner of the TV so people can join from there. The
 browser page also gets a QR button next to play and pause. The page uses the same ports as
 casting (8471 to 8480), and the address stops working when you end the party.
+
+### Phone remote
+
+Playback → Phone Remote… shows a QR code: scan it with your phone, enter the PIN,
+and your phone controls MusicHive: play and pause, previous and next, the volume,
+the queue (remove songs from it) and searching or browsing your library to queue
+songs. It's the same page as Party Mode's, with only the host's parts, and the PIN
+is the same as Party Mode's host PIN.
 
 ### Playlists
 
@@ -204,6 +257,12 @@ casting (8471 to 8480), and the address stops working when you end the party.
 ### Tags and file tools
 
 - A tag editor for one song or many at once. When editing several songs, a field they disagree on stays empty and is only written if you type in it, so nothing changes by accident.
+- The tag editor's Localised tab holds a song's names written another way, such as
+  "Miracle Musical" for ミラクルミュージカル (in the tags TITLELATIN, ARTISTLATIN,
+  ALBUMARTISTLATIN and ALBUMLATIN). Searching finds songs by either, the double
+  check for downloads and Find Duplicates know both, and online lookups (lyrics,
+  covers, genres, artist info, MusicBrainz) try them when the usual names find
+  nothing. Its Find online button fills them in from MusicBrainz, for you to check.
 - Find album covers, genres and lyrics online. Nothing is saved until you've approved it in a side by side comparison.
 - Auto-Tag Genres does the same for a whole set of songs, and lyrics can be found for many songs at once. Instrumentals get tagged `haslyrics=false` so they aren't searched again.
 - Check Covers lists albums whose cover is missing, unreadable, not square, too small, a very big file, or not the same for every song. It shows an album's different covers side by side, can stretch one to a square or give it to the whole album, and opens the tag editor with the cover search already running.
@@ -230,7 +289,9 @@ device, it shows you exactly which files would go.
 Rockbox players get some extra attention: the device details show up in the
 Devices tab, and the plays in a `.scrobbler.log` can be sent to Last.fm. Last.fm
 limits how many scrobbles it accepts in a day, so a big log goes out a day's worth
-at a time.
+at a time. The same plays count in your library too: songs you have get their
+play count and "last played" from the player (other spellings included), and a
+log imported twice never counts a play twice.
 
 On Windows, MusicHive lists drives that Windows calls removable (USB sticks and
 most music players; some external hard drives count as fixed and don't show up).
@@ -346,15 +407,15 @@ On Fedora, the libraries are all available as system packages:
 ```
 sudo dnf install python3-pyside6 python3-mutagen python3-gobject \
     gstreamer1-plugins-good gstreamer1-plugins-bad-free rsms-inter-fonts \
-    python3-pychromecast python3-segno
+    python3-pychromecast python3-segno python3-pykakasi
 python3 main.py
 ```
 
 On another distribution you'll need the equivalent packages. Python 3 with
 PySide6, Mutagen and PyGObject, plus GStreamer and its good plugins, should be
 enough. The interface uses the Inter font if it's installed, PyChromecast is
-only needed for casting to Chromecasts, and segno only for Party Mode's QR code
-(without it, guests type the address). `pip install -r requirements.txt` installs
+only needed for casting to Chromecasts, segno only for the QR codes (without it,
+phones type the address) and pykakasi only for romaji under Japanese lyrics. `pip install -r requirements.txt` installs
 the Python ones.
 
 ## Translating
@@ -445,6 +506,7 @@ of the current song is uploaded to a file host:
 - [Mutagen](https://mutagen.readthedocs.io/), GPL-2.0-or-later
 - [PyChromecast](https://github.com/home-assistant-libs/pychromecast), MIT License
 - [segno](https://github.com/heuer/segno), BSD-3-Clause
+- [pykakasi](https://codeberg.org/miurahr/pykakasi), GPL-3.0-or-later
 - Icons from [Lucide](https://lucide.dev/), ISC License, some derived from Feather, MIT License
 - Emoji from [Twemoji](https://github.com/twitter/twemoji), CC BY 4.0, in the Twemoji Mozilla font
 - Album data from [MusicBrainz](https://musicbrainz.org), CC0 (public domain)

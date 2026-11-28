@@ -18,9 +18,13 @@ runs on the main thread (PartyHost.on_main), like the rest of MusicHive.
 
 import json
 import queue
+import re
 import secrets
 import threading
+import time
+import traceback
 import urllib.parse
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,6 +37,8 @@ from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPainterPath
 from src.cast import SERVER_PORTS, lan_address
 from src.cover_view import decode_cover
 from src.i18n import tr
+from src.letter_bar import letter_of, sort_text
+from src.track_list import text_key
 
 try:
     import segno
@@ -56,10 +62,23 @@ MAIN_THREAD_WAIT = 5.0  # seconds a guest's request waits for the main thread
 EVENTS_KEPT = 64  # events waiting for a page that does not read them: it is let go
 NOW_COVER_SIDE = 480  # pixels of the playing song's cover on the page
 STATE_DELAY_MS = 150  # changes this close together go out to the phones as one
+PIN_TRIES = 5  # wrong host PINs from one phone before it has to wait
+PIN_LOCKOUT_SECONDS = 300
+HOST_ACTIONS = ("playpause", "next", "previous", "volume", "remove")
+BROWSE_PAGE = 60  # songs the Browse tab loads at a time, as the guest scrolls
+REACTIONS = ("🔥", "💃", "🕺", "💩", "👍", "👎")  # the only ones guests can send
+LOVED = {"🔥": 2, "💃": 1, "🕺": 1, "👍": 1, "💩": -1, "👎": -1}  # for the recap's favourite
+REACTION_GAP_SECONDS = 1.0  # one reaction a second from each guest
+_GENRE_SPLIT = re.compile(r"\s*[;,/|]\s*")  # "Rock; Pop" is two genres
 
 
 class PartyError(Exception):
     """Something a guest asked for that cannot be done; the message is for them."""
+
+
+class HostKeyError(PartyError):
+    """A host command with a key that no longer works (the PIN changed): the
+    phone leaves host mode and asks for the PIN again."""
 
 
 class PartySource(Protocol):
@@ -95,6 +114,132 @@ class Guest:
 
 
 @dataclass
+class PartySong:
+    """One library song, as main.py hands it to the party: for searching and
+    browsing, never kept longer than one search."""
+
+    row: int
+    title: str
+    artist: str
+    album_artist: str
+    album: str
+    genre: str
+    year: str  # as the tags have it: "1999", or "1999-05-01"
+    disc: int
+    track: int
+    cover: str | None  # the library's cover key
+    search: str = ""  # every tag as one text, made comparable (track_list.text_key)
+
+
+# The Browse tab's orders. Each song goes under a heading: a letter, a genre, a year…
+SORTS = ("artist", "albumartist", "title", "album", "genre", "year", "decade")
+_LAST = "\U0010ffff"  # sorts after any text: songs without the value go last
+
+
+def _year_of(song: PartySong) -> int | None:
+    match = re.match(r"\s*(\d{4})", song.year)
+    return int(match.group(1)) if match else None
+
+
+def _letter(text: str) -> str:
+    return letter_of(text)  # the same letters as the strip in MusicHive
+
+
+def _first_genre(song: PartySong) -> str:
+    genres = genres_of(song.genre)
+    return genres[0] if genres else ""
+
+
+def sort_key(song: PartySong, sort: str) -> tuple:
+    """Where the song goes in the Browse tab, sorted by `sort`."""
+    def text(value: str) -> str:
+        return sort_text(value) if value.strip() else _LAST
+
+    album_artist = song.album_artist or song.artist
+    in_album = (song.disc, song.track, text(song.title))
+    if sort == "title":
+        return (text(song.title), text(song.artist))
+    if sort == "album":
+        return (text(song.album), text(album_artist), *in_album)
+    if sort == "albumartist":
+        return (text(album_artist), text(song.album), *in_album)
+    if sort == "genre":
+        return (text(_first_genre(song)), text(song.artist), text(song.album), *in_album)
+    if sort in ("year", "decade"):
+        year = _year_of(song)
+        return (year if year is not None else 10_000, text(album_artist), text(song.album), *in_album)
+    return (text(song.artist), text(song.album), *in_album)  # "artist"
+
+
+def heading_of(song: PartySong, sort: str) -> str:
+    """The heading the song goes under, in the Browse tab."""
+    if sort == "title":
+        return _letter(song.title)
+    if sort == "album":
+        return _letter(song.album)
+    if sort == "albumartist":
+        return _letter(song.album_artist or song.artist)
+    if sort == "genre":
+        return _first_genre(song) or tr("No genre")
+    if sort in ("year", "decade"):
+        year = _year_of(song)
+        if year is None:
+            return tr("No year")
+        return str(year) if sort == "year" else tr("{decade}s").format(decade=year // 10 * 10)
+    return _letter(song.artist)
+
+
+def genres_of(text: str) -> list[str]:
+    """"Rock; Pop" -> ["Rock", "Pop"]."""
+    return [part for part in _GENRE_SPLIT.split(text.strip()) if part]
+
+
+@dataclass
+class Played:
+    """A song that played at the party, for the recap."""
+
+    title: str
+    artist: str
+    guest: str  # who asked for it ("" for the host or the play order)
+    reactions: Counter = field(default_factory=Counter)
+
+    @property
+    def love(self) -> int:
+        return sum(LOVED[emoji] * count for emoji, count in self.reactions.items())
+
+
+@dataclass
+class Recap:
+    """How the party went, kept while it runs."""
+
+    started: float = field(default_factory=time.time)
+    played: list[Played] = field(default_factory=list)
+    added: Counter = field(default_factory=Counter)  # guest name -> songs they added
+    reactions: Counter = field(default_factory=Counter)  # emoji -> how often
+    guests: set[str] = field(default_factory=set)  # names of everyone who joined
+    vote_skips: int = 0
+
+    def loved(self) -> Played | None:
+        """The song with the warmest reactions, if any got some."""
+        best = max(self.played, key=lambda song: song.love, default=None)
+        return best if best is not None and best.love > 0 else None
+
+    def for_phones(self) -> dict:
+        """What the guests' ended screen shows."""
+        loved = self.loved()
+        top_guest = self.added.most_common(1)
+        top_emoji = self.reactions.most_common(1)
+        return {
+            "songs": len(self.played),
+            "minutes": round((time.time() - self.started) / 60),
+            "topGuest": top_guest[0][0] if top_guest else "",
+            "topGuestSongs": top_guest[0][1] if top_guest else 0,
+            "loved": f"{loved.title} – {loved.artist}" if loved and loved.artist else (loved.title if loved else ""),
+            "topEmoji": top_emoji[0][0] if top_emoji else "",
+        }
+
+
+@dataclass
 class PartyState:
     """What the phones show; main.py fills it in when PartyHost asks."""
 
@@ -103,7 +248,8 @@ class PartyState:
     guest: str = ""  # who asked for the playing song
     cover: bytes | None = None  # the playing song's cover, as stored in the file
     playing: bool = False
-    upcoming: list[dict] = field(default_factory=list)  # {title, artist, guest, cover}
+    upcoming: list[dict] = field(default_factory=list)  # {title, artist, guest, cover, uid}
+    volume: int = 0  # percent, for the host's slider
 
 
 class _Job:
@@ -146,6 +292,7 @@ class PartyHost(QObject):
 
     guests_changed = Signal()  # who is here, or the skip votes
     stopped = Signal()
+    reacted = Signal(str, str)  # emoji, the guest's name: for the visualiser and the TV
 
     def __init__(
         self,
@@ -159,10 +306,21 @@ class PartyHost(QObject):
         self.sources: dict[str, PartySource] = {}
         self.vote_skip = True
         self.guest_limit = 0  # songs each guest may have waiting (0: no limit)
+        # The host remote: a PIN unlocks the playback controls on the host's phone.
+        # main.py sets `host_command` to do them: (action, value) -> message.
+        self.host_command: Callable[[str, int], str] | None = None
+        self._host_pin = ""  # "" while host controls are off
+        self._host_keys: set[str] = set()  # handed to phones that gave the right PIN
+        self._pin_tries: dict[str, tuple[int, float]] = {}  # address -> wrong tries, since
         # How many of a guest's songs wait: queued and not played yet, or still being
         # fetched. main.py sets it.
         self.waiting_for: Callable[[Guest], int] | None = None
         self._guests: dict[str, Guest] = {}
+        self.recap = Recap()  # how this party goes; a new one at each start
+        # "party", or "remote": the same page as the host's own remote at home, with
+        # only the host controls, search and the queue; everything needs the PIN.
+        self.mode = "party"
+        self._last_reaction: dict[str, float] = {}  # guest id -> when they last reacted
         self._votes: set[str] = set()  # guest ids that want the playing song skipped
         self._song_key: object = None  # the playing song the votes are for
         self._now_cover: bytes | None = None  # the playing cover, sized for phones
@@ -185,9 +343,12 @@ class PartyHost(QObject):
     def running(self) -> bool:
         return self._server is not None
 
-    def start(self) -> str:
-        """Start the party, if it hasn't; returns the address for the guests.
-        Raises OSError when no port can be had."""
+    def start(self, mode: str = "party") -> str:
+        """Start the party (or the remote, mode "remote"), if it hasn't; returns the
+        address for the phones. Raises OSError when no port can be had."""
+        if self._server is not None and mode != self.mode:
+            self.stop()  # from the remote to a party, or back: a fresh start
+        self.mode = mode
         if self._server is None:
             address = lan_address()
             for port in (*SERVER_PORTS, 0):
@@ -201,21 +362,29 @@ class PartyHost(QObject):
             server.host = self
             self._code = secrets.token_urlsafe(9)
             self._server = server
+            self.recap = Recap()
+            self._song_key = None
             threading.Thread(target=server.serve_forever, name="party server", daemon=True).start()
             self.changed()
         return self.address()
 
     def stop(self) -> None:
+        """End the party. Its recap stays in `recap` until the next one starts."""
         server, self._server = self._server, None
         if server is None:
             return
         self._code = ""
         with self._lock:
             pages, self._pages = self._pages, set()
+        ended = self.recap.for_phones() if self.mode == "party" else {}
         for page in pages:
-            page.put(None)  # their connections end
+            page.put(("ended", ended))  # the guests see how it went
+            page.put(None)  # then their connections end
         self._guests.clear()
         self._votes.clear()
+        self._last_reaction.clear()
+        self._host_keys.clear()
+        self._pin_tries.clear()
         self._last_state = None
 
         def close() -> None:
@@ -272,6 +441,8 @@ class PartyHost(QObject):
         key = (state.title, state.artist, state.guest)
         if key != self._song_key:  # a new song: the votes were for the last one
             self._song_key = key
+            if state.title:
+                self.recap.played.append(Played(state.title, state.artist, state.guest))
             if self._votes:
                 self._votes.clear()
                 self.guests_changed.emit()
@@ -291,6 +462,9 @@ class PartyHost(QObject):
             "votes": votes,
             "votesNeeded": needed,
             "guests": len(self.guest_names()),
+            "hostRemote": bool(self._host_pin),
+            "volume": state.volume,
+            "remote": self.mode == "remote",
         }
         self._last_state = data
         self._send("state", data)
@@ -350,6 +524,33 @@ class PartyHost(QObject):
             "voted": tr("You voted to skip"),
             "votes": tr("{votes} of {needed} votes to skip"),
             "lost": tr("Lost the connection to MusicHive. Trying again…"),
+            "searchTab": tr("Search"),
+            "browseTab": tr("Browse"),
+            "allGenres": tr("All genres"),
+            "sortBy": tr("Sort by"),
+            "sortArtist": tr("Artist"),
+            "sortAlbumArtist": tr("Album artist"),
+            "sortTitle": tr("Title"),
+            "sortAlbum": tr("Album"),
+            "sortGenre": tr("Genre"),
+            "sortYear": tr("Year"),
+            "sortDecade": tr("Decade"),
+            "searchGenre": tr("Search for a song, artist, album or genre"),
+            "recapTitle": tr("How the party went"),
+            "recapSongs": tr("{songs} songs in {minutes} minutes"),
+            "recapTopGuest": tr("Top DJ: {name}, with {count} songs"),
+            "recapLoved": tr("Most loved: {song}"),
+            "recapEmoji": tr("Favourite reaction: {emoji}"),
+            "host": tr("Host"),
+            "remoteTitle": tr("MusicHive Remote"),
+            "remoteAskPin": tr("Enter the PIN from MusicHive's Phone Remote window."),
+            "hostAskPin": tr("Enter the host PIN from MusicHive's Party Mode window."),
+            "pinPlaceholder": tr("PIN"),
+            "unlock": tr("Unlock"),
+            "cancel": tr("Cancel"),
+            "leaveHost": tr("Leave host mode"),
+            "remove": tr("Remove"),
+            "volume": tr("Volume"),
             "ended": tr("The party has ended. Thanks for coming!"),
         }
 
@@ -378,8 +579,13 @@ class PartyHost(QObject):
                 results.append(result)
         return results
 
-    def request(self, guest_id: str, name: str, item: str) -> str:
-        guest = self._meet(guest_id, name)
+    def request(self, guest_id: str, name: str, item: str, key: str = "") -> str:
+        if self.mode == "remote":  # the host's own phone: the PIN, and no name needed
+            if not key or key not in self._host_keys:
+                raise HostKeyError(tr("Enter the PIN again."))
+            guest = Guest(guest_id, "")  # its songs are the user's own: no "added by"
+        else:
+            guest = self._meet(guest_id, name)
         source_name, _colon, rest = item.partition(":")
         source = self.sources.get(source_name)
         if source is None or not rest:
@@ -391,10 +597,47 @@ class PartyHost(QObject):
                 "", limit,
             ))
         message = source.request(rest, guest)
+        if guest.name:
+            self.recap.added[guest.name] += 1
         self.changed()
         return message
 
+    def browse(self, offset: int, genre: str, sort: str) -> dict:
+        """On the main thread: a page of the whole library, for the Browse tab."""
+        source = self.sources.get(LibrarySource.name)
+        if not isinstance(source, LibrarySource):
+            return {"songs": [], "total": 0, "genres": []}
+        songs, total = source.browse(max(0, offset), BROWSE_PAGE, genre, sort)
+        for song in songs:
+            song["id"] = f"{source.name}:{song['id']}"
+            if song.get("cover"):
+                song["cover"] = f"cover/{source.name}-{song['cover']}"
+        answer = {"songs": songs, "total": total}
+        if offset == 0:  # the genre list comes with the first page
+            answer["genres"] = source.genres()
+        return answer
+
+    def react(self, guest_id: str, name: str, emoji: str) -> str:
+        """A guest's reaction to the playing song."""
+        if self.mode == "remote":
+            raise PartyError(tr("That can't be done from here."))
+        guest = self._meet(guest_id, name)
+        if emoji not in REACTIONS:
+            raise PartyError(tr("That reaction isn't one of the party's."))
+        now = time.monotonic()
+        if now - self._last_reaction.get(guest_id, 0.0) < REACTION_GAP_SECONDS:
+            return ""  # too quick: quietly let it go
+        self._last_reaction[guest_id] = now
+        self.recap.reactions[emoji] += 1
+        if self.recap.played:
+            self.recap.played[-1].reactions[emoji] += 1
+        self.reacted.emit(emoji, guest.name)
+        self._send("reaction", {"emoji": emoji, "name": guest.name})
+        return ""
+
     def vote(self, guest_id: str, name: str) -> str:
+        if self.mode == "remote":
+            raise PartyError(tr("That can't be done from here."))
         self._meet(guest_id, name)
         if not self.vote_skip:
             raise PartyError(tr("Skipping by vote is turned off."))
@@ -405,6 +648,7 @@ class PartyHost(QObject):
         votes, needed = self.votes()
         if votes >= needed:
             self._votes.clear()
+            self.recap.vote_skips += 1
             self._skip()
             message = tr("Skipped!")
         else:
@@ -412,6 +656,43 @@ class PartyHost(QObject):
                 votes=votes, needed=needed
             )
         self.guests_changed.emit()
+        self.changed()
+        return message
+
+    # ----- the host remote (on the main thread) -----
+
+    def set_host_pin(self, pin: str) -> None:
+        """A new PIN ("" turns host controls off). Phones unlocked before must give
+        the new one."""
+        if pin != self._host_pin:
+            self._host_pin = pin
+            self._host_keys.clear()
+            self.changed()
+
+    def host_login(self, address: str, pin: str) -> str:
+        """The PIN typed on a phone: a key for its host commands, if it is right."""
+        if not self._host_pin:
+            raise PartyError(tr("Host controls are turned off."))
+        tries, since = self._pin_tries.get(address, (0, 0.0))
+        if tries >= PIN_TRIES and time.monotonic() - since < PIN_LOCKOUT_SECONDS:
+            raise PartyError(tr("Too many wrong PINs. Wait a few minutes."))
+        if not secrets.compare_digest(pin.strip(), self._host_pin):
+            if tries >= PIN_TRIES:
+                tries = 0  # the wait is over: a fresh set of tries
+            self._pin_tries[address] = (tries + 1, time.monotonic())
+            raise PartyError(tr("Wrong PIN."))
+        self._pin_tries.pop(address, None)
+        key = secrets.token_urlsafe(16)
+        self._host_keys.add(key)
+        return key
+
+    def host(self, key: str, action: str, value: int) -> str:
+        """A host command from an unlocked phone."""
+        if not key or key not in self._host_keys:
+            raise HostKeyError(tr("Enter the host PIN again."))
+        if action not in HOST_ACTIONS or self.host_command is None:
+            raise PartyError(tr("That can't be done from here."))
+        message = self.host_command(action, value)
         self.changed()
         return message
 
@@ -439,6 +720,7 @@ class PartyHost(QObject):
         elif guest.name != name:
             guest.name = name
             self.guests_changed.emit()
+        self.recap.guests.add(name)
         return guest
 
     def _page_opened(self, guest_id: str, page: queue.Queue) -> None:
@@ -475,35 +757,84 @@ class LibrarySource:
 
     def __init__(
         self,
-        songs: Callable[[], list[tuple[int, str, str, str, str | None]]],
+        songs: Callable[[], list[PartySong]],
         queue_song: Callable[[int, str], str],
         cover: Callable[[str], bytes | None],
     ) -> None:
-        self._songs = songs  # (row, title, artist, album, cover key)
+        self._songs = songs
         self._queue_song = queue_song  # (row, guest name) -> message for the guest
         self._cover = cover  # cover key -> the library's JPEG thumbnail
-        self.generation = 0
+        self._generation = 0
+        self._sorted: dict[str, list[PartySong]] = {}  # for Browse: by order, per generation
+        self._genres: list[str] | None = None
+
+    @property
+    def generation(self) -> int:
+        return self._generation
+
+    @generation.setter
+    def generation(self, value: int) -> None:
+        """The library's rows changed: what was sorted is sorted again when asked."""
+        self._generation = value
+        self._sorted = {}
+        self._genres = None
 
     def cover(self, key: str) -> bytes | None:
         return self._cover(key)
 
+    def _result(self, song: PartySong) -> dict:
+        return {
+            "id": f"{self.generation}.{song.row}",
+            "title": song.title,
+            "artist": song.artist,
+            "album": song.album,
+            "cover": song.cover or "",
+            "badge": {"kind": "library", "text": tr("In the library")},
+        }
+
     def search(self, text: str, limit: int) -> list[dict]:
-        words = text.casefold().split()
+        """Every word must be in one of the song's tags (the other ways its names are
+        written, such as in Latin letters, included)."""
+        words = text_key(text).split()
         results = []
-        for row, title, artist, album, cover in self._songs():
-            haystack = f"{title} {artist} {album}".casefold()
+        for song in self._songs():
+            haystack = song.search or text_key(f"{song.title} {song.artist} {song.album} {song.genre}")
             if all(word in haystack for word in words):
-                results.append({
-                    "id": f"{self.generation}.{row}",
-                    "title": title,
-                    "artist": artist,
-                    "album": album,
-                    "cover": cover or "",
-                    "badge": {"kind": "library", "text": tr("In the library")},
-                })
+                results.append(self._result(song))
                 if len(results) >= limit:
                     break
         return results
+
+    def _all_sorted(self, sort: str) -> list[PartySong]:
+        if sort not in self._sorted:
+            self._sorted[sort] = sorted(self._songs(), key=lambda song: sort_key(song, sort))
+        return self._sorted[sort]
+
+    def browse(
+        self, offset: int, limit: int, genre: str, sort: str = "artist"
+    ) -> tuple[list[dict], int]:
+        """Songs `offset` onwards in the order `sort` (one of SORTS), of one genre
+        ("" for all), and how many there are in all."""
+        songs = self._all_sorted(sort if sort in SORTS else "artist")
+        if genre:
+            wanted = genre.casefold()
+            songs = [s for s in songs if wanted in (g.casefold() for g in genres_of(s.genre))]
+        page = []
+        for song in songs[offset : offset + limit]:
+            result = self._result(song)
+            result["group"] = heading_of(song, sort)  # the heading it goes under
+            page.append(result)
+        return page, len(songs)
+
+    def genres(self) -> list[str]:
+        """Every genre in the library, A to Z, each once (whatever its capitals)."""
+        if self._genres is None:
+            found: dict[str, str] = {}
+            for song in self._songs():
+                for genre in genres_of(song.genre):
+                    found.setdefault(genre.casefold(), genre)
+            self._genres = sorted(found.values(), key=str.casefold)
+        return self._genres
 
     def request(self, item: str, guest: Guest) -> str:
         generation, _dot, row = item.partition(".")
@@ -670,6 +1001,15 @@ class _PartyHandler(BaseHTTPRequestHandler):
             elif what == "search":
                 results = host.search(query.get("q", ""))
                 self._send_json({"results": results})
+            elif what == "browse":
+                offset = query.get("offset", "0")
+                answer = host.on_main(
+                    host.browse,
+                    int(offset) if offset.isdigit() else 0,
+                    query.get("genre", "")[:100],
+                    query.get("sort", "artist")[:20],
+                )
+                self._send_json(answer)
             elif what.startswith("cover/"):
                 data = host.cover(what[len("cover/"):])
                 if data:
@@ -682,6 +1022,8 @@ class _PartyHandler(BaseHTTPRequestHandler):
             self._send_json({"error": str(error)}, status=409)
         except OSError:
             self.close_connection = True
+        except Exception as error:
+            self._report_fault(what, error)
 
     def do_POST(self) -> None:
         route = self._route()
@@ -695,20 +1037,58 @@ class _PartyHandler(BaseHTTPRequestHandler):
             return
         try:
             message = json.loads(self.rfile.read(length))
+            if not isinstance(message, dict):
+                raise ValueError("not a JSON object")
+        except ValueError:  # what the phone sent can't be read
+            self.send_error(400)
+            return
+        try:
             guest = str(message.get("guest", ""))[:MAX_GUEST_ID]
             name = str(message.get("name", ""))
             if what == "add":
-                text = host.on_main(host.request, guest, name, str(message.get("id", "")))
+                text = host.on_main(
+                    host.request, guest, name, str(message.get("id", "")),
+                    str(message.get("key", ""))[:64],
+                )
             elif what == "vote":
                 text = host.on_main(host.vote, guest, name)
+            elif what == "react":
+                text = host.on_main(host.react, guest, name, str(message.get("emoji", ""))[:8])
+            elif what == "host/login":
+                pin = str(message.get("pin", ""))[:16]
+                key = host.on_main(host.host_login, self.client_address[0], pin)
+                self._send_json({"key": key, "message": tr("Host controls unlocked")})
+                return
+            elif what == "host":
+                text = host.on_main(
+                    host.host,
+                    str(message.get("key", ""))[:64],
+                    str(message.get("action", "")),
+                    int(message.get("value") or 0),
+                )
             else:
                 self.send_error(404)
                 return
             self._send_json({"message": text})
+        except HostKeyError as error:
+            self._send_json({"error": str(error), "relogin": True}, status=409)
         except PartyError as error:
             self._send_json({"error": str(error)}, status=409)
-        except (ValueError, TypeError, AttributeError):
-            self.send_error(400)
+        except OSError:
+            self.close_connection = True
+        except Exception as error:  # a fault in MusicHive: say so, and keep its details
+            self._report_fault(what, error)
+
+    def _report_fault(self, what: str, error: Exception) -> None:
+        """Something in MusicHive went wrong while answering: the traceback goes to
+        the terminal (or the log), and the guest is told, instead of nothing."""
+        print(f"MusicHive: the party page's \"{what}\" failed:")
+        traceback.print_exception(error)
+        try:
+            self._send_json(
+                {"error": tr("Something went wrong in MusicHive: {error}").format(error=error)},
+                status=500,
+            )
         except OSError:
             self.close_connection = True
 
@@ -742,8 +1122,7 @@ class _PartyHandler(BaseHTTPRequestHandler):
                 except queue.Empty:
                     self.wfile.write(b": still here\n\n")  # keeps the connection open
                     continue
-                if event is None:  # the party ended
-                    self.wfile.write(b"event: ended\ndata: {}\n\n")
+                if event is None:  # the party ended (its recap went just before)
                     break
                 name, data = event
                 if name == "notice" and data.get("guest") != guest_id:

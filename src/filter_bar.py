@@ -63,6 +63,7 @@ class FilterBar(QObject):
         self._settings = settings
         self._visible_key = visible_key
         self._updating = False  # True while the code itself changes the widgets
+        self._narrow_to: list[str] = []  # words the entries must contain (the tab's search)
         self._signature: tuple | None = None  # (owner, kind, rows) the list was built from
 
         self._model = GroupListModel(self._cover, self)
@@ -108,6 +109,7 @@ class FilterBar(QObject):
             )
             model.set_groups([everything, *self._groups_for(kind, rows)])
             self._view.setItemDelegate(self._delegates[kind])
+            self._apply_narrowing()
         self._view.setCurrentIndex(model.index(max(model.row_of(value), 0)))
         self._updating = False
         chosen = self.group(value)
@@ -123,6 +125,45 @@ class FilterBar(QObject):
         self._signature = None
         self._model.set_groups([])
         self._updating = False
+
+    def narrow(
+        self,
+        words: list[str],
+        key: Callable[[str], str],
+        song_matches: Callable[[int], bool] | None = None,
+    ) -> None:
+        """Show only the entries whose name contains every word (the tab's search),
+        or one of whose songs does (`song_matches`, by library row: that finds an
+        artist by a name written another way, which only its songs' tags hold).
+        `key` makes a name comparable as the words were. "All …" always stays."""
+        self._narrow_to = words
+        self._narrow_key = key
+        self._song_matches = song_matches
+        self._apply_narrowing()
+
+    def _apply_narrowing(self) -> None:
+        model, words = self._model, self._narrow_to
+        rows = self._signature[2] if self._signature is not None else ()
+        song_matches = getattr(self, "_song_matches", None)
+        for row in range(1, model.rowCount()):  # row 0 is "All …"
+            group = model.group_at(row)
+            shown = True
+            if words and group is not None:
+                name = self._narrow_key(group.name)
+                shown = all(w in name for w in words) or (
+                    song_matches is not None
+                    and any(song_matches(rows[position]) for position in group.rows)
+                )
+            self._view.setRowHidden(row, not shown)
+
+    def entry_count(self) -> int:
+        """Entries in the list, "All …" included (for the letter strip)."""
+        return self._model.rowCount()
+
+    def entry_name(self, row: int) -> str:
+        """The name of an entry; "" for "All …", so the strip never jumps to it."""
+        group = self._model.group_at(row)
+        return group.name if group is not None and group.key else ""
 
     def forget(self) -> None:
         """The library changed, so tags may have too: rebuild the list next time."""

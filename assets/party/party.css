@@ -245,3 +245,168 @@ h2 {
   text-align: center;
 }
 #nameInput:focus { box-shadow: 0 0 0 2px var(--highlight); }
+
+/* ----- host mode ----- */
+
+#hostBar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--surface);
+}
+.host-buttons {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+}
+.round {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 12px;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface);
+  cursor: pointer;
+}
+.round:active { background: var(--raised); }
+.round.large {
+  width: 60px;
+  height: 60px;
+  padding: 15px;
+  background: var(--text);
+  color: var(--window);
+}
+.round svg { width: 100%; height: 100%; }
+#hostPlayPause .pause { display: none; }
+#hostPlayPause.playing .pause { display: block; }
+#hostPlayPause.playing .play { display: none; }
+.volume-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--dimmed);
+}
+.volume-row svg { flex: none; width: 22px; height: 22px; }
+#hostVolume { flex: 1; accent-color: var(--highlight); }
+#leaveHost { align-self: center; }
+#hostButton.on { background: var(--highlight); }
+.pill.second { margin-top: 8px; background: transparent; }
+#pinInput {
+  width: 100%;
+  margin: 8px 0 14px;
+  border: none;
+  border-radius: 999px;
+  padding: 12px 18px;
+  background: var(--surface);
+  outline: none;
+  text-align: center;
+  letter-spacing: 0.3em;
+}
+#pinInput:focus { box-shadow: 0 0 0 2px var(--highlight); }
+.songs .remove {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+/* ----- Search and Browse ----- */
+
+#tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  background: var(--panel);
+}
+.tab {
+  flex: 1;
+  border: none;
+  border-radius: 999px;
+  padding: 8px;
+  background: transparent;
+  color: var(--dimmed);
+  font: inherit;
+  cursor: pointer;
+}
+.tab.on { background: var(--surface); color: var(--text); }
+.browse-options { display: flex; gap: 8px; }
+#sort, #genre {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  border-radius: 999px;
+  padding: 10px 16px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.songs li.heading {
+  display: block;
+  padding: 14px 8px 4px;
+  background: none;
+  color: var(--dimmed);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* ----- reactions ----- */
+
+#reactions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.react {
+  flex: 1;
+  border: none;
+  border-radius: 999px;
+  padding: 6px 0;
+  background: var(--surface);
+  font-size: 1.35rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.react:active { background: var(--raised); transform: scale(0.94); }
+.floating {
+  position: fixed;
+  bottom: 0;
+  z-index: 3;
+  font-size: 2.4rem;
+  pointer-events: none;
+  animation: floating-rise 2.6s ease-out forwards;
+}
+@keyframes floating-rise {
+  0% { transform: translate(-50%, 0); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translate(-50%, -70vh); opacity: 0; }
+}
+
+/* ----- the recap, when the party ends ----- */
+
+#recap { margin-top: 14px; text-align: left; }
+#recap h1 { font-size: 1.1rem; text-align: center; }
+#recapLines { margin: 8px 0 0; padding-left: 20px; color: var(--dimmed); }
+#recapLines li { margin: 4px 0; }
+
+/* ----- the phone remote: the host's own phone, no party parts ----- */
+
+body.remote #reactions,
+body.remote #skip,
+body.remote #changeName,
+body.remote #hostButton,
+body.remote #pinCancel,
+body.remote #leaveHost { display: none !important; }

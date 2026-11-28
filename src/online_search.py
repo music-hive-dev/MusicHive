@@ -22,6 +22,7 @@ from src.i18n import tr
 from src.lastfm import LastFmError, fetch_top_tags
 from src.lastfm_dialog import load_dialog
 from src.library_db import track_key
+from src.musicbrainz import find_latin_names
 
 MAX_COVERS = 6
 MAX_GENRES = 12
@@ -208,6 +209,7 @@ class _Signals(QObject):
     covers_found = Signal(int, object, str)  # request, list of FoundCover, error
     genres_found = Signal(int, object, str)  # request, list of genre names, error
     lyrics_found = Signal(int, object, str)  # request, list of FoundLyrics, error
+    latin_found = Signal(int, object, str)  # request, {"artist"/"album"/"title": name}, error
     auto_tag_progress = Signal(int, int)  # songs done, total
     auto_tag_finished = Signal(object, int, str, bool)  # results, not found, error, stopped
     auto_lyrics_progress = Signal(int, int)  # songs done, total
@@ -224,6 +226,9 @@ class AutoLyricsSong:
     title: str
     album: str
     duration_s: float
+    # The same names written another way (the Localised tab): (artist, title, album),
+    # tried when the names above find nothing.
+    also: tuple[str, str, str] | None = None
 
 
 AUTO_LYRICS_PAUSE_SECONDS = 1.0  # between songs, to be kind to LRCLIB
@@ -357,7 +362,11 @@ class _AutoLyricsTask(QRunnable):
         None if stopped while waiting. Raises RateLimited when it keeps refusing."""
         for attempt in range(len(RATE_LIMIT_WAITS) + 1):
             try:
-                return find_lyrics(song.artist, song.title, song.album, song.duration_s)
+                found = find_lyrics(song.artist, song.title, song.album, song.duration_s)
+                if not found and song.also:
+                    artist, title, album = song.also
+                    found = find_lyrics(artist, title, album, song.duration_s)
+                return found
             except RateLimited as problem:
                 if attempt == len(RATE_LIMIT_WAITS):
                     raise LookupFailed(tr("LRCLIB keeps answering “too many requests”; try again later"))
@@ -374,6 +383,7 @@ class AutoTagSong:
     artist: str
     title: str
     album: str
+    also: tuple[str, str, str] | None = None  # as for AutoLyricsSong
 
 
 class _AutoTagTask(QRunnable):
@@ -407,6 +417,9 @@ class _AutoTagTask(QRunnable):
                     genres = find_genres(
                         self._api_key, song.artist, song.title, song.album, self._limit
                     )
+                if not genres and song.also and song.also[0]:
+                    artist, title, album = song.also
+                    genres = find_genres(self._api_key, artist, title, album, self._limit)
             except LastFmError as problem:
                 if problem.code in LASTFM_RETRY_CODES:  # no point in trying the rest now
                     error = problem.message
@@ -443,6 +456,7 @@ class OnlineSearch(QObject):
     covers_found = Signal(int, object, str)
     genres_found = Signal(int, object, str)
     lyrics_found = Signal(int, object, str)
+    latin_found = Signal(int, object, str)
     auto_tag_progress = Signal(int, int)  # songs done, total
     auto_tag_finished = Signal(object, int, str, bool)  # results, not found, error, stopped
     auto_lyrics_progress = Signal(int, int)
@@ -458,6 +472,7 @@ class OnlineSearch(QObject):
         self._signals.covers_found.connect(self.covers_found)
         self._signals.genres_found.connect(self.genres_found)
         self._signals.lyrics_found.connect(self.lyrics_found)
+        self._signals.latin_found.connect(self.latin_found)
         self._signals.auto_tag_progress.connect(self.auto_tag_progress)
         self._signals.auto_tag_finished.connect(self.auto_tag_finished)
         self._signals.auto_lyrics_progress.connect(self.auto_lyrics_progress)
@@ -469,16 +484,51 @@ class OnlineSearch(QObject):
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(2)
 
-    def find_covers(self, artist: str, album: str) -> int:
-        return self._start(lambda: find_covers(artist, album), self._signals.covers_found)
+    # Each takes `also`: the same names written another way (the Localised tab),
+    # tried when the names themselves find nothing.
 
-    def find_genres(self, artist: str, title: str, album: str) -> int:
-        search = lambda: find_genres(self._api_key, artist, title, album)
+    def find_covers(self, artist: str, album: str, also: tuple[str, str] | None = None) -> int:
+        def search() -> list:
+            found = find_covers(artist, album)
+            if not found and also and (also[0] or also[1]):
+                found = find_covers(also[0] or artist, also[1] or album)
+            return found
+
+        return self._start(search, self._signals.covers_found)
+
+    def find_genres(
+        self, artist: str, title: str, album: str, also: tuple[str, str, str] | None = None
+    ) -> int:
+        def search() -> list:
+            found = find_genres(self._api_key, artist, title, album)
+            if not found and also and any(also):
+                found = find_genres(
+                    self._api_key, also[0] or artist, also[1] or title, also[2] or album
+                )
+            return found
+
         return self._start(search, self._signals.genres_found)
 
-    def find_lyrics(self, artist: str, title: str, album: str, duration_s: float) -> int:
-        search = lambda: find_lyrics(artist, title, album, duration_s)
+    def find_lyrics(
+        self,
+        artist: str,
+        title: str,
+        album: str,
+        duration_s: float,
+        also: tuple[str, str, str] | None = None,
+    ) -> int:
+        def search() -> list:
+            found = find_lyrics(artist, title, album, duration_s)
+            if not found and also and any(also):
+                found = find_lyrics(also[0] or artist, also[1] or title, also[2] or album, duration_s)
+            return found
+
         return self._start(search, self._signals.lyrics_found)
+
+    def find_latin_names(self, artist: str, album: str, title: str) -> int:
+        """The names written in Latin letters, from MusicBrainz (the Localised tab).
+        The result is a dict, not a list: _SearchTask hands it on as it is."""
+        return self._start(lambda: find_latin_names(artist, album, title), self._signals.latin_found)
 
     def auto_tag(self, songs: list[AutoTagSong], limit: int | None) -> None:
         """Look up the genres of many songs, reporting through the auto_tag signals."""

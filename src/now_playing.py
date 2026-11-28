@@ -2,6 +2,7 @@
 
 import bisect
 import math
+import random
 import time
 from array import array
 from collections import deque
@@ -12,16 +13,18 @@ from PySide6.QtCore import (
     QObject,
     QPoint,
     QPointF,
+    QRect,
     QRectF,
     QSize,
-    Qt,
     QTimer,
     QVariantAnimation,
+    Qt,
 )
 from PySide6.QtGui import (
     QBrush,
     QColor,
     QFont,
+    QFontMetrics,
     QImage,
     QLinearGradient,
     QPainter,
@@ -36,11 +39,14 @@ from PySide6.QtWidgets import (
     QGraphicsScene,
     QListWidget,
     QListWidgetItem,
+    QStyleOptionViewItem,
+    QStyledItemDelegate,
     QWidget,
 )
 
 from src import theme
 from src.lyrics import parse_lyrics
+from src.romaji import romaji_lines
 from src.cover_colours import CoverColours, cover_colours
 from src.i18n import QT_TR_NOOP, tr
 from src.lyrics_settings import LyricsSettings
@@ -56,6 +62,12 @@ from src.visualiser_settings import (
     VisualiserSettings,
     bar_colours,
 )
+
+# Party reactions float up from the bottom over this long, swaying a little.
+REACTION_SECONDS = 3.0
+REACTION_SIZE = 0.09  # of the visualiser's height
+REACTIONS_SHOWN = 40  # more at once than this, and the oldest go
+EMOJI_FAMILIES = ["Twemoji Mozilla", "Segoe UI Emoji", "Noto Color Emoji", "Noto Emoji"]
 
 FFT_SIZE = 1024
 LOWEST_FREQUENCY = 40
@@ -178,6 +190,8 @@ class Visualizer(QObject):
         self.enabled = True
         self._style = VisualiserSettings()
         self._samples: deque[float] = deque(maxlen=FFT_SIZE)
+        # Party reactions on their way up: (emoji, where across 0..1, started, sway)
+        self._reactions: deque[tuple[str, float, float, float]] = deque(maxlen=REACTIONS_SHOWN)
         self._levels = [0.0] * self._style.bars
         self._last_audio = 0.0
         self._sample_rate = 0
@@ -355,6 +369,32 @@ class Visualizer(QObject):
         if moved:
             self._widget.update()
 
+    def add_reaction(self, emoji: str) -> None:
+        """A party guest's emoji: it floats up over the bars for a few seconds."""
+        self._reactions.append(
+            (emoji, random.uniform(0.08, 0.92), time.monotonic(), random.uniform(0, math.tau))
+        )
+        self._widget.update()
+
+    def _paint_reactions(self, painter: QPainter, width: int, height: int) -> None:
+        now = time.monotonic()
+        while self._reactions and now - self._reactions[0][2] > REACTION_SECONDS:
+            self._reactions.popleft()
+        if not self._reactions:
+            return
+        font = QFont()
+        font.setFamilies(EMOJI_FAMILIES)
+        font.setPixelSize(max(18, min(120, round(height * REACTION_SIZE))))
+        painter.setFont(font)
+        size = font.pixelSize()
+        for emoji, across, started, sway in self._reactions:
+            age = (now - started) / REACTION_SECONDS  # 0 when it appears, 1 when it is gone
+            x = across * width + math.sin(sway + age * 5) * size * 0.4
+            y = height - age * height * 0.85
+            painter.setOpacity(max(0.0, min(1.0, (1 - age) * 1.6)))
+            painter.drawText(QRectF(x - size, y - size, 2 * size, 2 * size), Qt.AlignmentFlag.AlignCenter, emoji)
+        painter.setOpacity(1.0)
+
     def _paint(self) -> None:
         widget = self._widget
         width, height = widget.width(), widget.height()
@@ -400,6 +440,7 @@ class Visualizer(QObject):
             self._paint_glow(painter, rects, colours, bar_width, opacity)
         for bar, rect in rects:
             painter.fillRect(rect, brushes[bar])
+        self._paint_reactions(painter, width, height)
         painter.end()
 
     @staticmethod
@@ -458,6 +499,63 @@ class Visualizer(QObject):
         return QBrush(gradient)
 
 
+ROMAJI_ROLE = Qt.ItemDataRole.UserRole + 20  # a lyric line's romaji ("" for none)
+ROMAJI_SIZE = 0.62  # of the line's own size
+ROMAJI_ALPHA = 0.75  # of the line's own colour's opacity
+
+
+class _LyricLineDelegate(QStyledItemDelegate):
+    """Draws a lyric line as the list would, and its romaji, if it has any, in small
+    print under it."""
+
+    @staticmethod
+    def _small(font: QFont) -> QFont:
+        small = QFont(font)
+        small.setBold(False)
+        if font.pointSizeF() > 0:
+            small.setPointSizeF(max(6.0, font.pointSizeF() * ROMAJI_SIZE))
+        elif font.pixelSize() > 0:
+            small.setPixelSize(max(8, round(font.pixelSize() * ROMAJI_SIZE)))
+        return small
+
+    def _romaji_height(self, font: QFont, width: int, romaji: str) -> int:
+        metrics = QFontMetrics(self._small(font))
+        flags = Qt.AlignmentFlag.AlignHCenter | Qt.TextFlag.TextWordWrap
+        return metrics.boundingRect(QRect(0, 0, max(1, width), 100_000), flags, romaji).height()
+
+    def sizeHint(self, option, index) -> QSize:
+        size = super().sizeHint(option, index)
+        romaji = index.data(ROMAJI_ROLE)
+        if romaji:
+            font = index.data(Qt.ItemDataRole.FontRole) or option.font
+            width = option.rect.width() or self.parent().viewport().width()
+            size.setHeight(size.height() + self._romaji_height(font, width, romaji))
+        return size
+
+    def paint(self, painter: QPainter, option, index) -> None:
+        romaji = index.data(ROMAJI_ROLE)
+        if not romaji:
+            super().paint(painter, option, index)
+            return
+        font = index.data(Qt.ItemDataRole.FontRole) or option.font
+        below = self._romaji_height(font, option.rect.width(), romaji)
+        line = QStyleOptionViewItem(option)
+        line.rect = option.rect.adjusted(0, 0, 0, -below)
+        super().paint(painter, line, index)  # the line itself, in the space above
+        brush = index.data(Qt.ItemDataRole.ForegroundRole)
+        colour = QColor(brush.color()) if isinstance(brush, QBrush) else option.palette.text().color()
+        colour.setAlphaF(colour.alphaF() * ROMAJI_ALPHA)
+        painter.save()
+        painter.setFont(self._small(font))
+        painter.setPen(colour)
+        painter.drawText(
+            QRect(option.rect.left(), line.rect.bottom() + 1, option.rect.width(), below),
+            Qt.AlignmentFlag.AlignHCenter | Qt.TextFlag.TextWordWrap,
+            romaji,
+        )
+        painter.restore()
+
+
 class LyricsView(QObject):
     """Shows lyrics in a list; timed lyrics follow the song."""
 
@@ -488,6 +586,8 @@ class LyricsView(QObject):
         self._base_font = QFont(view.font())  # the size set in player.ui
         self._font = QFont(self._base_font)  # the size used, perhaps grown with the window
         self._scale = 1.0
+        self._source = ""  # the lyrics as given, to show them again (romaji on or off)
+        view.setItemDelegate(_LyricLineDelegate(view))
         self.set_lyrics("")
         view.installEventFilter(self)
         view.viewport().installEventFilter(self)  # wheel events arrive there
@@ -558,6 +658,7 @@ class LyricsView(QObject):
     def set_style(self, style: LyricsSettings) -> None:
         """The text shadow, and whether and how "No lyrics" fades away."""
         recolour = style.cover_colour != self._style.cover_colour
+        romaji_changed = style.romaji != self._style.romaji
         self._style = style
         set_text_shadow(self._view.viewport(), style)
         self._fade_wait.setInterval(round(style.no_lyrics_hold * 1000))
@@ -568,6 +669,11 @@ class LyricsView(QObject):
             self._start_no_lyrics_fade()  # so the change can be seen at once
         if recolour:
             self._recolour()
+        if romaji_changed and self._source:  # romaji turned on or off: the lyrics again
+            position = self._current
+            self.set_lyrics(self._source)
+            if position >= 0 and self._times:
+                self.set_position(self._times[position])
 
     def _apply_scale(self) -> None:
         """With "Grow with the window", size the lyrics to the view: bigger than set
@@ -612,18 +718,22 @@ class LyricsView(QObject):
         self._scroll_hold.stop()  # a new song starts following at once
         self._stop_no_lyrics_fade()
         view.clear()
+        self._source = text
         lyrics = parse_lyrics(text)
         self._times = lyrics.times_ms
         self._current = -1
         self.text = "\n".join(lyrics.texts)  # for copying; empty if there are no lyrics
         lines = lyrics.texts or [tr(NO_LYRICS_TEXT)]
+        romaji = romaji_lines(lyrics.texts) if self._style.romaji and lyrics.texts else []
         if self._times:
             view.addItem(self._make_gap())
-        for line in lines:
+        for number, line in enumerate(lines):
             item = QListWidgetItem(line or (INSTRUMENTAL_LINE if self._times else " "))
             item.setFont(self._font)
             item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             item.setFlags(Qt.ItemFlag.ItemIsEnabled)
+            if number < len(romaji) and romaji[number]:
+                item.setData(ROMAJI_ROLE, romaji[number])
             view.addItem(item)
         if self._times:
             view.addItem(self._make_gap())

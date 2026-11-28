@@ -65,6 +65,7 @@ class SubsonicTab(QObject):
         service: SubsonicService,
         library_root: Callable[[], Path | None],
         in_library: Callable[[SubsonicSong], int],
+        other_spellings: Callable[[str], list[str]] | None = None,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
@@ -72,6 +73,9 @@ class SubsonicTab(QObject):
         self.service = service
         self._library_root = library_root
         self._in_library = in_library  # the library's row of a server song, or -1
+        # The searched names written another way, as the library's songs have them
+        # (the tag editor's Localised tab): the server is asked for those too.
+        self._other_spellings = other_spellings
         self._songs: list[SubsonicSong] = []
         self._albums: list[SubsonicAlbum] = []
         self._search_request = 0
@@ -138,7 +142,8 @@ class SubsonicTab(QObject):
         self.w.subsonicBackButton.hide()
         self.w.subsonicTitle.setText(tr("Searching for “{text}”…").format(text=text))
         self.w.subsonicResults.clear()
-        self._search_request = self.service.search(text)
+        also = self._other_spellings(text) if self._other_spellings is not None else []
+        self._search_request = self.service.search(text, also)
 
     def _on_searched(self, request: int, songs: list, albums: list, error: str) -> None:
         if request != self._search_request:
@@ -172,6 +177,14 @@ class SubsonicTab(QObject):
                 second = " · ".join(p for p in (where, album.artist, album.year, count) if p)
                 self._add_row(album.name, second, ("album", index), album.cover)
         self._update_buttons()
+
+    def relabel(self) -> None:
+        """The library changed (new tags, new songs): say again where each result is."""
+        if self._songs or self._albums:
+            view = self.w.subsonicResults
+            scroll = view.verticalScrollBar().value()
+            self._show(self._songs, self._albums)
+            view.verticalScrollBar().setValue(scroll)
 
     def _add_heading(self, text: str) -> None:
         item = QListWidgetItem(text)

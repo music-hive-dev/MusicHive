@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from src import theme
 from src.formatting import format_time
+from src.letter_bar import sort_text
 from src.i18n import QT_TR_NOOP, tr
 from src.track_metadata import TrackInfo
 
@@ -111,19 +112,19 @@ COLUMNS = (
     Column(
         QT_TR_NOOP("Title"),
         text=lambda info: info.title,
-        sort_key=lambda info: text_key(info.title),
+        sort_key=lambda info: sort_text(info.title),
         width=260,
     ),
     Column(
         QT_TR_NOOP("Artist"),
         text=lambda info: info.artist,
-        sort_key=lambda info: text_key(info.artist),
+        sort_key=lambda info: sort_text(info.artist),
         width=170,
     ),
     Column(
         QT_TR_NOOP("Album"),
         text=lambda info: info.album,
-        sort_key=lambda info: text_key(info.album),
+        sort_key=lambda info: sort_text(info.album),
         width=200,
     ),
     Column(
@@ -141,7 +142,7 @@ COLUMNS = (
     Column(
         QT_TR_NOOP("Genre"),
         text=lambda info: _first_genre(info.genre),
-        sort_key=lambda info: text_key(info.genre),
+        sort_key=lambda info: sort_text(info.genre),
         width=130,
     ),
     Column(
@@ -213,7 +214,7 @@ _TAG_TITLES = {
 
 def _tag_sort_key(text: str) -> tuple:
     """Numbers in number order (for BPM and the like), and before any text."""
-    return (0, int(text), "") if text.isdecimal() else (1, 0, text_key(text))
+    return (0, int(text), "") if text.isdecimal() else (1, 0, sort_text(text))
 
 
 def tag_column(name: str) -> Column:

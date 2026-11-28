@@ -841,6 +841,11 @@ class AudioPlayer(QObject):
         if self._cast is not None and hasattr(self._cast, "set_style"):
             self._cast.set_style(style)
 
+    def send_party_reaction(self, emoji: str) -> None:
+        """A party guest's emoji, for a browser page cast to: it floats up there."""
+        if self._cast is not None and hasattr(self._cast, "send_reaction"):
+            self._cast.send_reaction(emoji)
+
     def send_party_card(self, card: dict) -> None:
         """Show or hide the Party Mode QR code on a browser page cast to."""
         if self._cast is not None and hasattr(self._cast, "set_party"):
