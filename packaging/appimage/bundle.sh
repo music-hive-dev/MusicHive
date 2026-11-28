@@ -70,6 +70,8 @@ cp "$src/packaging/appimage/"start.py "$app/usr/lib/musichive-appimage/"
 cp "$src/packaging/appimage/"musichive-restart "$app/usr/bin/"
 # The file name must match setDesktopFileName in main.py.
 install -Dm644 "$src/packaging/musichive.desktop" "$app/usr/share/applications/musichive.desktop"
+install -Dm644 "$src/packaging/musichive.metainfo.xml" \
+    "$app/usr/share/metainfo/io.github.music_hive_dev.MusicHive.metainfo.xml"
 install -Dm644 "$src/musichive_colour.svg" "$app/usr/share/icons/hicolor/scalable/apps/musichive.svg"
 cp "$src/packaging/musichive.desktop" "$app/"
 cp "$src/musichive_colour.svg" "$app/musichive.svg"

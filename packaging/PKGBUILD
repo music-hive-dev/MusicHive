@@ -5,6 +5,7 @@ pkgver=0
 pkgrel=1
 pkgdesc="Simple local music player"
 arch=('any')
+url="https://github.com/music-hive-dev/MusicHive"
 license=('GPL-3.0-or-later')
 depends=(
     'python'
@@ -53,4 +54,7 @@ SH
     # The file name must match setDesktopFileName in main.py.
     install -Dm644 packaging/musichive.desktop \
         "$pkgdir/usr/share/applications/$pkgname.desktop"
+    # What software centres show about it, such as its author.
+    install -Dm644 packaging/musichive.metainfo.xml \
+        "$pkgdir/usr/share/metainfo/io.github.music_hive_dev.MusicHive.metainfo.xml"
 }

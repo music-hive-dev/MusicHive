@@ -29,6 +29,9 @@ install -Dm644 musichive_colour.svg \
 # The file name must match setDesktopFileName in main.py.
 install -Dm644 packaging/musichive.desktop \
     "$root/usr/share/applications/musichive.desktop"
+# What software centres show about it, such as its author.
+install -Dm644 packaging/musichive.metainfo.xml \
+    "$root/usr/share/metainfo/io.github.music_hive_dev.MusicHive.metainfo.xml"
 cd - >/dev/null
 
 cat > "$root/usr/bin/musichive" <<'SH'
@@ -42,6 +45,7 @@ Package: musichive
 Version: $version-$release
 Architecture: all
 Maintainer: MusicHive
+Homepage: https://github.com/music-hive-dev/MusicHive
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Section: sound
 Priority: optional

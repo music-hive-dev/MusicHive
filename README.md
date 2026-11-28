@@ -29,6 +29,8 @@ Plasma. Yes, this project is heavily inspired by [MusicBee](https://getmusicbee.
 - A History tab shows what you've been listening to.
 - Artist pictures and descriptions are fetched from the internet and kept on disk.
 - Start typing in any list or table to jump to a matching song, searching the sorted column first.
+- Sorting by Date Added keeps each album in one piece and in track order, at the time its first song was added.
+- Right-click a song and use Go to to jump to its artist, album artist, album, year or genre, or to look it up on your Subsonic server.
 - One search field next to the tabs searches the tab that is open: your songs, the
   open playlist, artists and albums with their songs, your history, radio stations,
   podcasts or your Subsonic server. Each tab keeps its own search.
@@ -42,7 +44,7 @@ Plasma. Yes, this project is heavily inspired by [MusicBee](https://getmusicbee.
 - Shuffle, repeat one or repeat all, and a queue with Play next and Add to queue.
 - Smart shuffle (a setting) keeps the same artist or album from playing twice in a row, while the order stays random.
 - An Upcoming list that shows exactly what's coming, where you can jump ahead or remove songs.
-- Stop after a chosen song.
+- Stop after a chosen song, or after the album that is playing.
 - Crossfade between songs, optionally also when you skip. Tracks of an album that play in order can be left without a crossfade, for albums whose songs run into each other.
 - Soft fades when pausing or stopping.
 - Skips silence at the start and end of songs.
@@ -68,6 +70,7 @@ Plasma. Yes, this project is heavily inspired by [MusicBee](https://getmusicbee.
 - Lyrics can have a text shadow, take a colour from the cover and grow with the window, which is nice on a TV.
 - Japanese lyrics can show each line in romaji, in small print underneath, to sing along (needs the pykakasi package).
 - Scrolling moves one line per wheel click. After you scroll, the lyrics stay put for a few seconds before following the song again.
+- Lyrics that are a little early or late can be moved by a second or a tenth of a second in the tag editor. Plain lyrics can be timed there with Tap to Sync: the song plays, and you tap (or press Space) as each line starts.
 
 ### Podcasts
 
@@ -182,6 +185,8 @@ Navidrome's, with your usual Navidrome login (octo-fiesta passes it on).
   named with the Organise Files template, and adds them without a rescan. If
   you want (two tickboxes in Settings → Subsonic), each one's volume is levelled
   and its lyrics are looked up on the way in, as Level Volume and Find Lyrics do.
+- Go to → On Subsonic in a song's right-click menu searches the server for
+  its title, artist or album.
 - Party guests can search the server too (a setting). Their song is imported,
   tagged `guestdownload=true` so you can find those later, and queued with their
   name. It keeps its place in the queue while it downloads, shown as "fetching…";
@@ -255,6 +260,8 @@ can bookmark it.
 - Normal playlists with their own image and description. Animated GIFs work as playlist images.
 - The box behind a playlist's, artist's or album's header takes its colour from the picture. A playlist can have a colour of your own instead.
 - Auto-playlists that fill themselves from rules such as "Genre contains Rock", "Year is greater than 1999" or a play count. A new one starts with every song.
+- A playlist can always be sorted by a field, such as Date Added newest first. It then shows and plays in that order, and only its settings change it.
+- Pin playlists to the top of the sidebar, above a line.
 - Import and export M3U and M3U8 files.
 - Drag songs between lists. Hold a song over a tab and that tab opens.
 

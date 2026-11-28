@@ -1,8 +1,11 @@
 Name:           musichive
-Version:        1.11.0
+Version:        1.11.1
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
+URL:            https://github.com/music-hive-dev/MusicHive
+Vendor:         MusicHive
+Packager:       MusicHive
 Source0:        %{name}-%{version}.tar.gz
 BuildArch:      noarch
 
@@ -63,14 +66,23 @@ install -Dm644 musichive_colour.svg \
 install -Dm644 packaging/musichive.desktop \
     %{buildroot}%{_datadir}/applications/%{name}.desktop
 
+# What software centres show about it, such as its author.
+install -Dm644 packaging/musichive.metainfo.xml \
+    %{buildroot}%{_metainfodir}/io.github.music_hive_dev.MusicHive.metainfo.xml
+
 %files
 %license LICENSE
 %{_bindir}/%{name}
 %{_datadir}/%{name}/
 %{_datadir}/applications/%{name}.desktop
+%{_metainfodir}/io.github.music_hive_dev.MusicHive.metainfo.xml
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Sat Nov 28 2026 MusicHive - 1.11.1-1
+- Software centres such as Discover show MusicHive's author, description, links and screenshots (AppStream metadata in every Linux package)
+- The RPM, .deb and Arch package name the project's homepage
+
 * Sat Nov 28 2026 MusicHive - 1.11.0-1
 - A playlist's settings can always sort it by a field, up or down; clicking a column title then leaves it alone, and it plays in that order
 - Sorting by Date Added keeps each album together, in track order, at the time its first song was added

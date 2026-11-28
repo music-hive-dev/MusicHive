@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What software centres such as Discover and GNOME Software show about
+     MusicHive: its author, description, links and screenshots. Installed as
+     /usr/share/metainfo/io.github.music_hive_dev.MusicHive.metainfo.xml. -->
+<component type="desktop-application">
+  <id>io.github.music_hive_dev.MusicHive</id>
+  <name>MusicHive</name>
+  <summary>Simple local music player</summary>
+  <developer id="io.github.music_hive_dev">
+    <name>MusicHive</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <description>
+    <p>
+      A desktop music player for people who still keep their music in folders.
+    </p>
+    <p>
+      MusicHive plays your local library with proper playlists and
+      auto-playlists, lyrics that follow the song, a real equaliser, a
+      visualiser, Last.fm scrobbling and syncing to a portable player. Friends
+      at a party can add songs from their phones, and it can search and import
+      from your own Subsonic server. It also plays podcasts and internet radio.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">musichive.desktop</launchable>
+  <provides>
+    <binary>musichive</binary>
+  </provides>
+
+  <url type="homepage">https://github.com/music-hive-dev/MusicHive</url>
+  <url type="bugtracker">https://github.com/music-hive-dev/MusicHive/issues</url>
+  <url type="vcs-browser">https://github.com/music-hive-dev/MusicHive</url>
+
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+    <category>Player</category>
+  </categories>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Lyrics that follow the song over the visualiser</caption>
+      <image>https://raw.githubusercontent.com/music-hive-dev/MusicHive/master/promo_images/visualiser.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A playlist with its own picture and description</caption>
+      <image>https://raw.githubusercontent.com/music-hive-dev/MusicHive/master/promo_images/playlist.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Internet radio</caption>
+      <image>https://raw.githubusercontent.com/music-hive-dev/MusicHive/master/promo_images/radio.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Syncing to a portable player</caption>
+      <image>https://raw.githubusercontent.com/music-hive-dev/MusicHive/master/promo_images/devices.png</image>
+    </screenshot>
+  </screenshots>
+
+  <content_rating type="oars-1.1"/>
+</component>
