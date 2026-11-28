@@ -72,6 +72,9 @@ class Column:
     sort_key: Callable[[TrackInfo], object]  # what the column sorts by
     width: int = 120  # starting width, in pixels
     tag: str = ""  # the file tag it shows; "" for the built-in columns
+    # What songs that sort the same are put in order by, always A to Z
+    # (None keeps them in library order).
+    then_key: Callable[[TrackInfo], object] | None = None
 
     @property
     def key(self) -> str:
@@ -160,6 +163,16 @@ def _date_text(seconds: float | None) -> str:
     return datetime.fromtimestamp(seconds).strftime("%Y-%m-%d %H:%M") if seconds else ""
 
 
+def _album_key(info: TrackInfo) -> tuple:
+    """Keeps an album's songs together, in their order on the album."""
+    return (
+        sort_text(info.album),
+        sort_text(info.album_artist),
+        info.disc_number or 0,
+        info.track_number or 0,
+    )
+
+
 LAST_PLAYED_COLUMN = Column(
     QT_TR_NOOP("Last Played"),
     text=lambda info: _date_text(info.last_played),
@@ -174,6 +187,7 @@ OPTIONAL_COLUMNS = (
         text=lambda info: _date_text(info.added_at),
         sort_key=lambda info: info.added_at or 0,
         width=130,
+        then_key=_album_key,  # songs added at the same time stay together by album
     ),
     LAST_PLAYED_COLUMN,
     Column(
@@ -224,6 +238,22 @@ def tag_column(name: str) -> Column:
         sort_key=lambda info: _tag_sort_key(info.tags.get(name, "")),
         tag=name,
     )
+
+
+def built_in_column(key: str) -> Column | None:
+    """The built-in column with this key, or None."""
+    return next((c for c in (*COLUMNS, *OPTIONAL_COLUMNS) if c.key == key), None)
+
+
+def sort_rows(rows: list[int], key, then_key, descending: bool) -> list[int]:
+    """Rows sorted by `key`; rows that sort the same go by `then_key`, A to Z
+    (None keeps their order). Both are functions of a row."""
+    rows = list(rows)
+    if then_key is not None:
+        rows.sort(key=then_key)
+    # The sort is stable, even reversed, so equal rows keep the order they have.
+    rows.sort(key=key, reverse=descending)
+    return rows
 
 
 def columns_from_keys(keys: list[str]) -> list[Column]:
@@ -306,9 +336,12 @@ class TrackListModel(QAbstractTableModel):
         """The JPEG thumbnail kept for this cover key, or None."""
         return self._cover_data.get(key) if key else None
 
-    def sort_key(self, row: int, column: int):
-        """What `row` sorts by in `column`."""
-        return self.columns[column].sort_key(self._infos[row])
+    def sort_key(self, row: int, column: int, then: bool = False):
+        """What `row` sorts by in `column`; with `then`, what equal rows go by."""
+        chosen = self.columns[column]
+        if then:
+            return chosen.then_key(self._infos[row]) if chosen.then_key else 0
+        return chosen.sort_key(self._infos[row])
 
     def drag_data(self, rows: list[int]) -> QMimeData:
         return make_track_drag(rows)
@@ -592,9 +625,11 @@ class SortedTrackModel(QAbstractProxyModel):
         column = self._sort_column
         if source is not None and 0 <= column < source.columnCount():
             keys = {row: source.sort_key(row, column) for row in rows}
+            then = None
+            if source.columns[column].then_key is not None:
+                then = {row: source.sort_key(row, column, True) for row in rows}.__getitem__
             descending = self._sort_order == Qt.SortOrder.DescendingOrder
-            # The sort is stable, so equal values keep their library order.
-            rows.sort(key=keys.__getitem__, reverse=descending)
+            rows = sort_rows(rows, keys.__getitem__, then, descending)
         self._order = rows
         inverse = [-1] * count  # -1 means the row is not shown
         for position, row in enumerate(rows):

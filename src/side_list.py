@@ -1,6 +1,8 @@
 """The side list: plain text sections that open and close.
 
     Playlists
+        Pinned playlist
+        ───────────
         Folder
             Playlist
         Playlist
@@ -20,14 +22,24 @@ place it should take. The pinned podcasts and stations are sorted by name.
 import json
 
 from PySide6.QtCore import QEvent, QMimeData, QModelIndex, QObject, QPoint, QRect, QSize, Qt, Signal
-from PySide6.QtGui import QDrag, QIcon, QPainter, QPixmap, QStandardItem, QStandardItemModel
+from PySide6.QtGui import (
+    QColor,
+    QDrag,
+    QIcon,
+    QPainter,
+    QPixmap,
+    QStandardItem,
+    QStandardItemModel,
+)
 from PySide6.QtWidgets import QApplication, QStyledItemDelegate, QTreeView
 
+from src import theme
 from src.drag_label import drag_pixmap
 from src.i18n import QT_TR_NOOP, tr
 from src.track_list import TRACK_DRAG_MIME, read_track_drag
 
 SECTION, FOLDER, PLAYLIST, PIN, DEVICE = "section", "folder", "playlist", "pin", "device"
+DIVIDER = "divider"  # the line between the pinned playlists and the others
 PODCAST, STATION = "podcast", "station"  # pinned podcasts and radio stations
 PLAYLISTS_SECTION, COMPUTER_SECTION, DEVICES_SECTION = "playlists", "computer", "devices"
 PODCASTS_SECTION, STATIONS_SECTION = "podcasts", "stations"
@@ -44,6 +56,7 @@ ROW_DRAG_MIME = "application/x-musichive-side-row"  # a section being moved
 _KIND_ROLE = Qt.ItemDataRole.UserRole + 1
 _VALUE_ROLE = Qt.ItemDataRole.UserRole + 2
 _JOINED_ICON_SIDE = 48  # pixels per icon; they are shrunk to the row's size when drawn
+_DIVIDER_HEIGHT = 9  # pixels
 
 
 def entry_id(kind: str, value: str) -> str:
@@ -66,7 +79,22 @@ def _joined_icon(arrow: QIcon | None, icon: QIcon) -> QIcon:
 
 
 class SideListDelegate(QStyledItemDelegate):
-    """Lets a row's icon be wider than it is tall."""
+    """Lets a row's icon be wider than it is tall, and draws the divider line."""
+
+    def paint(self, painter, option, index) -> None:
+        if index.data(_KIND_ROLE) != DIVIDER:
+            super().paint(painter, option, index)
+            return
+        y = option.rect.center().y()
+        painter.save()
+        painter.setPen(QColor(theme.colour("#433d47")))
+        painter.drawLine(option.rect.left() + 8, y, option.rect.right() - 8, y)
+        painter.restore()
+
+    def sizeHint(self, option, index) -> QSize:
+        if index.data(_KIND_ROLE) == DIVIDER:
+            return QSize(0, _DIVIDER_HEIGHT)
+        return super().sizeHint(option, index)
 
     def initStyleOption(self, option, index) -> None:
         # Read before the base class, which squeezes a wide icon into a small square.
@@ -157,13 +185,15 @@ class SideListModel(QStandardItemModel):
     def rebuild(
         self,
         folders: list[str],
-        playlists: list[tuple[str, str, bool, bool]],
+        playlists: list[tuple[str, str, bool, bool, bool]],
         pins: list[str],
     ) -> None:
-        """Fill the list. `playlists` holds (name, folder, locked, is_auto); "" means no folder."""
+        """Fill the list. `playlists` holds (name, folder, locked, is_auto, pinned);
+        "" means no folder. Pinned playlists come first, above a line, wherever
+        their folder is."""
         self.clear()
         self._playlists.clear()
-        self._locked = {name for name, _folder, locked, _auto in playlists if locked}
+        self._locked = {entry[0] for entry in playlists if entry[2]}
 
         sections = {}
         for value, title in SECTIONS:
@@ -176,17 +206,20 @@ class SideListModel(QStandardItemModel):
             self.appendRow(sections[value])
 
         section = sections[PLAYLISTS_SECTION]
+        pinned = [entry for entry in playlists if entry[4]]
+        others = [entry for entry in playlists if not entry[4]]
+        for name, _folder, _locked, is_auto, _pinned in pinned:
+            section.appendRow(self._playlist_item(name, is_auto))
+        if pinned and (folders or others):
+            divider = self._item("", DIVIDER, "")
+            divider.setEnabled(False)  # clicks and the arrow keys pass it by
+            section.appendRow(divider)
         folder_items = {}
         for folder in folders:
             folder_items[folder] = self._opening_item(folder, FOLDER, folder)
             section.appendRow(folder_items[folder])
-        for name, folder, _locked, is_auto in playlists:
-            item = self._item(name, PLAYLIST, name)
-            item.setIcon(self._auto_playlist_icon if is_auto else self._playlist_icon)
-            item.setSelectable(True)
-            item.setDropEnabled(True)
-            folder_items.get(folder, section).appendRow(item)
-            self._playlists[name] = item
+        for name, folder, _locked, is_auto, _pinned in others:
+            folder_items.get(folder, section).appendRow(self._playlist_item(name, is_auto))
 
         self._pinned_sections = {
             PODCAST: sections[PODCASTS_SECTION],
@@ -327,6 +360,14 @@ class SideListModel(QStandardItemModel):
         return True
 
     # ----- internal -----
+
+    def _playlist_item(self, name: str, is_auto: bool) -> QStandardItem:
+        item = self._item(name, PLAYLIST, name)
+        item.setIcon(self._auto_playlist_icon if is_auto else self._playlist_icon)
+        item.setSelectable(True)
+        item.setDropEnabled(True)
+        self._playlists[name] = item
+        return item
 
     @staticmethod
     def _item(text: str, kind: str, value: str) -> QStandardItem:

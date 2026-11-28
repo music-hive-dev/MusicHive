@@ -33,6 +33,10 @@ class Playlist:
     equaliser: str = ""  # the equaliser preset used while it plays ("" for none)
     visualiser: str = ""  # the visualiser preset used while it plays ("" for none)
     colour: str = ""  # the header box's colour, as "#rrggbb"; "" takes it from the picture
+    # The order its songs are always shown and played in, set in its settings:
+    # {"by": a built-in column's key, "descending": bool}, or None for its own order.
+    sort: dict | None = None
+    pinned: bool = False  # shown at the top of the side list's playlists
 
     @property
     def is_auto(self) -> bool:
@@ -134,6 +138,11 @@ class PlaylistStore:
         equaliser = data.get("equaliser")
         visualiser = data.get("visualiser")
         colour = data.get("colour")
+        sort = data.get("sort")
+        if not (isinstance(sort, dict) and isinstance(sort.get("by"), str)):
+            sort = None
+        else:
+            sort = {"by": sort["by"], "descending": sort.get("descending") is True}
         return Playlist(
             name,
             tracks,
@@ -149,6 +158,8 @@ class PlaylistStore:
             equaliser if isinstance(equaliser, str) else "",
             visualiser if isinstance(visualiser, str) else "",
             colour if isinstance(colour, str) else "",
+            sort,
+            data.get("pinned") is True,
         )
 
     def save(self, playlist: Playlist) -> None:
@@ -172,6 +183,8 @@ class PlaylistStore:
                     "equaliser": playlist.equaliser,
                     "visualiser": playlist.visualiser,
                     "colour": playlist.colour,
+                    "sort": playlist.sort,
+                    "pinned": playlist.pinned,
                     "tracks": playlist.tracks,
                 },
                 ensure_ascii=False,
@@ -337,6 +350,12 @@ class PlaylistStore:
         playlist.colour = colour
         self.save(playlist)
 
+    def set_sort(self, name: str, sort: dict | None) -> None:
+        """The order its songs always have (see Playlist.sort); None for its own."""
+        playlist = self.load(name)
+        playlist.sort = sort
+        self.save(playlist)
+
     def set_description(self, name: str, description: str) -> None:
         playlist = self.load(name)
         playlist.description = description
@@ -367,6 +386,11 @@ class PlaylistStore:
         playlist = self.load(name)
         playlist.filter_kind = kind
         playlist.filter_value = value
+        self.save(playlist)
+
+    def set_pinned(self, name: str, pinned: bool) -> None:
+        playlist = self.load(name)
+        playlist.pinned = pinned
         self.save(playlist)
 
     def set_locked(self, name: str, locked: bool) -> None:

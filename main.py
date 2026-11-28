@@ -80,6 +80,7 @@ from PySide6.QtGui import (
     QDesktopServices,
     QFontDatabase,
     QIcon,
+    QIconEngine,
     QImage,
     QPainter,
     QPalette,
@@ -160,7 +161,9 @@ from src.m3u import M3uTrack, read_m3u, write_m3u
 from src.mpris import NO_TRACK, MprisService, cover_file_url, file_url
 from src.track_list import (
     all_columns,
+    built_in_column,
     columns_from_keys,
+    sort_rows,
     text_key,
     tag_column,
     QueueModel,
@@ -452,6 +455,7 @@ MENU_ICONS = {
     "remove_from_upcoming": "minus",
     "end_after": "eject",
     "new_playlist": "plus",
+    "new_auto_playlist": "list-sparkle",
     "edit_playlist": "pencil",
     "play_playlist": "play",
     "playlist_icon": "library",
@@ -469,6 +473,8 @@ MENU_ICONS = {
     "open_folder": "door-open",
     "show_in_files": "folder",
     "unpin_folder": "pin-off",
+    "pin_playlist": "pin",
+    "unpin_playlist": "pin-off",
     "sync_device": "refresh-cw",
     "open_device": "folder-output",
     "remove_device": "eject",
@@ -789,7 +795,11 @@ class JumpToClickStyle(AssetIconStyle):
 
 
 class CenteredTabIconStyle(AssetIconStyle):
-    """Centres the icon of a tab with no text, where Qt would keep it at the left."""
+    """Centres the icon of a tab with no text, where Qt would keep it at the left.
+
+    The selected tab, the pill, is drawn by the stylesheet instead (its padding
+    in player.ui puts the icon in the pill's round left end); see LoweredIconEngine.
+    """
 
     def drawControl(self, element, option, painter, widget=None):
         if (
@@ -814,6 +824,50 @@ class CenteredTabIconStyle(AssetIconStyle):
             QIcon.Mode.Normal if enabled else QIcon.Mode.Disabled,
             QIcon.State.On if selected else QIcon.State.Off,
         )
+
+
+class LoweredIconEngine(QIconEngine):
+    """An icon whose "on" look (a selected tab's) is drawn `drop` pixels lower.
+
+    Qt puts a selected tab's icon a pixel above the middle of the pill, since it
+    rounds the middle up, and the stylesheet's drawing of that tab cannot be
+    changed from a style. Moving the picture inside the icon puts it back.
+    """
+
+    def __init__(self, icon: QIcon, drop: int) -> None:
+        super().__init__()
+        self._icon = icon
+        self._drop = drop
+
+    def _offset(self, state) -> int:
+        return self._drop if state == QIcon.State.On else 0
+
+    def paint(self, painter, rect, mode, state) -> None:
+        self._icon.paint(
+            painter, rect.translated(0, self._offset(state)), Qt.AlignmentFlag.AlignCenter, mode, state
+        )
+
+    def actualSize(self, size, mode, state):
+        return self._icon.actualSize(size, mode, state)
+
+    def pixmap(self, size, mode, state):
+        return self.scaledPixmap(size, mode, state, 1.0)
+
+    def scaledPixmap(self, size, mode, state, scale):
+        source = self._icon.pixmap(size, scale, mode, state)
+        offset = self._offset(state)
+        if offset == 0 or source.isNull():
+            return source
+        moved = QPixmap(source.size())
+        moved.setDevicePixelRatio(source.devicePixelRatio())
+        moved.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(moved)
+        painter.drawPixmap(0, offset, source)
+        painter.end()
+        return moved
+
+    def clone(self):
+        return LoweredIconEngine(self._icon, self._drop)
 
 
 class DragSelectFilter(QObject):
@@ -1083,9 +1137,13 @@ class MusicHive:
         # Playlists: saved in the library's data folder, one file per playlist
         self.playlist_store: PlaylistStore | None = None
         self.current_playlist: str | None = None  # the one on screen
+        # While a playlist that its settings sort is shown, its table's own sort
+        # (column key, order) waits here, to come back for the other playlists.
+        self.playlist_table_sort: tuple[str | None, Qt.SortOrder] | None = None
         self.play_source: str | None = None  # the one being played (None = the library)
         self.source_group: str | None = None  # or the tab being played ("artist", "album")
         self.playlist_placeholder = asset_icon("list-music")  # for playlists without an icon
+        self.auto_playlist_placeholder = asset_icon("list-sparkle")  # the same, for auto-playlists
         self.auto_playlist_cache: dict[str, list[int]] = {}  # rules as text -> library rows
 
         # The side list: Playlists and Computer, which open and close when clicked.
@@ -1093,7 +1151,7 @@ class MusicHive:
             asset_icon("chevron-right"),
             asset_icon("chevron-down"),
             asset_icon("list-music"),
-            asset_icon("bot"),
+            asset_icon("list-sparkle"),
             asset_icon("folder"),
             asset_icon("external_device"),
             w,
@@ -2093,6 +2151,9 @@ class MusicHive:
         """Tabs show only their icon, and their name (from player.ui) once selected."""
         tabs = self.window.podcastsTab
         self.tab_titles = [tabs.tabText(index) for index in range(tabs.count())]
+        for index in range(tabs.count()):
+            # A pixel lower when selected, so it is centred in the pill (see LoweredIconEngine).
+            tabs.setTabIcon(index, QIcon(LoweredIconEngine(tabs.tabIcon(index), 1)))
         for index, title in enumerate(self.tab_titles):
             tabs.setTabToolTip(index, title)
         tabs.currentChanged.connect(self.show_selected_tab_title)
@@ -2301,8 +2362,14 @@ class MusicHive:
         ]
 
     def save_table_layouts(self) -> None:
+        # Save the sort the user chose, not the one a playlist's settings lend the table.
+        fixed = built_in_column(self.playlist_proxy.fixed_key)
+        if fixed is not None:
+            self.lock_playlist_sorting(None)
         for view, key in self.song_tables():
             self.settings.setValue(key, view.horizontalHeader().saveState())
+        if fixed is not None:
+            self.lock_playlist_sorting(fixed)
 
     def edit_table_columns(self) -> None:
         """Open the column window and apply what the user chooses."""
@@ -4771,7 +4838,7 @@ class MusicHive:
 
         folder = value if kind == FOLDER else ""
         add(tr("New playlist…"), "new_playlist", lambda: self.new_playlist(folder=folder))
-        add(tr("New auto-playlist…"), "new_playlist", lambda: self.new_auto_playlist(folder=folder))
+        add(tr("New auto-playlist…"), "new_auto_playlist", lambda: self.new_auto_playlist(folder=folder))
         add(tr("New folder…"), "new_folder", self.new_playlist_folder)
         add(tr("Import playlist…"), "import_playlist", self.import_playlist)
         if kind == FOLDER:
@@ -4820,6 +4887,11 @@ class MusicHive:
                 tr("Unlock playlist") if locked else tr("Lock playlist"), "lock_playlist",
                 lambda: self.set_playlist_locked(name, not locked),
             )
+        add(
+            tr("Unpin from top") if playlist.pinned else tr("Pin to top"),
+            "unpin_playlist" if playlist.pinned else "pin_playlist",
+            lambda: self.set_playlist_pinned(name, not playlist.pinned),
+        )
         add(tr("Export playlist…"), "export_playlist", lambda: self.export_playlist(name))
 
         move_menu = menu.addMenu(self.menu_icons["move_to_folder"], tr("Move to folder"))
@@ -4992,14 +5064,26 @@ class MusicHive:
         return {self.relative_path(path): row for row, path in enumerate(self.tracks)}
 
     def playlist_rows(self, name: str) -> list[int]:
-        """Library rows of a playlist's songs, in the order it was saved."""
+        """Library rows of a playlist's songs, in the order it was saved, or in the
+        one its settings always sort it in."""
         if self.playlist_store is None:
             return []
         playlist = self.playlist_store.load(name)
         if playlist.is_auto:
-            return self.auto_playlist_rows(playlist)
-        rows_by_rel = self.rows_by_relative_path()
-        return [rows_by_rel[rel] for rel in playlist.tracks if rel in rows_by_rel]
+            rows = self.auto_playlist_rows(playlist)
+        else:
+            rows_by_rel = self.rows_by_relative_path()
+            rows = [rows_by_rel[rel] for rel in playlist.tracks if rel in rows_by_rel]
+        return self.sorted_playlist_rows(rows, playlist.sort)
+
+    def sorted_playlist_rows(self, rows: list[int], sort: dict | None) -> list[int]:
+        """Library rows in the order a playlist's settings sort it in (see Playlist.sort)."""
+        column = built_in_column(sort["by"]) if sort else None
+        if column is None:
+            return rows
+        info = self.library_model.info
+        then = (lambda row: column.then_key(info(row))) if column.then_key else None
+        return sort_rows(rows, lambda row: column.sort_key(info(row)), then, sort["descending"])
 
     def auto_playlist_rows(self, playlist: Playlist) -> list[int]:
         """Library rows of a playlist's songs: in library order, or as its limit chose them."""
@@ -5069,7 +5153,9 @@ class MusicHive:
         entries = []
         for name in names:
             playlist = store.load(name)
-            entries.append((name, playlist.folder, playlist.read_only, playlist.is_auto))
+            entries.append(
+                (name, playlist.folder, playlist.read_only, playlist.is_auto, playlist.pinned)
+            )
         self.device_sync.set_playlists(names)
         folders = store.folders() if store is not None else []
         self.side_model.rebuild(folders, entries, self.pinned_folders)
@@ -5103,6 +5189,7 @@ class MusicHive:
         w.playlistEditButton.setEnabled(bool(name) and store is not None)
         if not name or store is None:
             self.playlist_tracks.set_playlist(None, [], False)
+            self.lock_playlist_sorting(None)
             self.playlist_filter.clear()
             w.playlistsTabPlaylistName.setText(tr(NO_PLAYLIST_TEXT))
             w.playlistsTabStats.setText("")
@@ -5114,7 +5201,11 @@ class MusicHive:
         rows = self.playlist_rows(name)
         playlist = store.load(name)
         shown = self.playlist_filter.show(name, rows, playlist.filter_kind, playlist.filter_value)
-        self.playlist_tracks.set_playlist(name, shown, playlist.read_only)
+        sorted_by = built_in_column(playlist.sort["by"]) if playlist.sort else None
+        self.lock_playlist_sorting(sorted_by)
+        self.playlist_tracks.set_playlist(
+            name, shown, playlist.read_only, sorted_by.label if sorted_by else ""
+        )
         # An auto-playlist is always locked: it fills itself, so the lock shows closed.
         self.show_lock_state(name, playlist.locked or playlist.is_auto)
         if playlist.is_auto:
@@ -5124,6 +5215,36 @@ class MusicHive:
         w.playlistsTabStats.setText(self.describe_playlist(shown))
         self.playlist_description.set_text(playlist.description)
         self.show_playlist_icon(name)
+
+    def lock_playlist_sorting(self, column) -> None:
+        """While a playlist that its settings sort (by built-in `column`) is shown,
+        the table shows that order and clicking a column title does not change
+        it. None gives the table its own sort back."""
+        view = self.window.playlistSongList
+        header = view.horizontalHeader()
+        if column is not None:
+            if self.playlist_table_sort is None:
+                section = header.sortIndicatorSection()
+                columns = self.playlist_proxy.columns
+                key = columns[section].key if 0 <= section < len(columns) else None
+                self.playlist_table_sort = (key, header.sortIndicatorOrder())
+                view.sortByColumn(-1, Qt.SortOrder.AscendingOrder)  # the order it is given
+            header.setSectionsClickable(False)
+            header.setToolTip(
+                tr("Always sorted by {field}; change that in the playlist's settings").format(
+                    field=column.label
+                )
+            )
+            self.playlist_proxy.fixed_key = column.key
+            return
+        self.playlist_proxy.fixed_key = ""
+        if self.playlist_table_sort is not None:
+            key, order = self.playlist_table_sort
+            self.playlist_table_sort = None
+            header.setSectionsClickable(True)
+            header.setToolTip("")
+            keys = [c.key for c in self.playlist_proxy.columns]
+            view.sortByColumn(keys.index(key) if key in keys else -1, order)
 
     def filtered_playlist_rows(self, name: str) -> list[int]:
         """Library rows of a playlist's songs that pass its filter."""
@@ -5165,7 +5286,10 @@ class MusicHive:
                     Qt.TransformationMode.SmoothTransformation,
                 )
                 return QPixmap.fromImage(scaled)
-        return self.playlist_placeholder.pixmap(side, side)
+        placeholder = (
+            self.auto_playlist_placeholder if self.is_auto_playlist(name) else self.playlist_placeholder
+        )
+        return placeholder.pixmap(side, side)
 
     def show_playlist_icon(self, name: str | None) -> None:
         """Show the playlist's icon in the widget at the top of the tab."""
@@ -5313,6 +5437,7 @@ class MusicHive:
         equaliser: str = "",
         visualiser: str = "",
         colour: str = "",
+        sort: dict | None = None,
     ) -> PlaylistDetails | None:
         """Open the playlist window, or the auto-playlist one if `rules` is given.
 
@@ -5325,7 +5450,7 @@ class MusicHive:
             icon = loaded if not loaded.isNull() else None
         arguments = (
             self.window,
-            self.playlist_placeholder,
+            self.playlist_placeholder if rules is None else self.auto_playlist_placeholder,
             lambda text: store.check_name(text, name or None),
             window_title,
             name,
@@ -5337,6 +5462,7 @@ class MusicHive:
             equaliser_preset_names(self.settings),
             visualiser_preset_names(self.settings),
             colour,
+            sort,
         )
         if rules is None:
             return PlaylistEditDialog(PLAYLIST_EDIT_UI_FILE, *arguments).run()
@@ -5387,6 +5513,7 @@ class MusicHive:
         store.set_description(name, details.description)
         store.set_presets(name, details.equaliser, details.visualiser)
         store.set_colour(name, details.colour)
+        store.set_sort(name, details.sort)
         if details.rules is not None:
             store.set_rules(
                 name, details.rules, details.match_any, details.no_duplicates, details.limit
@@ -5416,6 +5543,7 @@ class MusicHive:
             playlist.equaliser,
             playlist.visualiser,
             playlist.colour,
+            playlist.sort,
         )
         if details is None:
             return
@@ -5431,8 +5559,9 @@ class MusicHive:
         scroll = bar.value()
         self.refresh_playlist_list(select=current)
         QTimer.singleShot(0, lambda: bar.setValue(scroll))
-        if details.rules is not None and current == self.play_source and self.current_index >= 0:
-            self.update_play_context()  # the rules may have changed what comes next
+        changed_order = details.rules is not None or details.sort != playlist.sort
+        if changed_order and current == self.play_source and self.current_index >= 0:
+            self.update_play_context()  # the rules or sorting may have changed what comes next
         if current == self.play_source:
             self.apply_sound_presets()  # its presets may have changed
 
@@ -5619,6 +5748,18 @@ class MusicHive:
     def on_playlist_lock_clicked(self, checked: bool) -> None:
         if self.current_playlist is not None:
             self.set_playlist_locked(self.current_playlist, checked)
+
+    def set_playlist_pinned(self, name: str, pinned: bool) -> None:
+        """Show a playlist at the top of the side list's playlists, or among the others."""
+        store = self.playlist_store
+        if store is None:
+            return
+        try:
+            store.set_pinned(name, pinned)
+        except OSError as error:
+            QMessageBox.warning(self.window, tr("Cannot update playlist"), str(error))
+            return
+        self.refresh_playlist_list(select=self.current_playlist or name)
 
     def set_playlist_locked(self, name: str, locked: bool) -> None:
         store = self.playlist_store
@@ -7012,7 +7153,9 @@ class MusicHive:
             column = proxy._sort_column
             if column < 0:
                 keys = [c.key for c in proxy.columns]
-                column = keys.index("title") if "title" in keys else 0
+                fixed = getattr(proxy, "fixed_key", "")  # a playlist its settings sort
+                wanted = fixed if fixed in keys else "Title"
+                column = keys.index(wanted) if wanted in keys else 0
             return str(proxy.index(row, column).data(Qt.ItemDataRole.DisplayRole) or "")
 
         return LetterBar(strip, view, proxy.rowCount, text_at)

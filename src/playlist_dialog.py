@@ -22,6 +22,21 @@ from src.playlist_models import (
 
 PREVIEW_SIZE = 128
 
+# The fields a playlist can always be sorted by, in the order of the sort combo's
+# entries after "None" (playlist_edit.ui and auto_playlist_edit.ui): column keys.
+SORT_FIELDS = (
+    "Title",
+    "Artist",
+    "Album",
+    "Year",
+    "Time",
+    "Genre",
+    "Plays",
+    "Rating",
+    "Date Added",
+    "Last Played",
+)
+
 
 @dataclass
 class PlaylistDetails:
@@ -37,6 +52,7 @@ class PlaylistDetails:
     equaliser: str = ""  # the equaliser preset used while it plays ("" for none)
     visualiser: str = ""  # the visualiser preset used while it plays ("" for none)
     colour: str = ""  # the header box's colour, "#rrggbb"; "" takes it from the picture
+    sort: dict | None = None  # the order it is always sorted in (see Playlist.sort)
 
 
 def fill_preset_combo(combo, names: list[str], chosen: str) -> None:
@@ -75,9 +91,11 @@ class PlaylistEditDialog:
         equaliser_names: list[str] | None = None,
         visualiser_names: list[str] | None = None,
         colour: str = "",
+        sort: dict | None = None,
     ) -> None:
         """`equaliser_names` and `visualiser_names` are the presets to choose from.
-        `colour` is the header box's chosen colour; "" takes it from the picture."""
+        `colour` is the header box's chosen colour; "" takes it from the picture.
+        `sort` is the order it is always sorted in (see Playlist.sort)."""
         self._colour = colour
         self._placeholder = placeholder
         self._check_name = check_name  # says why a title cannot be used, or None
@@ -95,6 +113,7 @@ class PlaylistEditDialog:
         d.playlistEditDescription.setPlainText(description)
         fill_preset_combo(d.playlistEditEqualiser, equaliser_names or [], equaliser)
         fill_preset_combo(d.playlistEditVisualiser, visualiser_names or [], visualiser)
+        self._show_sort(sort)
         self._show_icon()
 
         self._image_click = ClickFilter(d.playlistEditImage)
@@ -120,10 +139,31 @@ class PlaylistEditDialog:
                 equaliser=chosen_preset(d.playlistEditEqualiser),
                 visualiser=chosen_preset(d.playlistEditVisualiser),
                 colour=self._colour,
+                sort=self._entered_sort(),
             )
         self._stop_preview()
         d.deleteLater()
         return details
+
+    def _show_sort(self, sort: dict | None) -> None:
+        d = self.dialog
+        field = SORT_FIELDS.index(sort["by"]) + 1 if sort and sort["by"] in SORT_FIELDS else 0
+        d.playlistEditSortCombo.setCurrentIndex(field)
+        d.playlistEditSortOrderCombo.setCurrentIndex(1 if field and sort["descending"] else 0)
+        d.playlistEditSortOrderCombo.setEnabled(field > 0)
+        d.playlistEditSortCombo.currentIndexChanged.connect(
+            lambda index: d.playlistEditSortOrderCombo.setEnabled(index > 0)
+        )
+
+    def _entered_sort(self) -> dict | None:
+        d = self.dialog
+        field = d.playlistEditSortCombo.currentIndex()
+        if field <= 0:
+            return None
+        return {
+            "by": SORT_FIELDS[field - 1],
+            "descending": d.playlistEditSortOrderCombo.currentIndex() == 1,
+        }
 
     def _on_save(self) -> None:
         d = self.dialog

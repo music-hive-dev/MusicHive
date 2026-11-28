@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>520</width>
-    <height>280</height>
+    <height>310</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -213,6 +213,112 @@
            </item>
            <item>
             <spacer name="playlistEditColourSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Horizontal</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>10</width>
+               <height>10</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </item>
+         <item row="3" column="0">
+          <widget class="QLabel" name="playlistEditSortLabel">
+           <property name="text">
+            <string>Always sort by:</string>
+           </property>
+           <property name="buddy">
+            <cstring>playlistEditSortCombo</cstring>
+           </property>
+          </widget>
+         </item>
+         <item row="3" column="1">
+          <layout class="QHBoxLayout" name="playlistEditSortRow">
+           <item>
+            <widget class="QComboBox" name="playlistEditSortCombo">
+             <property name="toolTip">
+              <string>The order this playlist's songs are always shown and played in. While one is chosen, clicking a column title does not sort it; choose None to sort it yourself again.</string>
+             </property>
+             <item>
+              <property name="text">
+               <string>None</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Title</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Artist</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Album</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Year</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Time</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Genre</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Plays</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Rating</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Date Added</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Last Played</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item>
+            <widget class="QComboBox" name="playlistEditSortOrderCombo">
+             <property name="toolTip">
+              <string>Ascending goes from A to Z, from the oldest or from the fewest; descending the other way round. Songs added at the same time are grouped by album.</string>
+             </property>
+             <item>
+              <property name="text">
+               <string>Ascending</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Descending</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item>
+            <spacer name="playlistEditSortSpacer">
              <property name="orientation">
               <enum>Qt::Orientation::Horizontal</enum>
              </property>

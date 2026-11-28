@@ -126,6 +126,7 @@ class PlaylistTrackModel(QAbstractTableModel):
         self._rows: list[int] = []
         self.name: str | None = None  # the playlist being shown
         self.locked = False
+        self.sorted_by = ""  # the field its settings always sort it by, shown ("" for none)
         library_model.modelReset.connect(self._on_library_reset)
         library_model.dataChanged.connect(self._on_library_data_changed)
         library_model.columns_changed.connect(self.columns_changed)
@@ -138,10 +139,14 @@ class PlaylistTrackModel(QAbstractTableModel):
         columns = self.columns
         return 0 <= column < len(columns) and columns[column].key == POSITION_COLUMN_KEY
 
-    def set_playlist(self, name: str | None, rows: list[int], locked: bool) -> None:
-        """Show a playlist: its name, its songs in order, and whether it is locked."""
+    def set_playlist(
+        self, name: str | None, rows: list[int], locked: bool, sorted_by: str = ""
+    ) -> None:
+        """Show a playlist: its name, its songs in order, whether it is locked, and
+        the field its settings always sort it by ("" if it has none)."""
         self.name = name
         self.locked = locked
+        self.sorted_by = sorted_by
         self.set_rows(rows)
 
     def set_rows(self, rows: list[int]) -> None:
@@ -164,10 +169,10 @@ class PlaylistTrackModel(QAbstractTableModel):
     def drag_data(self, rows: list[int]) -> QMimeData:
         return make_track_drag([self._rows[row] for row in rows], self.name)
 
-    def sort_key(self, row: int, column: int):
+    def sort_key(self, row: int, column: int, then: bool = False):
         if self.is_position_column(column):
-            return row
-        return self._library.sort_key(self._rows[row], column)
+            return 0 if then else row
+        return self._library.sort_key(self._rows[row], column, then)
 
     # ----- QAbstractTableModel -----
 
@@ -223,10 +228,12 @@ class HistoryTrackModel(PlaylistTrackModel):
     def _is_extra_column(self, column: int) -> bool:
         return self._library.columnCount() <= column < len(self.columns)
 
-    def sort_key(self, row: int, column: int):
+    def sort_key(self, row: int, column: int, then: bool = False):
         if self._is_extra_column(column):
+            if then:
+                return 0
             return LAST_PLAYED_COLUMN.sort_key(self._library.info(self.library_row(row)))
-        return super().sort_key(row, column)
+        return super().sort_key(row, column, then)
 
     def columnCount(self, parent: QModelIndex = QModelIndex()) -> int:
         return 0 if parent.isValid() else len(self.columns)
@@ -264,9 +271,12 @@ class PlaylistSortedModel(SortedTrackModel):
     songs_added = Signal(list, int)
     songs_rearranged = Signal(list, int)
     drop_refused = Signal(str)  # why the songs being dragged cannot be dropped here
+    fixed_key = ""  # the column a playlist's settings sort it by ("" for none)
 
     def in_saved_order(self) -> bool:
         """True if the table shows the playlist in its own order."""
+        if self.sourceModel().sorted_by:
+            return False  # its settings sort it, so it has no order of its own to change
         if self.sourceModel().is_position_column(self._sort_column):
             return self._sort_order == Qt.SortOrder.AscendingOrder
         return self._sort_column == -1
@@ -277,6 +287,10 @@ class PlaylistSortedModel(SortedTrackModel):
             return tr("Select a playlist first")
         if playlist.locked:
             return tr("'{name}' is locked").format(name=playlist.name)
+        if read_track_drag(data)[1] == playlist.name and playlist.sorted_by:
+            return tr(
+                "'{name}' is always sorted by {field}; change that in its settings"
+            ).format(name=playlist.name, field=playlist.sorted_by)
         if read_track_drag(data)[1] == playlist.name and not self.in_saved_order():
             return tr("To rearrange songs, click the # column to sort by playlist order")
         return None
