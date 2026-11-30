@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.11.1
+Version:        1.11.2
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,13 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Mon Nov 30 2026 MusicHive - 1.11.2-1
+- The visualiser uses much less processing power: a faster spectrum shared by all visualisers, lyrics drawn from a kept picture instead of on every frame, and no work while no visualiser is on screen
+- Fewer hitches: the device check no longer asks every mounted drive, and saving the session and play counts no longer waits for a library scan
+- Device sync and export refuse a folder that overlaps the library, so its songs can never be deleted or overwritten
+- Party Mode counts votes, song limits and reactions per phone, and limits how much one phone can ask for
+- Podcast episodes with the same name no longer share one file
+
 * Sat Nov 28 2026 MusicHive - 1.11.1-1
 - Software centres such as Discover show MusicHive's author, description, links and screenshots (AppStream metadata in every Linux package)
 - The RPM, .deb and Arch package name the project's homepage
