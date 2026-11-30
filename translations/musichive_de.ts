@@ -25,7 +25,7 @@
         <location filename="../src/check_tags.py" line="+898"/>
         <location filename="../src/find_duplicates.py" line="+581"/>
         <location filename="../src/musicbrainz_dialog.py" line="+41"/>
-        <location filename="../src/party.py" line="+553"/>
+        <location filename="../src/party.py" line="+599"/>
         <location filename="../src/track_list.py" line="+125"/>
         <source>Artist</source>
         <translation>Künstler</translation>
@@ -756,7 +756,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <location filename="../src/check_tags.py" line="-506"/>
         <location filename="../src/library_groups.py" line="+32"/>
         <location filename="../src/musicbrainz_dialog.py" line="+23"/>
-        <location filename="../src/subsonic_view.py" line="+175"/>
+        <location filename="../src/subsonic_view.py" line="+176"/>
         <source>%n song(s)</source>
         <translation>
             <numerusform>%n Lied</numerusform>
@@ -1196,7 +1196,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     <message>
         <location line="+4"/>
         <location line="+50"/>
-        <location line="+3716"/>
+        <location line="+3717"/>
         <location filename="../src/podcast_view.py" line="+349"/>
         <location line="+335"/>
         <location filename="../src/radio_view.py" line="-263"/>
@@ -1204,7 +1204,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Abspielen</translation>
     </message>
     <message>
-        <location line="-3763"/>
+        <location line="-3764"/>
         <source>Show</source>
         <translation>Anzeigen</translation>
     </message>
@@ -2168,12 +2168,12 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
     </message>
     <message>
         <location line="+76"/>
-        <location line="+201"/>
+        <location line="+202"/>
         <source>Auto-DJ</source>
         <translation>Auto-DJ</translation>
     </message>
     <message>
-        <location line="-190"/>
+        <location line="-191"/>
         <source>Auto-DJ added {title}</source>
         <translation>Auto-DJ hat {title} hinzugefügt</translation>
     </message>
@@ -2211,7 +2211,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Das geht von hier aus nicht.</translation>
     </message>
     <message numerus="yes">
-        <location line="+30"/>
+        <location line="+31"/>
         <source>%n guest(s): {names}</source>
         <translation>
             <numerusform>%n Gast: {names}</numerusform>
@@ -2237,7 +2237,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
     <message>
         <location line="+41"/>
         <location filename="../src/party.py" line="-102"/>
-        <location filename="../src/subsonic_view.py" line="+101"/>
+        <location filename="../src/subsonic_view.py" line="+108"/>
         <source>That song is no longer there. Search again.</source>
         <translation>Das Lied ist nicht mehr da. Suche erneut.</translation>
     </message>
@@ -2640,7 +2640,7 @@ ohne Coverbild</translation>
     <message>
         <location line="+18"/>
         <location filename="../src/check_tags.py" line="+6"/>
-        <location filename="../src/subsonic_view.py" line="-291"/>
+        <location filename="../src/subsonic_view.py" line="-298"/>
         <source>Songs</source>
         <translation>Lieder</translation>
     </message>
@@ -5051,7 +5051,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Der Ordner kann nicht erstellt werden: {error}</translation>
     </message>
     <message>
-        <location filename="../src/party.py" line="-358"/>
+        <location filename="../src/party.py" line="-383"/>
         <source>No genre</source>
         <translation>Kein Genre</translation>
     </message>
@@ -5066,17 +5066,22 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>{decade}er</translation>
     </message>
     <message>
-        <location line="+178"/>
+        <location line="+181"/>
         <source>MusicHive could not offer the party page on the network</source>
         <translation>MusicHive konnte die Partyseite nicht im Netzwerk anbieten</translation>
     </message>
     <message>
-        <location line="+132"/>
+        <location line="+134"/>
         <source>MusicHive is busy. Try again in a moment.</source>
         <translation>MusicHive ist gerade beschäftigt. Versuche es gleich noch einmal.</translation>
     </message>
     <message>
-        <location line="+23"/>
+        <location line="+34"/>
+        <source>Slow down a little, then try again.</source>
+        <translation>Etwas langsamer, dann versuche es noch einmal.</translation>
+    </message>
+    <message>
+        <location line="+9"/>
         <source>Welcome to the party!</source>
         <translation>Willkommen auf der Party!</translation>
     </message>
@@ -5279,7 +5284,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Es läuft nichts.</translation>
     </message>
     <message>
-        <location line="+414"/>
+        <location line="+435"/>
         <source>Host controls unlocked</source>
         <translation>Host-Steuerung entsperrt</translation>
     </message>
@@ -5289,8 +5294,8 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>In MusicHive ist etwas schiefgelaufen: {error}</translation>
     </message>
     <message>
-        <location filename="../main.py" line="-465"/>
-        <location filename="../src/party.py" line="-436"/>
+        <location filename="../main.py" line="-466"/>
+        <location filename="../src/party.py" line="-457"/>
         <source>Skipped!</source>
         <translation>Übersprungen!</translation>
     </message>
@@ -5325,7 +5330,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Sag uns zuerst deinen Namen.</translation>
     </message>
     <message>
-        <location line="+77"/>
+        <location line="+92"/>
         <source>In the library</source>
         <translation>In der Audiobibliothek</translation>
     </message>

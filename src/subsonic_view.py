@@ -4,6 +4,7 @@ into the library. Also the party's way to the server (SubsonicPartySource).
 """
 
 import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
 
@@ -394,6 +395,9 @@ class SubsonicTab(QObject):
                 self._set_status(text)
 
 
+FOUND_KEPT = 2000  # search results a party remembers for guests to ask for
+
+
 class SubsonicPartySource:
     """Party guests search the server too. Their song is imported into the library
     (tagged guestdownload=true) and queued once it is there; `request_import` does
@@ -411,7 +415,8 @@ class SubsonicPartySource:
         self._service = service
         self._request_import = request_import
         self._library_match = library_match  # main.py's: match_key -> library row
-        self._found: dict[str, SubsonicSong] = {}  # what guests were shown, by id
+        # What guests were shown, by id, so they can ask for it: the latest only.
+        self._found: OrderedDict[str, SubsonicSong] = OrderedDict()
         self._lock = threading.Lock()
 
     def search(self, text: str, limit: int) -> list[dict]:
@@ -434,6 +439,7 @@ class SubsonicPartySource:
                     continue
                 seen.add(key)
                 self._found[song.id] = song
+                self._found.move_to_end(song.id)
                 where = where_is(song, False)
                 results.append({
                     "id": song.id,
@@ -445,6 +451,8 @@ class SubsonicPartySource:
                 })
                 if len(results) >= limit:
                     break
+            while len(self._found) > FOUND_KEPT:
+                self._found.popitem(last=False)
         return results
 
     def cover(self, key: str) -> bytes | None:

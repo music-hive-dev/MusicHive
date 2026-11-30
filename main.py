@@ -8266,15 +8266,16 @@ class MusicHive:
         self.party.guest_limit = limit
         self.settings.setValue("partyGuestLimit", limit)
 
-    def party_waiting_for(self, guest: Guest) -> int:
-        """A guest's songs that haven't played yet: in the queue after the playing
-        one, or still coming from the Subsonic server."""
-        queued = sum(1 for name in self.play_order.upcoming_guests()[1:] if name == guest.name)
+    def party_waiting_for(self, names: set[str], ids: set[str]) -> int:
+        """Songs that haven't played yet, asked for under these guest names or ids
+        (all those one phone used): in the queue after the playing one, or still
+        coming from the Subsonic server."""
+        queued = sum(1 for name in self.play_order.upcoming_guests()[1:] if name in names)
         # Songs on their way hold a place in the queue, so they are counted above,
         # except those asked for while nothing played (they had no queue to wait in).
         fetching = sum(
             1 for job in self.party_imports.values()
-            if job.guest.id == guest.id and not job.placeholder
+            if job.guest.id in ids and not job.placeholder
         )
         return queued + fetching
 

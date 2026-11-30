@@ -69,13 +69,33 @@ PARTY_PORT = SERVER_PORTS[-1]  # 8480: always this one if it is free, so it can 
 BROWSE_PAGE = 60  # songs the Browse tab loads at a time, as the guest scrolls
 REACTIONS = ("🔥", "💃", "🕺", "💩", "👍", "👎")  # the only ones guests can send
 LOVED = {"🔥": 2, "💃": 1, "🕺": 1, "👍": 1, "💩": -1, "👎": -1}  # for the recap's favourite
-REACTION_GAP_SECONDS = 1.0  # one reaction a second from each guest
+REACTION_GAP_SECONDS = 1.0  # one reaction a second from each phone
+# A phone is known by its address on the network, not only by the id it sends:
+# that id is made up by the page, and a script could make up as many as it likes.
+# So votes and song limits count per address, and these keep one phone from
+# tying up the app.
+PAGES_PER_ADDRESS = 8  # pages one phone may have open at once
+MAX_GUESTS = 200  # past this, guests without a page open are forgotten
+LOOKS_PER_ADDRESS = 8  # searches and Browse pages one phone may ask for...
+LOOKS_SECONDS = 2.0  # ...in this long
 _GENRE_SPLIT = re.compile(r"\s*[;,/|]\s*")  # "Rock; Pop" is two genres
 
 
 def new_code() -> str:
     """A code for a party or remote address: hard to guess, safe in an address."""
     return secrets.token_urlsafe(9)
+
+
+def same_secret(given: str, secret: str) -> bool:
+    """Whether a code or PIN someone typed is the secret, in constant time. As bytes:
+    compare_digest refuses text with letters outside ASCII, such as "é"."""
+    return bool(secret) and secrets.compare_digest(
+        given.encode("utf-8", "replace"), secret.encode("utf-8", "replace")
+    )
+
+
+class TooManyPages(Exception):
+    """One phone has as many pages open as it may."""
 
 
 def valid_code(code: str) -> bool:
@@ -121,6 +141,7 @@ class Guest:
     id: str  # made up by the phone and kept there, so a reload is the same guest
     name: str
     connections: int = 0  # pages of this guest open right now
+    address: str = ""  # the phone's address on the network
 
 
 @dataclass
@@ -322,23 +343,26 @@ class PartyHost(QObject):
         self._host_pin = ""  # "" while host controls are off
         self._host_keys: set[str] = set()  # handed to phones that gave the right PIN
         self._pin_tries: dict[str, tuple[int, float]] = {}  # address -> wrong tries, since
-        # How many of a guest's songs wait: queued and not played yet, or still being
-        # fetched. main.py sets it.
-        self.waiting_for: Callable[[Guest], int] | None = None
+        # How many songs wait that were asked for under these names or guest ids:
+        # queued and not played yet, or still being fetched. main.py sets it.
+        self.waiting_for: Callable[[set[str], set[str]], int] | None = None
         self._guests: dict[str, Guest] = {}
+        self._names_at: dict[str, set[str]] = {}  # address -> every name used from it
         self.recap = Recap()  # how this party goes; a new one at each start
         # "party", or "remote": the same page as the host's own remote at home, with
         # only the host controls, search and the queue; everything needs the PIN.
         self.mode = "party"
-        self._last_reaction: dict[str, float] = {}  # guest id -> when they last reacted
-        self._votes: set[str] = set()  # guest ids that want the playing song skipped
+        self._last_reaction: dict[str, float] = {}  # address -> when it last reacted
+        self._votes: set[str] = set()  # addresses that want the playing song skipped
         self._song_key: object = None  # the playing song the votes are for
         self._now_cover: bytes | None = None  # the playing cover, sized for phones
         self._now_cover_from: bytes | None = None  # ...made from these file bytes
         self._now_cover_version = 0
         self._last_state: dict | None = None
         self._pages: set[queue.Queue] = set()  # one per open page
-        self._lock = threading.Lock()  # guards _pages
+        self._pages_at: Counter[str] = Counter()  # address -> its pages open
+        self._looks_at: dict[str, list[float]] = {}  # address -> when it last searched
+        self._lock = threading.Lock()  # guards _pages, _pages_at and _looks_at
         self._bridge = _Bridge()
         self._server: _PartyServer | None = None
         self._code = ""
@@ -391,11 +415,14 @@ class PartyHost(QObject):
         self._code = ""
         with self._lock:
             pages, self._pages = self._pages, set()
+            self._pages_at.clear()
+            self._looks_at.clear()
         ended = self.recap.for_phones() if self.mode == "party" else {}
         for page in pages:
             page.put(("ended", ended))  # the guests see how it went
             page.put(None)  # then their connections end
         self._guests.clear()
+        self._names_at.clear()
         self._votes.clear()
         self._last_reaction.clear()
         self._host_keys.clear()
@@ -425,8 +452,7 @@ class PartyHost(QObject):
         return f"http://{host}:{port}/{self._code}/"
 
     def code_matches(self, code: str) -> bool:
-        current = self._code  # read once: the server's threads ask too
-        return bool(current) and secrets.compare_digest(code, current)
+        return same_secret(code, self._code)  # read once: the server's threads ask too
 
     # ----- what the host sees -----
 
@@ -510,18 +536,38 @@ class PartyHost(QObject):
             raise job.error
         return job.result
 
-    def open_page(self, guest_id: str, page: queue.Queue) -> None:
+    def open_page(self, guest_id: str, page: queue.Queue, address: str) -> None:
         """A phone opened the page; its events go into `page`. Returns at once: the
-        main thread sends it the texts and the state when it gets to it."""
+        main thread sends it the texts and the state when it gets to it. Raises
+        TooManyPages when that phone has as many open as it may."""
         with self._lock:
+            if self._pages_at[address] >= PAGES_PER_ADDRESS:
+                raise TooManyPages
+            self._pages_at[address] += 1
             self._pages.add(page)
-        self._bridge.job.emit(_Job(self._page_opened, (guest_id, page)))
+        self._bridge.job.emit(_Job(self._page_opened, (guest_id, page, address)))
 
-    def close_page(self, guest_id: str, page: queue.Queue) -> None:
+    def close_page(self, guest_id: str, page: queue.Queue, address: str) -> None:
         with self._lock:
-            self._pages.discard(page)
+            if page in self._pages:  # (not after the party ended)
+                self._pages.discard(page)
+                self._pages_at[address] -= 1
+                if self._pages_at[address] <= 0:
+                    del self._pages_at[address]
         # Queued after the opening, so they run in the same order.
         self._bridge.job.emit(_Job(self._page_closed, (guest_id,)))
+
+    def check_pace(self, address: str) -> None:
+        """On a server thread: a search or a Browse page from this phone. Raises
+        PartyError when it asks for them faster than anyone typing would."""
+        now = time.monotonic()
+        with self._lock:
+            looks = [at for at in self._looks_at.get(address, []) if now - at < LOOKS_SECONDS]
+            if len(looks) >= LOOKS_PER_ADDRESS:
+                self._looks_at[address] = looks
+                raise PartyError(tr("Slow down a little, then try again."))
+            looks.append(now)
+            self._looks_at[address] = looks
 
     # ----- on the main thread, for the server -----
 
@@ -601,19 +647,19 @@ class PartyHost(QObject):
                 results.append(result)
         return results
 
-    def request(self, guest_id: str, name: str, item: str, key: str = "") -> str:
+    def request(self, guest_id: str, name: str, item: str, key: str = "", address: str = "") -> str:
         if self.mode == "remote":  # the host's own phone: the PIN, and no name needed
             if not key or key not in self._host_keys:
                 raise HostKeyError(tr("Enter the PIN again."))
-            guest = Guest(guest_id, "")  # its songs are the user's own: no "added by"
+            guest = Guest(guest_id, "", address=address)  # the user's own songs: no "added by"
         else:
-            guest = self._meet(guest_id, name)
+            guest = self._meet(guest_id, name, address)
         source_name, _colon, rest = item.partition(":")
         source = self.sources.get(source_name)
         if source is None or not rest:
             raise PartyError(tr("That song is no longer there. Search again."))
         limit = self.guest_limit
-        if limit and self.waiting_for is not None and self.waiting_for(guest) >= limit:
+        if limit and self.waiting_for is not None and self._waiting_at(guest) >= limit:
             raise PartyError(tr(
                 "You have %n song(s) waiting already. Add another once one has played.",
                 "", limit,
@@ -639,17 +685,17 @@ class PartyHost(QObject):
             answer["genres"] = source.genres()
         return answer
 
-    def react(self, guest_id: str, name: str, emoji: str) -> str:
+    def react(self, guest_id: str, name: str, emoji: str, address: str = "") -> str:
         """A guest's reaction to the playing song."""
         if self.mode == "remote":
             raise PartyError(tr("That can't be done from here."))
-        guest = self._meet(guest_id, name)
+        guest = self._meet(guest_id, name, address)
         if emoji not in REACTIONS:
             raise PartyError(tr("That reaction isn't one of the party's."))
         now = time.monotonic()
-        if now - self._last_reaction.get(guest_id, 0.0) < REACTION_GAP_SECONDS:
+        if now - self._last_reaction.get(address, 0.0) < REACTION_GAP_SECONDS:
             return ""  # too quick: quietly let it go
-        self._last_reaction[guest_id] = now
+        self._last_reaction[address] = now
         self.recap.reactions[emoji] += 1
         if self.recap.played:
             self.recap.played[-1].reactions[emoji] += 1
@@ -657,16 +703,16 @@ class PartyHost(QObject):
         self._send("reaction", {"emoji": emoji, "name": guest.name})
         return ""
 
-    def vote(self, guest_id: str, name: str) -> str:
+    def vote(self, guest_id: str, name: str, address: str = "") -> str:
         if self.mode == "remote":
             raise PartyError(tr("That can't be done from here."))
-        self._meet(guest_id, name)
+        self._meet(guest_id, name, address)
         if not self.vote_skip:
             raise PartyError(tr("Skipping by vote is turned off."))
         state = self._state()
         if not state.title:
             raise PartyError(tr("Nothing is playing."))
-        self._votes.add(guest_id)
+        self._votes.add(address)  # one vote per phone, whatever ids it sends
         votes, needed = self.votes()
         if votes >= needed:
             self._votes.clear()
@@ -698,7 +744,7 @@ class PartyHost(QObject):
         tries, since = self._pin_tries.get(address, (0, 0.0))
         if tries >= PIN_TRIES and time.monotonic() - since < PIN_LOCKOUT_SECONDS:
             raise PartyError(tr("Too many wrong PINs. Wait a few minutes."))
-        if not secrets.compare_digest(pin.strip(), self._host_pin):
+        if not same_secret(pin.strip(), self._host_pin):
             if tries >= PIN_TRIES:
                 tries = 0  # the wait is over: a fresh set of tries
             self._pin_tries[address] = (tries + 1, time.monotonic())
@@ -731,27 +777,42 @@ class PartyHost(QObject):
     def last_state(self) -> dict | None:
         return self._last_state
 
-    def _meet(self, guest_id: str, name: str) -> Guest:
+    def _meet(self, guest_id: str, name: str, address: str) -> Guest:
         name = " ".join(name.split())[:MAX_NAME]
         if not guest_id or not name:
             raise PartyError(tr("Tell us your name first."))
-        guest = self._guests.get(guest_id)
-        if guest is None:
-            guest = self._guests[guest_id] = Guest(guest_id, name)
-            self.guests_changed.emit()
-        elif guest.name != name:
+        guest = self._guest(guest_id, address)
+        if guest.name != name:
             guest.name = name
             self.guests_changed.emit()
+        self._names_at.setdefault(address, set()).add(name)
         self.recap.guests.add(name)
         return guest
 
-    def _page_opened(self, guest_id: str, page: queue.Queue) -> None:
+    def _guest(self, guest_id: str, address: str) -> Guest:
+        """The guest with this id (a new one if there is none), now at `address`."""
+        guest = self._guests.get(guest_id)
+        if guest is None:
+            if len(self._guests) >= MAX_GUESTS:  # made-up ids pile up: let the gone ones go
+                for gone in [key for key, known in self._guests.items() if not known.connections]:
+                    del self._guests[gone]
+            guest = self._guests[guest_id] = Guest(guest_id, "")
+            self.guests_changed.emit()
+        guest.address = address
+        return guest
+
+    def _waiting_at(self, guest: Guest) -> int:
+        """Songs waiting that were asked for from this guest's phone, under any name
+        or id it used."""
+        names = set(self._names_at.get(guest.address, ())) | {guest.name}
+        ids = {known.id for known in self._guests.values() if known.address == guest.address}
+        return self.waiting_for(names - {""}, ids | {guest.id})
+
+    def _page_opened(self, guest_id: str, page: queue.Queue, address: str) -> None:
         page.put(("texts", self.texts()))
         if self._last_state is not None:
             page.put(("state", self._last_state))
-        guest = self._guests.get(guest_id)
-        if guest is None:
-            guest = self._guests[guest_id] = Guest(guest_id, "")
+        guest = self._guest(guest_id, address)
         guest.connections += 1
         self.guests_changed.emit()
         self.changed()  # the guest count on the phones
@@ -765,7 +826,7 @@ class PartyHost(QObject):
 
     def _votes_needed(self) -> int:
         """More than half of the guests who are here."""
-        here = sum(1 for guest in self._guests.values() if guest.connections)
+        here = len({guest.address for guest in self._guests.values() if guest.connections})
         return max(here, len(self._votes), 1) // 2 + 1
 
 
@@ -1021,9 +1082,11 @@ class _PartyHandler(BaseHTTPRequestHandler):
             elif what == "events":
                 self._send_events(query.get("guest", "")[:MAX_GUEST_ID])
             elif what == "search":
+                host.check_pace(self.client_address[0])
                 results = host.search(query.get("q", ""))
                 self._send_json({"results": results})
             elif what == "browse":
+                host.check_pace(self.client_address[0])
                 offset = query.get("offset", "0")
                 answer = host.on_main(
                     host.browse,
@@ -1053,7 +1116,9 @@ class _PartyHandler(BaseHTTPRequestHandler):
             return
         what, _query = route
         host = self.server.host
-        length = int(self.headers.get("Content-Length") or 0)
+        address = self.client_address[0]
+        length = self.headers.get("Content-Length") or "0"
+        length = int(length) if length.isdigit() else 0
         if not 0 < length <= MAX_POST_BYTES:
             self.send_error(400)
             return
@@ -1070,15 +1135,17 @@ class _PartyHandler(BaseHTTPRequestHandler):
             if what == "add":
                 text = host.on_main(
                     host.request, guest, name, str(message.get("id", "")),
-                    str(message.get("key", ""))[:64],
+                    str(message.get("key", ""))[:64], address,
                 )
             elif what == "vote":
-                text = host.on_main(host.vote, guest, name)
+                text = host.on_main(host.vote, guest, name, address)
             elif what == "react":
-                text = host.on_main(host.react, guest, name, str(message.get("emoji", ""))[:8])
+                text = host.on_main(
+                    host.react, guest, name, str(message.get("emoji", ""))[:8], address
+                )
             elif what == "host/login":
                 pin = str(message.get("pin", ""))[:16]
-                key = host.on_main(host.host_login, self.client_address[0], pin)
+                key = host.on_main(host.host_login, address, pin)
                 self._send_json({"key": key, "message": tr("Host controls unlocked")})
                 return
             elif what == "host":
@@ -1129,15 +1196,20 @@ class _PartyHandler(BaseHTTPRequestHandler):
     def _send_events(self, guest_id: str) -> None:
         """What plays and what comes next, as it changes (server-sent events)."""
         host = self.server.host
-        self.send_response(200)
-        self.send_header("Content-Type", "text/event-stream")
-        self.send_header("Cache-Control", "no-cache")
-        self.send_header("Connection", "close")
-        self.end_headers()
-        self.close_connection = True
+        address = self.client_address[0]
         page: queue.Queue = queue.Queue()
-        host.open_page(guest_id, page)
         try:
+            host.open_page(guest_id, page, address)
+        except TooManyPages:
+            self.send_error(429)
+            return
+        self.close_connection = True
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "close")
+            self.end_headers()
             while True:
                 try:
                     event = page.get(timeout=15)
@@ -1153,4 +1225,4 @@ class _PartyHandler(BaseHTTPRequestHandler):
         except OSError:
             pass  # the phone went away or reloaded the page
         finally:
-            host.close_page(guest_id, page)
+            host.close_page(guest_id, page, address)
