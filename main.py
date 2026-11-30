@@ -805,6 +805,12 @@ class AssetIconStyle(QProxyStyle):
         QStyle.StandardPixmap.SP_LineEditClearButton: "x",
     }
 
+    def __init__(self):
+        # Always Fusion: left to itself Qt picks the desktop's style, which is Breeze
+        # with Fedora's PySide6 (the RPM) but Fusion with the pip one, so row heights,
+        # spacing and highlights differed between the two.
+        super().__init__("Fusion")
+
     def polish(self, target):
         if isinstance(target, QMenu) or (isinstance(target, QLabel) and target.inherits("QTipLabel")):
             # The corners outside a rounded edge must show what is behind it.

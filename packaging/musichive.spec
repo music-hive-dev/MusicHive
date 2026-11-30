@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.12.0
+Version:        1.12.1
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,9 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Mon Nov 30 2026 MusicHive - 1.12.1-1
+- The installed app looks the same as on every other system: it always uses Qt's Fusion style instead of the desktop's, such as KDE's Breeze, which changed row heights, spacing and highlights
+
 * Mon Nov 30 2026 MusicHive - 1.12.0-1
 - Tabs can be opened, closed, moved and pinned; a new tab offers what it can show, and several tabs can show the same thing, such as two playlists to drag songs between
 - A tab takes the name and icon of what it shows, and remembers its playlist, filter, search and scroll position between runs
