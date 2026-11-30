@@ -4,7 +4,7 @@
 <context>
     <name></name>
     <message>
-        <location filename="../main.py" line="+493"/>
+        <location filename="../main.py" line="+495"/>
         <source>Repeat off</source>
         <translation>Wiederholen aus</translation>
     </message>
@@ -192,7 +192,7 @@
         <translation>LRCLIB bittet um Pause: warte {seconds} Sekunden, dann geht es weiter…</translation>
     </message>
     <message>
-        <location line="+60"/>
+        <location line="+61"/>
         <source>No library yet</source>
         <translation>Noch keine Audiobibliothek</translation>
     </message>
@@ -274,12 +274,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+62"/>
-        <location line="+1746"/>
+        <location line="+1795"/>
         <source>Text copied</source>
         <translation>Text kopiert</translation>
     </message>
     <message>
-        <location line="-1732"/>
+        <location line="-1781"/>
         <location line="+8"/>
         <source>Select some songs first</source>
         <translation>Wähle zuerst Lieder aus</translation>
@@ -312,13 +312,13 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="-6"/>
-        <location line="+1830"/>
+        <location line="+1879"/>
         <location line="+40"/>
         <source>The playing song cannot be removed</source>
         <translation>Das spielende Lied kann nicht entfernt werden</translation>
     </message>
     <message>
-        <location line="-1847"/>
+        <location line="-1896"/>
         <source>Export settings</source>
         <translation>Einstellungen exportieren</translation>
     </message>
@@ -415,23 +415,36 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Audiovisualisierer</translation>
     </message>
     <message>
-        <location line="+369"/>
+        <location line="+377"/>
         <source>Cannot start the installer: {error}</source>
         <translation>Das Installationsprogramm kann nicht gestartet werden: {error}</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+32"/>
+        <location line="+8"/>
         <source>The update could not be installed: {error}</source>
         <translation>Das Update konnte nicht installiert werden: {error}</translation>
     </message>
     <message>
-        <location line="+25"/>
+        <location line="-9"/>
+        <location line="+33"/>
+        <location line="+12"/>
         <location line="+8"/>
         <source>Check for Updates</source>
         <translation>Nach Updates suchen</translation>
     </message>
     <message>
-        <location line="-7"/>
+        <location line="-71"/>
+        <source>Installing the update… Your system asks for the administrator&apos;s password.</source>
+        <translation>Das Update wird installiert… Dein System fragt nach dem Administratorpasswort.</translation>
+    </message>
+    <message>
+        <location line="+54"/>
+        <source>No browser could be opened. The new version is here: {link}</source>
+        <translation>Es konnte kein Browser geöffnet werden. Die neue Version gibt es hier: {link}</translation>
+    </message>
+    <message>
+        <location line="+10"/>
         <source>MusicHive {version} is the newest version.</source>
         <translation>MusicHive {version} ist die neueste Version.</translation>
     </message>
@@ -2098,7 +2111,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Das Lied konnte nicht geholt werden.</translation>
     </message>
     <message>
-        <location line="-7907"/>
+        <location line="-7957"/>
         <location line="+1"/>
         <source>Search your songs…</source>
         <translation>Deine Lieder durchsuchen…</translation>
@@ -2146,7 +2159,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Hier gibt es nichts zu suchen</translation>
     </message>
     <message>
-        <location line="+7903"/>
+        <location line="+7953"/>
         <source>{title} is in the queue</source>
         <translation>{title} ist in der Warteschlange</translation>
     </message>
@@ -5627,7 +5640,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         </translation>
     </message>
     <message>
-        <location filename="../main.py" line="-8233"/>
+        <location filename="../main.py" line="-8283"/>
         <location filename="../src/subsonic_view.py" line="+41"/>
         <source>Albums</source>
         <translation>Alben</translation>
@@ -5745,7 +5758,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Andere Tabs schließen</translation>
     </message>
     <message>
-        <location filename="../src/updates.py" line="+110"/>
+        <location filename="../src/updates.py" line="+135"/>
         <source>No release has been published yet</source>
         <translation>Es wurde noch keine Version veröffentlicht</translation>
     </message>
@@ -5766,7 +5779,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>GitHub hat etwas Unerwartetes geschickt</translation>
     </message>
     <message>
-        <location line="+219"/>
+        <location line="+271"/>
         <source>Cannot download the update: {error}</source>
         <translation>Das Update kann nicht heruntergeladen werden: {error}</translation>
     </message>
@@ -5794,6 +5807,21 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <location line="+2"/>
         <source>The download is not the file that was released, so it was deleted</source>
         <translation>Der Download ist nicht die veröffentlichte Datei und wurde daher gelöscht</translation>
+    </message>
+    <message>
+        <location line="+33"/>
+        <source>Cannot start pkexec to install the update</source>
+        <translation>pkexec kann nicht gestartet werden, um das Update zu installieren</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Installing needs the administrator&apos;s password</source>
+        <translation>Zum Installieren wird das Administratorpasswort benötigt</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>The package manager stopped with code {code}</source>
+        <translation>Die Paketverwaltung wurde mit Code {code} beendet</translation>
     </message>
 </context>
 <context>

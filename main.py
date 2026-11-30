@@ -211,7 +211,9 @@ from src.mini_player import MiniPlayer
 from src.window_place import WindowPlace
 from src.updates import (
     INSTALLER,
+    PACKAGE_KINDS,
     STARTUP_DELAY_MS,
+    PackageInstall,
     Release,
     SelfUpdate,
     UpdateChecker,
@@ -1489,6 +1491,7 @@ class MusicHive:
         self.settings_window = None  # created the first time it is opened
         self.restart_requested = False  # start again after quitting (a new look)
         self.restart_into: Path | None = None  # ...from this program: an updated AppImage
+        self.package_install = None  # a Linux package being installed by an update
         self.language_at_start = i18n.saved(self.settings)  # a change needs a restart
 
         # Shuffle and repeat buttons (settings are remembered between sessions)
@@ -2534,15 +2537,20 @@ class MusicHive:
         dialog.updateStatus.hide()
         dialog.updateProgress.hide()
         dialog.updateCancelButton.hide()
-        # Installed with the Windows installer or an AppImage, and the release has
-        # a new one: MusicHive can install it itself. Otherwise: the release page.
+        # Installed with the Windows installer, as an AppImage or a Linux package,
+        # and the release has a new one: MusicHive can install it itself.
+        # Otherwise (the portable zip, or running from a clone): the release page.
         can_install = self_update(release) is not None
         dialog.updateInstallButton.setVisible(can_install)
         dialog.updateDownloadButton.setVisible(not can_install)
         (dialog.updateInstallButton if can_install else dialog.updateDownloadButton).setDefault(True)
 
+        open_page_after: list[bool] = []
+
         def open_page() -> None:
-            QDesktopServices.openUrl(QUrl(release.page_url))
+            # Opened once this window is gone (below): the desktop is told which
+            # window asks, and one that closes at once can make it drop the request.
+            open_page_after.append(True)
             dialog.accept()
 
         def skip() -> None:
@@ -2567,6 +2575,9 @@ class MusicHive:
                     dialog.updateProgress.setValue(done // 1024)
 
             def on_finished(update: SelfUpdate) -> None:
+                if update.kind in PACKAGE_KINDS:
+                    install_package(update)
+                    return
                 if update.kind == INSTALLER:
                     try:
                         run_installer(update.target, update.app_dir)
@@ -2578,6 +2589,36 @@ class MusicHive:
                     self.restart_into = update.target
                 dialog.accept()
                 QTimer.singleShot(0, self.quit_app)  # the installer needs MusicHive's files free
+
+            def install_package(update: SelfUpdate) -> None:
+                """The package manager installs it as root, after asking for the password."""
+                dialog.updateCancelButton.hide()  # pkexec cannot be stopped halfway safely
+                dialog.updateProgress.setRange(0, 0)
+                dialog.updateStatus.setText(
+                    tr("Installing the update… Your system asks for the administrator's password.")
+                )
+                # Kept by the main window: closing this window must not stop the install.
+                self.package_install = installer = PackageInstall(update, self.window)
+
+                def on_installed(ok: bool, message: str) -> None:
+                    self.package_install = None
+                    installer.deleteLater()
+                    if ok:  # the new files are in place: start again from them
+                        self.restart_requested = True
+                        if dialog.isVisible():
+                            dialog.accept()
+                        QTimer.singleShot(0, self.quit_app)
+                    elif dialog.isVisible():
+                        on_failed(message)
+                    else:
+                        QMessageBox.warning(
+                            self.window,
+                            tr("Check for Updates"),
+                            tr("The update could not be installed: {error}").format(error=message),
+                        )
+
+                installer.finished.connect(on_installed)
+                installer.start()
 
             def on_failed(message: str) -> None:
                 dialog.updateStatus.setText(
@@ -2601,6 +2642,17 @@ class MusicHive:
         dialog.updateLaterButton.clicked.connect(dialog.reject)
         dialog.updateCancelButton.clicked.connect(dialog.reject)
         dialog.exec()
+        if open_page_after and not QDesktopServices.openUrl(QUrl(release.page_url)):
+            # No browser could be started: the address, to click or copy.
+            print(f"Cannot open {release.page_url} in a browser", file=sys.stderr)
+            box = QMessageBox(self.window)
+            box.setWindowTitle(tr("Check for Updates"))
+            box.setTextFormat(Qt.TextFormat.RichText)
+            box.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+            box.setText(tr("No browser could be opened. The new version is here: {link}").format(
+                link=f'<a href="{release.page_url}">{release.page_url}</a>'
+            ))
+            box.exec()
 
     def on_up_to_date(self, manual: bool) -> None:
         if manual:

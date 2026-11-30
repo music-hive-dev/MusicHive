@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.12.3
+Version:        1.12.4
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,10 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Mon Nov 30 2026 MusicHive - 1.12.4-1
+- The Fedora, Debian/Ubuntu and Arch packages install updates themselves: the new package is downloaded, checked and installed by the system's package manager after asking for the administrator's password, then MusicHive starts again
+- Download in the update window opens the release page reliably, and shows the link when no browser can be opened
+
 * Mon Nov 30 2026 MusicHive - 1.12.3-1
 - German for everything new: the update window, tabs, Main Genres and the new filter lists
 
