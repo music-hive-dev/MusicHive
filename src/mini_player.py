@@ -1,20 +1,16 @@
 """The mini player: a small window with the basic controls that stays on top."""
 
 import json
-import sys
-from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QSettings, QStandardPaths, Qt, QTimer, Slot
+from PySide6.QtCore import QEvent, QObject, QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QGuiApplication, QIcon
 from PySide6.QtWidgets import QSlider, QWidget
 
 from src.elided_label import ElidedLabel
+from src.kwin_script import listen_for_positions, position_for_script, run_kwin_script, saved_position
 from src.lyrics_settings import LyricsSettings
 from src.now_playing import set_text_shadow
-
-if sys.platform != "win32":  # the Windows build's Qt has no D-Bus; only KWin needs it
-    from PySide6.QtDBus import QDBusConnection, QDBusMessage
 
 POSITION_KEY = "miniPlayerPosition"  # saved as "x,y"
 SCRIPT_NUMBER_KEY = "miniPlayerScriptNumber"
@@ -26,18 +22,6 @@ DBUS_SERVICE = "org.musichive.MiniPlayer"  # also in the script
 # the user's, so that a session end in the meantime keeps it remembered as open.
 CLOSE_DELAY_MS = 3000
 SESSION_END_RESET_MS = 60_000  # in case the logout was cancelled
-
-
-class _PositionReceiver(QObject):
-    """KWin calls this over D-Bus when the window has been dragged somewhere."""
-
-    def __init__(self, parent: QObject, save: Callable[[str], None]) -> None:
-        super().__init__(parent)
-        self._save = save
-
-    @Slot(str)
-    def savePosition(self, position: str) -> None:
-        self._save(position)
 
 
 class MiniPlayer(QObject):
@@ -77,10 +61,7 @@ class MiniPlayer(QObject):
         self.show_track("", "")
 
         if self._wayland:
-            self._receiver = _PositionReceiver(self, self._save_position)
-            bus = QDBusConnection.sessionBus()
-            bus.registerService(DBUS_SERVICE)
-            bus.registerObject("/", self._receiver, QDBusConnection.RegisterOption.ExportAllSlots)
+            self._receiver = listen_for_positions(self, DBUS_SERVICE, self._save_position)
 
     def connect_action(self, action: QAction) -> None:
         """Let this checkable action open and close the window."""
@@ -154,45 +135,18 @@ class MiniPlayer(QObject):
         self._settings.setValue(POSITION_KEY, position)
 
     def _saved_position(self) -> tuple[int, int] | None:
-        try:
-            x, y = map(int, self._settings.value(POSITION_KEY, "", type=str).split(","))
-        except ValueError:
-            return None
-        return x, y
+        return saved_position(self._settings, POSITION_KEY)
 
     def _run_kwin_script(self) -> None:
-        """Have KDE's window manager keep the window on top and put it back in its place.
-
-        Other desktops don't have this service and ignore the messages.
-        """
-        position = self._saved_position()
-        saved = f"{{x: {position[0]}, y: {position[1]}}}" if position else "null"
-        # The script finds the window by its title, which is translated.
-        title = json.dumps(self.window.windowTitle())
-        text = (
-            KWIN_SCRIPT.read_text(encoding="utf-8")
-            .replace("__SAVED_POSITION__", saved)
-            .replace("__TITLE__", title)
+        """Have KDE's window manager keep the window on top and put it back in its place."""
+        run_kwin_script(
+            KWIN_SCRIPT,
+            KWIN_SCRIPT_NAME,
+            self._settings,
+            SCRIPT_NUMBER_KEY,
+            {
+                "__SAVED_POSITION__": position_for_script(self._saved_position()),
+                # The script finds the window by its title, which is translated.
+                "__TITLE__": json.dumps(self.window.windowTitle()),
+            },
         )
-        folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.RuntimeLocation)
-        script = Path(folder) / f"{KWIN_SCRIPT_NAME}.js"
-        script.write_text(text, encoding="utf-8")
-
-        # Every run gets a new name: KWin still knows an unloaded script for a
-        # moment, and refuses to load another one with the same name.
-        number = self._settings.value(SCRIPT_NUMBER_KEY, 0, type=int)
-        self._settings.setValue(SCRIPT_NUMBER_KEY, number + 1)
-        previous_name = f"{KWIN_SCRIPT_NAME}{number or ''}"
-        name = f"{KWIN_SCRIPT_NAME}{number + 1}"
-
-        bus = QDBusConnection.sessionBus()
-        for method, arguments in (
-            ("unloadScript", [previous_name]),
-            ("loadScript", [str(script), name]),
-            ("start", []),
-        ):
-            message = QDBusMessage.createMethodCall(
-                "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", method
-            )
-            message.setArguments(arguments)
-            bus.send(message)

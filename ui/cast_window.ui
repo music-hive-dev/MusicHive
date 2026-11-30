@@ -36,9 +36,20 @@ QWidget#castBrowserBox {
     border-radius: 14px;
 }
 QToolButton#castBrowserCopy {
+    background-color: transparent;
+    border: none;
     border-radius: 14px;
+    padding: 0px;
     min-width: 28px;
+    max-width: 28px;
     min-height: 28px;
+    max-height: 28px;
+}
+QToolButton#castBrowserCopy:hover {
+    background-color: #433d47;
+}
+QToolButton#castBrowserCopy:pressed {
+    background-color: #6c53a6;
 }
 QPushButton#castSearch {
     border-radius: 14px;

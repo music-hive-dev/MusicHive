@@ -4,7 +4,7 @@
 <context>
     <name></name>
     <message>
-        <location filename="../main.py" line="+435"/>
+        <location filename="../main.py" line="+437"/>
         <source>Repeat off</source>
         <translation>Wiederholen aus</translation>
     </message>
@@ -112,7 +112,7 @@
         <translation> und </translation>
     </message>
     <message>
-        <location line="+545"/>
+        <location line="+564"/>
         <source>Set DISCORD_CLIENT_ID in main.py first</source>
         <translation>Setze zuerst DISCORD_CLIENT_ID in main.py</translation>
     </message>
@@ -137,12 +137,12 @@
         <translation>Noch keine Audiobibliothek</translation>
     </message>
     <message>
-        <location line="+85"/>
+        <location line="+87"/>
         <source>Click to choose an icon for this playlist</source>
         <translation>Klicken, um ein Symbol für diese Playlist zu wählen</translation>
     </message>
     <message>
-        <location line="+47"/>
+        <location line="+58"/>
         <location line="+235"/>
         <location line="+6"/>
         <source>Data folder</source>
@@ -214,12 +214,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+62"/>
-        <location line="+1485"/>
+        <location line="+1486"/>
         <source>Text copied</source>
         <translation>Text kopiert</translation>
     </message>
     <message>
-        <location line="-1471"/>
+        <location line="-1472"/>
         <location line="+8"/>
         <source>Select some songs first</source>
         <translation>Wähle zuerst Lieder aus</translation>
@@ -252,13 +252,13 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="-6"/>
-        <location line="+1569"/>
+        <location line="+1570"/>
         <location line="+40"/>
         <source>The playing song cannot be removed</source>
         <translation>Das spielende Lied kann nicht entfernt werden</translation>
     </message>
     <message>
-        <location line="-1586"/>
+        <location line="-1587"/>
         <source>Export settings</source>
         <translation>Einstellungen exportieren</translation>
     </message>
@@ -355,7 +355,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Audiovisualisierer</translation>
     </message>
     <message>
-        <location line="+183"/>
+        <location line="+184"/>
         <source>Volume: {volume}%</source>
         <translation>Lautstärke: {volume}%</translation>
     </message>
@@ -756,7 +756,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <location filename="../src/check_tags.py" line="-506"/>
         <location filename="../src/library_groups.py" line="+32"/>
         <location filename="../src/musicbrainz_dialog.py" line="+23"/>
-        <location filename="../src/subsonic_view.py" line="+176"/>
+        <location filename="../src/subsonic_view.py" line="+180"/>
         <source>%n song(s)</source>
         <translation>
             <numerusform>%n Lied</numerusform>
@@ -2007,7 +2007,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Das Lied konnte nicht geholt werden.</translation>
     </message>
     <message>
-        <location line="-7496"/>
+        <location line="-7529"/>
         <location line="+1"/>
         <source>Search your songs…</source>
         <translation>Deine Lieder durchsuchen…</translation>
@@ -2053,7 +2053,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Hier gibt es nichts zu suchen</translation>
     </message>
     <message>
-        <location line="+7492"/>
+        <location line="+7525"/>
         <source>{title} is in the queue</source>
         <translation>{title} ist in der Warteschlange</translation>
     </message>
@@ -3455,7 +3455,7 @@ ersetzt diese Flagge. Die eingebauten sind im Ordner assets/flags von MusicHive.
         <translation>{days}T {clock}</translation>
     </message>
     <message>
-        <location filename="../src/lastfm_dialog.py" line="+84"/>
+        <location filename="../src/lastfm_dialog.py" line="+88"/>
         <source>Last.fm is not set up yet. Add your API key and secret to the secrets file (Go to Secrets File, below), then restart MusicHive.</source>
         <translation>Last.fm ist noch nicht eingerichtet. Trage deinen API-Schlüssel und dein Secret in die Geheimnisdatei ein (Zur Geheimnisdatei, unten) und starte MusicHive dann neu.</translation>
     </message>
@@ -4630,7 +4630,7 @@ Die Lieder bekommen wieder ihre ursprüngliche Lautstärke. Alle müssten erneut
         <translation>Ordner für Mitschnitte</translation>
     </message>
     <message>
-        <location filename="../src/settings_transfer.py" line="+31"/>
+        <location filename="../src/settings_transfer.py" line="+40"/>
         <source>Could not write {path}</source>
         <translation>{path} konnte nicht geschrieben werden</translation>
     </message>
@@ -5397,7 +5397,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Das Lied kann nicht gespeichert werden: {error}</translation>
     </message>
     <message>
-        <location filename="../src/subsonic_view.py" line="-113"/>
+        <location filename="../src/subsonic_view.py" line="-116"/>
         <source>In your library</source>
         <translation>In deiner Audiobibliothek</translation>
     </message>
@@ -5412,7 +5412,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Auf dem Server</translation>
     </message>
     <message numerus="yes">
-        <location line="+84"/>
+        <location line="+87"/>
         <source>Downloading %n on the server…</source>
         <translation>
             <numerusform>%n Lied wird auf dem Server heruntergeladen…</numerusform>
@@ -5513,7 +5513,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation></translation>
     </message>
     <message>
-        <location line="+814"/>
+        <location line="+843"/>
         <source>Now Playing</source>
         <translation>Spielt jetzt</translation>
     </message>
@@ -5544,12 +5544,12 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <location line="+373"/>
         <location line="+301"/>
         <location line="+141"/>
-        <location line="+2521"/>
+        <location line="+2522"/>
         <source>Artist</source>
         <translation>Künstler</translation>
     </message>
     <message>
-        <location line="-3596"/>
+        <location line="-3597"/>
         <location line="+265"/>
         <location line="+373"/>
         <location line="+301"/>
@@ -6237,7 +6237,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>&amp;Datei</translation>
     </message>
     <message>
-        <location line="+13"/>
+        <location line="+14"/>
         <source>&amp;Playback</source>
         <translation>&amp;Wiedergabe</translation>
     </message>
@@ -6247,7 +6247,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Schlaftimer</translation>
     </message>
     <message>
-        <location line="+1600"/>
+        <location line="+1618"/>
         <source>Cast To…</source>
         <translation>Casten…</translation>
     </message>
@@ -6267,12 +6267,12 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Lass Gäste mit ihrem Handy Lieder zur Warteschlange hinzufügen</translation>
     </message>
     <message>
-        <location line="-1593"/>
+        <location line="-1611"/>
         <source>&amp;Help</source>
         <translation>&amp;Hilfe</translation>
     </message>
     <message>
-        <location line="-3374"/>
+        <location line="-3375"/>
         <source>Searches the tab that is open. MusicHive shows this box next to the tabs.</source>
         <translation>Durchsucht den geöffneten Tab. MusicHive zeigt dieses Feld neben den Tabs.</translation>
     </message>
@@ -6366,7 +6366,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Nicht dieses</translation>
     </message>
     <message>
-        <location line="+2068"/>
+        <location line="+2069"/>
         <source>&amp;Edit</source>
         <translation>&amp;Bearbeiten</translation>
     </message>
@@ -6527,6 +6527,21 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <location line="+3"/>
         <source>Delete a library.</source>
         <translation>Audiobibliothek entfernen.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Close Window</source>
+        <translation>Fenster schließen</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Close the window: to the tray when &quot;Minimize to tray&quot; is on, otherwise MusicHive quits.</source>
+        <translation>Schließt das Fenster: in die Tray, wenn „In die Tray minimieren“ an ist, sonst wird MusicHive beendet.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Ctrl+W</source>
+        <translation>Strg+W</translation>
     </message>
     <message>
         <location line="+12"/>
@@ -7155,7 +7170,7 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
         <translation>Casten</translation>
     </message>
     <message>
-        <location line="+53"/>
+        <location line="+64"/>
         <source>&lt;h2&gt;Cast To&lt;/h2&gt;</source>
         <translation>&lt;h2&gt;Casten&lt;/h2&gt;</translation>
     </message>
@@ -8415,7 +8430,7 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
         <translation>MusicHive Miniplayer</translation>
     </message>
     <message>
-        <location line="+76"/>
+        <location line="+77"/>
         <source>Nothing playing</source>
         <translation>Nix spielt</translation>
     </message>
@@ -8584,12 +8599,12 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
         <translation>Adresse kopieren</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+16"/>
         <source>Make a new address: the old one, and bookmarks of it, stop working. Phones need the new QR code.</source>
         <translation>Eine neue Adresse erstellen: Die alte und Lesezeichen darauf funktionieren dann nicht mehr. Handys brauchen den neuen QR-Code.</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+18"/>
         <source>Show on TV</source>
         <translation>Auf dem Fernseher zeigen</translation>
     </message>
@@ -9020,12 +9035,12 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
         <translation>Adresse kopieren</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+16"/>
         <source>Make a new address: the old one, and bookmarks of it, stop working. Phones need the new QR code.</source>
         <translation>Eine neue Adresse erstellen: Die alte und Lesezeichen darauf funktionieren dann nicht mehr. Handys brauchen den neuen QR-Code.</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+20"/>
         <source>PIN:</source>
         <translation>PIN:</translation>
     </message>

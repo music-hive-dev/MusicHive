@@ -111,7 +111,9 @@
         <string>Copy the address</string>
        </property>
        <property name="styleSheet">
-        <string notr="true">QToolButton { border-radius: 14px; min-width: 28px; min-height: 28px; }</string>
+        <string notr="true">QToolButton { background-color: transparent; border: none; border-radius: 14px; padding: 0px; min-width: 28px; max-width: 28px; min-height: 28px; max-height: 28px; }
+QToolButton:hover { background-color: #433d47; }
+QToolButton:pressed { background-color: #6c53a6; }</string>
        </property>
        <property name="icon">
         <iconset>
@@ -125,7 +127,9 @@
         <string>Make a new address: the old one, and bookmarks of it, stop working. Phones need the new QR code.</string>
        </property>
        <property name="styleSheet">
-        <string notr="true">QToolButton { border-radius: 14px; min-width: 28px; min-height: 28px; }</string>
+        <string notr="true">QToolButton { background-color: transparent; border: none; border-radius: 14px; padding: 0px; min-width: 28px; max-width: 28px; min-height: 28px; max-height: 28px; }
+QToolButton:hover { background-color: #433d47; }
+QToolButton:pressed { background-color: #6c53a6; }</string>
        </property>
        <property name="icon">
         <iconset>

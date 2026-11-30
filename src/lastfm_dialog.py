@@ -70,6 +70,10 @@ class LastFmDialog:
 
     def open_dialog(self) -> None:
         self.refresh()
+        # The window's minimum height leaves out the wrapped help text, which
+        # would then be cut off: make it tall enough for that text at its width.
+        d = self.dialog
+        d.resize(d.width(), max(d.height(), d.layout().totalHeightForWidth(d.width())))
         self.dialog.exec()
 
     def refresh(self) -> None:

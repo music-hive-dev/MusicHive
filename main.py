@@ -51,6 +51,7 @@ memory.limit_pools()
 
 import shiboken6
 from PySide6.QtCore import (
+    QByteArray,
     QDate,
     QDir,
     QEvent,
@@ -204,6 +205,7 @@ from src.organise_files import FileMove, OrganiseDialog, OrganiseResult
 from src.tag_editor import LyricsSyncLink, TagEditorDialog
 from src.tag_writer import SaveResult, TagJob, TagWriter
 from src.mini_player import MiniPlayer
+from src.window_place import WindowPlace
 from src.now_playing import LyricsView, Visualizer, colours_of
 from src.podcast_view import PodcastSettingsTab, PodcastsTab, format_date
 from src.radio import RadioManager
@@ -965,6 +967,30 @@ class MusicHive:
         self.player = AudioPlayer()
         self.settings = QSettings("MusicHive", "MusicHive")
         w = self.window
+        # Long names are cut off with "…" rather than widening the window.
+        self.header_labels: dict[str, ElidedLabel] = {}
+        for name in (
+            "playlistsTabPlaylistName",
+            "playlistsTabStats",
+            "artistsTabArtistName",
+            "artistsTabStats",
+            "albumsTabAlbumName",
+            "albumsTabArtist",
+            "albumsTabYear",
+            "albumsTabStats",
+        ):
+            label = getattr(w, name)
+            self.header_labels[name] = ElidedLabel(label, max_lines=1, hide_when_empty=False)
+            self.header_labels[name].set_text(label.text())
+        # No wider than its text, so the stars come right after it; in player.ui
+        # trackTitleBalance, on its other side, is as wide as the stars and the
+        # gap before them, so the title itself stays centred.
+        self.track_title = ElidedLabel(
+            w.currentTrackLabel, max_lines=1, hide_when_empty=False, as_wide_as_text=True
+        )
+        self.track_title.set_text(w.currentTrackLabel.text())
+        # Its place on Wayland, where restoreGeometry() only brings back the size.
+        self.window_place = WindowPlace(w, self.settings)
 
         # Libraries
         self.libraries: list[LibraryInfo] = []
@@ -1342,7 +1368,7 @@ class MusicHive:
                 lambda pos, widget=widget: self.show_playing_track_menu(widget, pos)
             )
         self.rating_stars = StarRating(
-            w.trackRatingStars, asset_icon("star"), asset_icon("star_full")
+            w.trackRatingStars, asset_icon("star"), asset_icon("star_full"), side=12
         )
         self.rating_stars.rated.connect(self.on_track_rated)
         self.online_search = OnlineSearch(LASTFM_API_KEY, w)
@@ -1435,6 +1461,8 @@ class MusicHive:
         w.actionImportPlaylist.triggered.connect(self.import_playlist)
         w.actionExportPlaylist.triggered.connect(lambda: self.export_playlist())
         w.actionQuit.triggered.connect(lambda _checked=False: self.quit_app())
+        # Like the window's own close button: to the tray when that is on.
+        w.actionCloseWindow.triggered.connect(lambda _checked=False: w.close())
         w.actionSettings.triggered.connect(lambda _checked=False: self.show_settings())
         self.setup_tray()
         w.actionPlayPause.triggered.connect(self.on_play_pause)
@@ -1544,6 +1572,17 @@ class MusicHive:
             and self.window.actionMinimizeToTray.isChecked()
             and TrayMinimizer.is_available()
         )
+        # The size and place it had last time (Qt keeps it on a screen that is
+        # there now; on Wayland the place comes from WindowPlace); the first time, the size in player.ui, made smaller on a
+        # screen that has less room (leaving some for the title bar, which is
+        # not part of the size).
+        geometry = self.settings.value("windowGeometry")
+        if not (isinstance(geometry, QByteArray) and self.window.restoreGeometry(geometry)):
+            screen = self.window.screen().availableGeometry()
+            self.window.resize(
+                min(self.window.width(), screen.width()),
+                min(self.window.height(), screen.height() - 40),
+            )
         if not stays_hidden:
             self.window.show()
         self.window.actionMiniPlayer.setChecked(self.settings.value("miniPlayer", False, type=bool))
@@ -2202,6 +2241,7 @@ class MusicHive:
             self.scan_task.cancel()
         self.scan_pool.waitForDone()  # a scan must be finished before we save
         self.save_table_layouts()
+        self.settings.setValue("windowGeometry", self.window.saveGeometry())
         self.settings.setValue("openTab", self.window.podcastsTab.currentWidget().objectName())
         self.db_writes.wait()  # a play just counted, or a session saved, goes first
         self.save_session()
@@ -2832,7 +2872,7 @@ class MusicHive:
         """Fill the track info panel from the file that just started playing."""
         details = read_track_details(track)
         w = self.window
-        w.currentTrackLabel.setText(details.title)
+        self.track_title.set_text(details.title)
         w.trackInfoTitle.ensurePolished()  # its text colour is needed for the links
         link = lambda text, field: self.track_info_link(text, field)
         w.trackInfoTitle.setText(link(details.title, "title"))
@@ -2940,7 +2980,7 @@ class MusicHive:
         window = self.cover_window
         # What the window keeps showing, even after the song changes.
         self.shown_cover = (data, self.cover_file_name())
-        title = self.window.currentTrackLabel.text()
+        title = self.track_title.text()
         window.setWindowTitle(f"{title} – {image.width()} × {image.height()}")
 
         # One pixel of the image on one pixel of the screen, also on HiDPI screens.
@@ -3033,7 +3073,7 @@ class MusicHive:
 
     def show_nothing_playing(self) -> None:
         """Nothing is playing: reset the now-playing label, the info panel and Discord."""
-        self.window.currentTrackLabel.setText(tr("Nothing playing"))
+        self.track_title.set_text(tr("Nothing playing"))
         self.clear_track_info()
         self.discord_active = False
         self.discord.request_update()
@@ -4623,10 +4663,10 @@ class MusicHive:
         page.tracks.set_rows(shown)
         stats = self.describe_playlist(shown)
         if page.source == "artist":
-            self.window.artistsTabStats.setText(stats)
+            self.header_labels["artistsTabStats"].set_text(stats)
             self.show_artist_header(page)
         else:
-            self.window.albumsTabStats.setText(stats)
+            self.header_labels["albumsTabStats"].set_text(stats)
             self.show_album_header(page)
 
     # ----- the filter bars -----
@@ -4744,7 +4784,7 @@ class MusicHive:
         info = self.artist_info
         group = page.current
         is_artist = bool(group.key) and page.kind in ("artist", "album_artist")
-        w.artistsTabArtistName.setText(group.name)
+        self.header_labels["artistsTabArtistName"].set_text(group.name)
         self.artist_description.set_text(info.description(group.name) if is_artist else "")
         self.set_group_icon(self.artist_header, info.image(group.name) if is_artist else None, "user")
 
@@ -4753,9 +4793,9 @@ class MusicHive:
         w = self.window
         group = page.current
         is_album = bool(group.key) and page.kind == "album"
-        w.albumsTabAlbumName.setText(group.name)
-        w.albumsTabArtist.setText(group.artist)
-        w.albumsTabYear.setText(group.year)
+        self.header_labels["albumsTabAlbumName"].set_text(group.name)
+        self.header_labels["albumsTabArtist"].set_text(group.artist)
+        self.header_labels["albumsTabYear"].set_text(group.year)
         self.set_group_icon(self.album_header, self.album_image(group) if is_album else None, "disc")
 
     @staticmethod
@@ -5338,8 +5378,8 @@ class MusicHive:
             self.playlist_tracks.set_playlist(None, [], False)
             self.lock_playlist_sorting(None)
             self.playlist_filter.clear()
-            w.playlistsTabPlaylistName.setText(tr(NO_PLAYLIST_TEXT))
-            w.playlistsTabStats.setText("")
+            self.header_labels["playlistsTabPlaylistName"].set_text(tr(NO_PLAYLIST_TEXT))
+            self.header_labels["playlistsTabStats"].set_text("")
             self.playlist_description.set_text("")
             self.show_playlist_icon(None)
             self.show_lock_state(None, False)
@@ -5358,8 +5398,8 @@ class MusicHive:
         if playlist.is_auto:
             w.playlistLockButton.setEnabled(False)
             w.playlistLockButton.setToolTip(tr("An auto-playlist fills itself from its rules."))
-        w.playlistsTabPlaylistName.setText(name)
-        w.playlistsTabStats.setText(self.describe_playlist(shown))
+        self.header_labels["playlistsTabPlaylistName"].set_text(name)
+        self.header_labels["playlistsTabStats"].set_text(self.describe_playlist(shown))
         self.playlist_description.set_text(playlist.description)
         self.show_playlist_icon(name)
 
@@ -6500,7 +6540,7 @@ class MusicHive:
         if episode is None or podcast is None:
             return
         w = self.window
-        w.currentTrackLabel.setText(episode.title)
+        self.track_title.set_text(episode.title)
         w.trackInfoTitle.setText(html.escape(episode.title))
         w.trackInfoArtistAlbumArtist.setText(html.escape(podcast.title))
         released = format_date(episode.published)
@@ -6834,7 +6874,7 @@ class MusicHive:
         w = self.window
         artist, song = split_title(self.radio_title)
         title = song or self.radio_title or station.name
-        w.currentTrackLabel.setText(title)
+        self.track_title.set_text(title)
         w.trackInfoTitle.setText(html.escape(title))
         w.trackInfoArtistAlbumArtist.setText(html.escape(artist or (station.name if self.radio_title else "")))
         w.trackInfoAlbumYear.setText(html.escape(tr("Radio: {name}").format(name=station.name)))
@@ -7717,7 +7757,7 @@ class MusicHive:
         if song is None:
             return
         w = self.window
-        w.currentTrackLabel.setText(song.title)
+        self.track_title.set_text(song.title)
         w.trackInfoTitle.setText(html.escape(song.title))
         w.trackInfoArtistAlbumArtist.setText(html.escape(song.artist))
         album = f"{song.album} ({song.year})" if song.album and song.year else song.album
@@ -8310,7 +8350,7 @@ class MusicHive:
             volume=self.window.volumeSlider.value(),
         )
         if self.away_from_music:
-            state.title = w.currentTrackLabel.text()
+            state.title = self.track_title.text()
             return state
         info = self.library_model.info(self.current_index)
         if info is None:
@@ -8707,7 +8747,7 @@ class MusicHive:
         if state == "playing":
             w.playButton.setIcon(self.icon_pause)
             w.playButton.setToolTip(tr("Pause"))
-            self.show_status(tr("Playing {text}").format(text=w.currentTrackLabel.text()))
+            self.show_status(tr("Playing {text}").format(text=self.track_title.text()))
         else:
             w.playButton.setIcon(self.icon_play)
             w.playButton.setToolTip(tr("Play"))

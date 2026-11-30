@@ -35,6 +35,7 @@ QLabel#miniArtist {
 QWidget#miniPlayerWindow QPushButton {
     border-radius: 17px;
     padding: 0px;
+    min-height: 34px; /* the main window's buttons have a smaller one */
 }</string>
   </property>
   <layout class="QVBoxLayout" name="miniOuterLayout">

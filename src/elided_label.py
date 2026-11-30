@@ -61,11 +61,23 @@ class ElidedLabel(QObject):
     picture, counting the title and the other lines above and below it.
     """
 
-    def __init__(self, label: QLabel, max_lines: int = 3, fit_beside: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        label: QLabel,
+        max_lines: int = 3,
+        fit_beside: QWidget | None = None,
+        hide_when_empty: bool = True,
+        as_wide_as_text: bool = False,
+    ) -> None:
         super().__init__(label)
         self._label = label
         self._max_lines = max_lines
         self._fit_beside = fit_beside
+        self._hide_when_empty = hide_when_empty
+        # No wider than its text, so that what follows it in the layout comes
+        # right after the text (the stars after the song title).
+        self._as_wide_as_text = as_wide_as_text
+        self._full_text = ""  # as it was given
         self._text = ""  # on one line, ready to be wrapped
         self._tooltip = ""
 
@@ -79,11 +91,18 @@ class ElidedLabel(QObject):
             fit_beside.installEventFilter(self)  # its size decides how many lines fit
 
     def set_text(self, text: str) -> None:
-        """Show this text; empty text hides the label so it takes no space."""
+        """Show this text; empty text hides the label so it takes no space
+        (unless it was made with hide_when_empty=False)."""
+        self._full_text = text
         self._text = " ".join(text.split())
         self._tooltip = "<p>" + escape(text).replace("\n", "<br>") + "</p>"
         self._update()
-        self._label.setVisible(bool(self._text))
+        if self._hide_when_empty:
+            self._label.setVisible(bool(self._text))
+
+    def text(self) -> str:
+        """The whole text, also when the label shows it cut off."""
+        return self._full_text
 
     def eventFilter(self, watched, event) -> bool:
         if event.type() in (QEvent.Type.Resize, QEvent.Type.FontChange, QEvent.Type.Show):
@@ -125,7 +144,12 @@ class ElidedLabel(QObject):
 
     def _update(self) -> None:
         label = self._label
+        label.ensurePolished()  # the font from the stylesheet
         metrics = QFontMetrics(label.font())
+        if self._as_wide_as_text:
+            margins = label.contentsMargins()
+            width = metrics.horizontalAdvance(self._text) + margins.left() + margins.right() + 2
+            label.setMaximumWidth(max(width, label.minimumWidth()))
         shown, cut_off = wrap_and_elide(
             self._text, metrics, max(1, label.width()), self._lines_that_fit(metrics)
         )

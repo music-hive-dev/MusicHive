@@ -12,6 +12,7 @@ from PySide6.QtCore import QObject, QPoint, Qt, Signal
 from PySide6.QtGui import QIcon, QImage
 from PySide6.QtWidgets import QListWidgetItem, QMenu
 
+from src.elided_label import ElidedLabel
 from src.formatting import format_time
 from src.i18n import tr
 from src.party import Guest, PartyError
@@ -71,6 +72,9 @@ class SubsonicTab(QObject):
     ) -> None:
         super().__init__(parent)
         self.w = w
+        # A long search or album name is cut off with "…" rather than widening the window.
+        self._title = ElidedLabel(w.subsonicTitle, max_lines=1, hide_when_empty=False)
+        self._title.set_text(w.subsonicTitle.text())
         self.service = service
         self._library_root = library_root
         self._in_library = in_library  # the library's row of a server song, or -1
@@ -141,7 +145,7 @@ class SubsonicTab(QObject):
             return
         self._kept_results = None
         self.w.subsonicBackButton.hide()
-        self.w.subsonicTitle.setText(tr("Searching for “{text}”…").format(text=text))
+        self._title.set_text(tr("Searching for “{text}”…").format(text=text))
         self.w.subsonicResults.clear()
         also = self._other_spellings(text) if self._other_spellings is not None else []
         self._search_request = self.service.search(text, also)
@@ -151,12 +155,12 @@ class SubsonicTab(QObject):
             return  # a newer search is on its way
         text = self.w.subsonicSearch.text().strip()
         if error:
-            self.w.subsonicTitle.setText(error)
+            self._title.set_text(error)
             return
         if not songs and not albums:
-            self.w.subsonicTitle.setText(tr("Nothing found for “{text}”").format(text=text))
+            self._title.set_text(tr("Nothing found for “{text}”").format(text=text))
         else:
-            self.w.subsonicTitle.setText(tr("Results for “{text}”").format(text=text))
+            self._title.set_text(tr("Results for “{text}”").format(text=text))
         self._show(songs, albums)
 
     def _show(self, songs: list[SubsonicSong], albums: list[SubsonicAlbum]) -> None:
@@ -220,22 +224,22 @@ class SubsonicTab(QObject):
 
     def _open_album(self, album: SubsonicAlbum) -> None:
         if self._kept_results is None:
-            self._kept_results = (self._songs, self._albums, self.w.subsonicTitle.text())
+            self._kept_results = (self._songs, self._albums, self._title.text())
         self._album_title = " – ".join(p for p in (album.name, album.artist) if p)
-        self.w.subsonicTitle.setText(tr("Opening {album}…").format(album=self._album_title))
+        self._title.set_text(tr("Opening {album}…").format(album=self._album_title))
         self.w.subsonicBackButton.show()
         self._album_request = self.service.list_album(album.id)
         self._waiting[self._album_request] = self._show_album
 
     def _show_album(self, songs: list[SubsonicSong]) -> None:
-        self.w.subsonicTitle.setText(self._album_title)
+        self._title.set_text(self._album_title)
         self._show(songs, [])
 
     def _back_to_results(self) -> None:
         if self._kept_results is not None:
             songs, albums, title = self._kept_results
             self._kept_results = None
-            self.w.subsonicTitle.setText(title)
+            self._title.set_text(title)
             self._show(songs, albums)
         self.w.subsonicBackButton.hide()
 

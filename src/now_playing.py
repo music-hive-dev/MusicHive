@@ -863,8 +863,11 @@ class LyricsView(QObject):
         self._source = ""  # the lyrics as given, to show them again (romaji on or off)
         view.setItemDelegate(_LyricLineDelegate(view))
         # The lyrics are drawn from a kept picture, made again when they change.
-        self._picture = _KeptLyrics(view.viewport())
+        self._picture: _KeptLyrics | None = _KeptLyrics(view.viewport())
         view.viewport().setGraphicsEffect(self._picture)
+        # Qt deletes it with the viewport, before the list empties itself when
+        # the window is taken down, which still sends the signals below.
+        self._picture.destroyed.connect(self._forget_picture)
         model = view.model()
         scroll_bar = view.verticalScrollBar()
         for changed in (
@@ -877,14 +880,22 @@ class LyricsView(QObject):
             scroll_bar.rangeChanged,  # the lines were laid out
             view.horizontalScrollBar().valueChanged,
         ):
-            changed.connect(lambda *_: self._picture.refresh())
+            changed.connect(self._refresh_picture)
         self.set_lyrics("")
         view.installEventFilter(self)
         view.viewport().installEventFilter(self)  # wheel events arrive there
 
+    def _forget_picture(self, *_args) -> None:
+        self._picture = None
+
+    def _refresh_picture(self, *_args) -> None:
+        """The lyrics changed: draw them again, unless they are being taken down."""
+        if self._picture is not None:
+            self._picture.refresh()
+
     def eventFilter(self, watched, event) -> bool:
         if event.type() in _LOOK_CHANGES:
-            self._picture.refresh()
+            self._refresh_picture()
         if event.type() == QEvent.Type.Wheel:
             self._leftover_wheel += event.angleDelta().y()
             notches = int(self._leftover_wheel / WHEEL_NOTCH)
@@ -952,7 +963,8 @@ class LyricsView(QObject):
         recolour = style.cover_colour != self._style.cover_colour
         romaji_changed = style.romaji != self._style.romaji
         self._style = style
-        self._picture.set_style(style)
+        if self._picture is not None:
+            self._picture.set_style(style)
         self._fade_wait.setInterval(round(style.no_lyrics_hold * 1000))
         self._fade.setDuration(max(1, round(style.no_lyrics_fade * 1000)))
         self._apply_scale()

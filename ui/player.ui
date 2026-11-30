@@ -590,6 +590,8 @@ QPushButton {
 	border-radius: 17px;
 	border: 0px solid #ffffff;
 	padding: 9px 7px;
+	/* 16 + 2 × 9 = 34px, twice the radius: shorter, Qt draws square corners */
+	min-height: 16px;
 }
 
 QPushButton:hover {
@@ -832,6 +834,10 @@ QHeaderView::down-arrow {
 }
 
 /* The arrows that scroll the tabs when the window is too narrow for them. */
+QTabBar::scroller {
+    width: 48px; /* both arrows: 22px circles with 1px on each side */
+}
+
 QTabBar QToolButton {
     background-color: #312d34;
     border: none;
@@ -946,6 +952,21 @@ QDialog {
     background-color: #222023;
 }
 
+/* Groups of settings: a rounded outline, with the title above it */
+QGroupBox {
+    border: 1px solid #312d34;
+    border-radius: 14px;
+    margin-top: 20px;
+    padding: 4px;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    left: 4px;
+    padding: 0px;
+}
+
 QScrollArea {
     background: transparent;
     border: none;
@@ -1003,6 +1024,7 @@ QTabBar::tab:selected {
     border: none;
     border-radius: 14px;
     padding: 6px 14px 6px 6px; /* the icon sits in the round left end (see CenteredTabIconStyle) */
+    min-height: 16px; /* 28px with the padding, so tabs without an icon are round too */
 }
 
 /* ----- Text fields ----- */
@@ -1019,12 +1041,19 @@ QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {
     background-color: #433d47;
 }
 
-/* ----- Horizontal lines, the same as the outlines of lists and tables ----- */
-QFrame#line, QFrame#line_2 {
+/* ----- Lines, the same as the outlines of lists and tables ----- */
+QFrame#line, QFrame#line_2, QFrame[frameShape="4"] {
     background-color: #312d34;
     border: none;
     min-height: 1px;
     max-height: 1px;
+}
+
+QFrame[frameShape="5"] {
+    background-color: #312d34;
+    border: none;
+    min-width: 1px;
+    max-width: 1px;
 }
 
 /* ----- Dropdowns and number boxes ----- */
@@ -1037,7 +1066,7 @@ QComboBox, QSpinBox, QDoubleSpinBox {
 }
 
 /* The box around it already has the padding and shape */
-QSpinBox QLineEdit, QDoubleSpinBox QLineEdit {
+QSpinBox QLineEdit, QDoubleSpinBox QLineEdit, QComboBox QLineEdit {
     background: transparent;
     border-radius: 0px;
     padding: 0px;
@@ -4833,6 +4862,7 @@ QPushButton:disabled {
     <addaction name="actionImportPlaylist"/>
     <addaction name="actionExportPlaylist"/>
     <addaction name="separator"/>
+    <addaction name="actionCloseWindow"/>
     <addaction name="actionQuit"/>
    </widget>
    <widget class="QMenu" name="menuPlayback">
@@ -5314,14 +5344,14 @@ QDockWidget::title {
    </property>
    <property name="minimumSize">
     <size>
-     <width>1211</width>
-     <height>80</height>
+     <width>0</width>
+     <height>90</height>
     </size>
    </property>
    <property name="maximumSize">
     <size>
      <width>524287</width>
-     <height>80</height>
+     <height>90</height>
     </size>
    </property>
    <property name="font">
@@ -5359,6 +5389,9 @@ QDockWidget::float-button {
       <layout class="QHBoxLayout" name="controlsLayout">
        <item>
         <layout class="QHBoxLayout" name="horizontalLayout_3">
+         <property name="spacing">
+          <number>8</number>
+         </property>
          <property name="leftMargin">
           <number>0</number>
          </property>
@@ -5400,10 +5433,16 @@ QDockWidget::float-button {
             </size>
            </property>
            <property name="styleSheet">
-            <string notr="true">QPushButton {
-	border-radius: 20px;
+            <string notr="true">/* Wide enough that the left group is as wide as the right one
+   (two rows of buttons), so the title and progress bar are centred in the bar. */
+QPushButton {
+	border-radius: 35px;
 	border: 0px solid #ffffff;
-	padding: 9px 7px;
+	padding: 0px;
+	min-width: 70px;
+	max-width: 70px;
+	min-height: 70px;
+	max-height: 70px;
 }</string>
            </property>
            <property name="text">
@@ -5415,8 +5454,8 @@ QDockWidget::float-button {
            </property>
            <property name="iconSize">
             <size>
-             <width>22</width>
-             <height>22</height>
+             <width>32</width>
+             <height>32</height>
             </size>
            </property>
           </widget>
@@ -5474,42 +5513,150 @@ QDockWidget::float-button {
           <number>0</number>
          </property>
          <item>
-          <widget class="QLabel" name="currentTrackLabel">
-           <property name="minimumSize">
-            <size>
-             <width>300</width>
-             <height>0</height>
-            </size>
+          <layout class="QHBoxLayout" name="trackTitleRow" stretch="1,0,1000,0,0,1">
+           <property name="spacing">
+            <number>0</number>
            </property>
-           <property name="font">
-            <font>
-             <family>Inter</family>
-             <pointsize>12</pointsize>
-             <italic>false</italic>
-             <bold>true</bold>
-             <underline>false</underline>
-             <strikeout>false</strikeout>
-             <kerning>true</kerning>
-            </font>
-           </property>
-           <property name="styleSheet">
-            <string notr="true">/* Global */
-QWidget {
-    background-color: transparent;
-    color: #ffffff;
-    font-family: &quot;Inter&quot;, sans-serif;
-	font-weight: bold;
-    font-size: 12pt;
-    border: none;
-}</string>
-           </property>
-           <property name="text">
-            <string>Nothing playing</string>
-           </property>
-           <property name="alignment">
-            <set>Qt::AlignmentFlag::AlignCenter</set>
-           </property>
-          </widget>
+           <item>
+            <spacer name="trackTitleLeft">
+             <property name="orientation">
+              <enum>Qt::Orientation::Horizontal</enum>
+             </property>
+             <property name="sizeType">
+              <enum>QSizePolicy::Policy::Expanding</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>0</width>
+               <height>12</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+           <item>
+            <spacer name="trackTitleBalance">
+             <property name="orientation">
+              <enum>Qt::Orientation::Horizontal</enum>
+             </property>
+             <property name="sizeType">
+              <enum>QSizePolicy::Policy::Fixed</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>66</width>
+               <height>12</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+           <item>
+            <widget class="QLabel" name="currentTrackLabel">
+             <property name="minimumSize">
+              <size>
+               <width>0</width>
+               <height>0</height>
+              </size>
+             </property>
+             <property name="font">
+              <font>
+               <family>Inter</family>
+               <pointsize>12</pointsize>
+               <italic>false</italic>
+               <bold>true</bold>
+               <underline>false</underline>
+               <strikeout>false</strikeout>
+               <kerning>true</kerning>
+              </font>
+             </property>
+             <property name="styleSheet">
+              <string notr="true">/* Global */
+  QWidget {
+      background-color: transparent;
+      color: #ffffff;
+      font-family: &quot;Inter&quot;, sans-serif;
+  	font-weight: bold;
+      font-size: 12pt;
+      border: none;
+  }</string>
+             </property>
+             <property name="text">
+              <string>Nothing playing</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <spacer name="trackTitleStarsGap">
+             <property name="orientation">
+              <enum>Qt::Orientation::Horizontal</enum>
+             </property>
+             <property name="sizeType">
+              <enum>QSizePolicy::Policy::Fixed</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>6</width>
+               <height>12</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+           <item>
+            <widget class="QLabel" name="trackRatingStars">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+             <property name="minimumSize">
+              <size>
+               <width>60</width>
+               <height>12</height>
+              </size>
+             </property>
+             <property name="maximumSize">
+              <size>
+               <width>60</width>
+               <height>12</height>
+              </size>
+             </property>
+             <property name="cursor">
+              <cursorShape>PointingHandCursor</cursorShape>
+             </property>
+             <property name="mouseTracking">
+              <bool>true</bool>
+             </property>
+             <property name="toolTip">
+              <string>Rate this song. Click the same star again to clear it.</string>
+             </property>
+             <property name="text">
+              <string/>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <spacer name="trackTitleRight">
+             <property name="orientation">
+              <enum>Qt::Orientation::Horizontal</enum>
+             </property>
+             <property name="sizeType">
+              <enum>QSizePolicy::Policy::Expanding</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>0</width>
+               <height>12</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
          </item>
          <item>
           <layout class="QHBoxLayout" name="progressLayout">
@@ -5602,17 +5749,14 @@ QWidget {
         </spacer>
        </item>
        <item>
-        <layout class="QVBoxLayout" name="verticalLayout_15">
-         <property name="rightMargin">
-          <number>0</number>
-         </property>
-         <property name="bottomMargin">
-          <number>0</number>
+        <layout class="QVBoxLayout" name="controlsRightColumn">
+         <property name="spacing">
+          <number>4</number>
          </property>
          <item>
-          <layout class="QHBoxLayout" name="horizontalLayout_4">
-           <property name="leftMargin">
-            <number>0</number>
+          <layout class="QHBoxLayout" name="controlsVolumeRow">
+           <property name="spacing">
+            <number>6</number>
            </property>
            <item>
             <widget class="QPushButton" name="muteButton">
@@ -5647,13 +5791,13 @@ QWidget {
              </property>
              <property name="minimumSize">
               <size>
-               <width>100</width>
+               <width>114</width>
                <height>0</height>
               </size>
              </property>
              <property name="maximumSize">
               <size>
-               <width>100</width>
+               <width>114</width>
                <height>16777215</height>
               </size>
              </property>
@@ -5674,6 +5818,13 @@ QWidget {
              </property>
             </widget>
            </item>
+          </layout>
+         </item>
+         <item>
+          <layout class="QHBoxLayout" name="controlsButtonRow">
+           <property name="spacing">
+            <number>6</number>
+           </property>
            <item>
             <widget class="QPushButton" name="repeatButton">
              <property name="sizePolicy">
@@ -5754,44 +5905,6 @@ QWidget {
              </property>
              <property name="checkable">
               <bool>true</bool>
-             </property>
-            </widget>
-           </item>
-          </layout>
-         </item>
-         <item>
-          <layout class="QHBoxLayout" name="horizontalLayout_11">
-           <property name="topMargin">
-            <number>0</number>
-           </property>
-           <item>
-            <widget class="QLabel" name="trackRatingStars">
-             <property name="sizePolicy">
-              <sizepolicy hsizetype="Minimum" vsizetype="Preferred">
-               <horstretch>0</horstretch>
-               <verstretch>0</verstretch>
-              </sizepolicy>
-             </property>
-             <property name="maximumSize">
-              <size>
-               <width>16777215</width>
-               <height>16</height>
-              </size>
-             </property>
-             <property name="cursor">
-              <cursorShape>PointingHandCursor</cursorShape>
-             </property>
-             <property name="mouseTracking">
-              <bool>true</bool>
-             </property>
-             <property name="toolTip">
-              <string>Rate this song. Click the same star again to clear it.</string>
-             </property>
-             <property name="text">
-              <string/>
-             </property>
-             <property name="alignment">
-              <set>Qt::AlignmentFlag::AlignCenter</set>
              </property>
             </widget>
            </item>
@@ -5901,6 +6014,24 @@ QWidget {
    </property>
    <property name="toolTip">
     <string>Delete a library.</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="actionCloseWindow">
+   <property name="icon">
+    <iconset>
+     <normaloff>../assets/x.svg</normaloff>../assets/x.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Close Window</string>
+   </property>
+   <property name="toolTip">
+    <string>Close the window: to the tray when "Minimize to tray" is on, otherwise MusicHive quits.</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+W</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>

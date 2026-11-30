@@ -8,9 +8,18 @@ from src.i18n import tr
 
 MARKER_KEY = "musicHiveSettingsExport"  # tells our files apart from any other .ini file
 
-# Left out of the file: the Last.fm login, this computer's data folder,
-# and links that only matter for a few days.
-PRIVATE_KEYS = ("lastfm/username", "lastfm/sessionKey", "dataFolder", "dataFolderPending")
+# Left out of the file: the Last.fm login, this computer's data folder and
+# window size and place (made for its screens), and links that only matter
+# for a few days.
+PRIVATE_KEYS = (
+    "lastfm/username",
+    "lastfm/sessionKey",
+    "dataFolder",
+    "dataFolderPending",
+    "windowGeometry",
+    "windowPosition",
+    "windowScriptNumber",
+)
 PRIVATE_PREFIXES = ("discordCoverLinks",)
 
 
