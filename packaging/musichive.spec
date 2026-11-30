@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.11.2
+Version:        1.11.3
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,12 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Mon Nov 30 2026 MusicHive - 1.11.3-1
+- Rounded corners stay round at every size
+- The window fits onto small screens and remembers its size and place
+- Ctrl+W closes the window
+- A tidier player bar with the stars beside the title
+
 * Mon Nov 30 2026 MusicHive - 1.11.2-1
 - The visualiser uses much less processing power: a faster spectrum shared by all visualisers, lyrics drawn from a kept picture instead of on every frame, and no work while no visualiser is on screen
 - Fewer hitches: the device check no longer asks every mounted drive, and saving the session and play counts no longer waits for a library scan
