@@ -209,6 +209,18 @@ from src.tag_editor import LyricsSyncLink, TagEditorDialog
 from src.tag_writer import SaveResult, TagJob, TagWriter
 from src.mini_player import MiniPlayer
 from src.window_place import WindowPlace
+from src.updates import (
+    INSTALLER,
+    STARTUP_DELAY_MS,
+    Release,
+    SelfUpdate,
+    UpdateChecker,
+    UpdateDownload,
+    remove_old_downloads,
+    run_installer,
+    self_update,
+)
+from src.version import VERSION
 from src.now_playing import LyricsView, Visualizer, colours_of
 from src.podcast_view import PodcastSettingsTab, PodcastsTab, format_date
 from src.radio import RadioManager
@@ -393,6 +405,7 @@ PARTY_QR_SIDE = 320  # points; the QR code in the Party Mode window
 PARTY_TV_QR_SIDE = 200  # pixels; the QR code on a cast video (cast_screen.ui)
 PARTY_PAGE_QR_SIDE = 600  # pixels; the QR code on a TV's browser page
 ABOUT_UI_FILE = UI_DIR / "about.ui"
+UPDATE_UI_FILE = UI_DIR / "update.ui"
 MINI_PLAYER_UI_FILE = UI_DIR / "mini_player.ui"
 CAST_SCREEN_UI_FILE = UI_DIR / "cast_screen.ui"
 CAST_VIDEO_KEY = "castWithPictures"
@@ -1475,6 +1488,7 @@ class MusicHive:
 
         self.settings_window = None  # created the first time it is opened
         self.restart_requested = False  # start again after quitting (a new look)
+        self.restart_into: Path | None = None  # ...from this program: an updated AppImage
         self.language_at_start = i18n.saved(self.settings)  # a change needs a restart
 
         # Shuffle and repeat buttons (settings are remembered between sessions)
@@ -1516,6 +1530,13 @@ class MusicHive:
         w.actionPrevious.triggered.connect(self.play_previous)
         w.actionNext.triggered.connect(self.play_next)
         w.actionAbout.triggered.connect(self.show_about)
+        self.updates = UpdateChecker(self.settings, w)
+        self.updates.found.connect(self.on_update_found)
+        self.updates.up_to_date.connect(self.on_up_to_date)
+        self.updates.failed.connect(self.on_update_failed)
+        w.actionCheckForUpdates.triggered.connect(lambda _checked=False: self.updates.check())
+        QTimer.singleShot(STARTUP_DELAY_MS, self.updates.check_if_due)
+        remove_old_downloads()  # the installer of the update that started this version
 
         # Transport buttons
         w.playButton.clicked.connect(self.on_play_pause)
@@ -1716,6 +1737,8 @@ class MusicHive:
             lambda enabled: self.settings.setValue("startMinimized", enabled)
         )
         d.generalStartMinimized.setEnabled(w.actionMinimizeToTray.isChecked())
+        d.onlineCheckForUpdates.setChecked(self.updates.enabled)
+        d.onlineCheckForUpdates.toggled.connect(self.updates.set_enabled)
         w.actionMinimizeToTray.toggled.connect(d.generalStartMinimized.setEnabled)
         style = self.settings.value("trayIcon", TrayMinimizer.AUTOMATIC)
         if style in TrayMinimizer.STYLES:
@@ -2486,6 +2509,7 @@ class MusicHive:
 
     def show_about(self) -> None:
         dialog = load_dialog(ABOUT_UI_FILE, self.window)
+        dialog.aboutVersion.setText(dialog.aboutVersion.text().replace("%VERSION%", VERSION))
         # The translators are kept apart in about.ui, so that adding one does not
         # change the translated text; shown in the same label, they get the same
         # spacing as the other sections.
@@ -2495,6 +2519,104 @@ class MusicHive:
         dialog.aboutTranslators.hide()
         dialog.aboutButtonBox.rejected.connect(dialog.reject)
         dialog.exec()
+
+    # ----- updates -----
+
+    def on_update_found(self, release: Release, _manual: bool) -> None:
+        """A newer version is out: its changelog, and a way to get it."""
+        dialog = load_dialog(UPDATE_UI_FILE, self.window)
+        dialog.updateTitle.setText(
+            dialog.updateTitle.text()
+            .replace("%VERSION%", release.version)
+            .replace("%CURRENT%", VERSION)
+        )
+        dialog.updateNotes.setMarkdown(release.notes)
+        dialog.updateStatus.hide()
+        dialog.updateProgress.hide()
+        dialog.updateCancelButton.hide()
+        # Installed with the Windows installer or an AppImage, and the release has
+        # a new one: MusicHive can install it itself. Otherwise: the release page.
+        can_install = self_update(release) is not None
+        dialog.updateInstallButton.setVisible(can_install)
+        dialog.updateDownloadButton.setVisible(not can_install)
+        (dialog.updateInstallButton if can_install else dialog.updateDownloadButton).setDefault(True)
+
+        def open_page() -> None:
+            QDesktopServices.openUrl(QUrl(release.page_url))
+            dialog.accept()
+
+        def skip() -> None:
+            self.updates.skip(release.version)
+            dialog.reject()
+
+        def install() -> None:
+            update = self_update(release)
+            if update is None:
+                return
+            download = UpdateDownload(release, update, dialog)
+            for button in (dialog.updateInstallButton, dialog.updateSkipButton, dialog.updateLaterButton):
+                button.hide()
+            dialog.updateCancelButton.show()
+            dialog.updateStatus.show()
+            dialog.updateProgress.setRange(0, 0)  # busy until the size is known
+            dialog.updateProgress.show()
+
+            def on_progress(done: int, total: int) -> None:
+                if total > 0:  # in kB, so that big files stay within an int
+                    dialog.updateProgress.setRange(0, total // 1024)
+                    dialog.updateProgress.setValue(done // 1024)
+
+            def on_finished(update: SelfUpdate) -> None:
+                if update.kind == INSTALLER:
+                    try:
+                        run_installer(update.target, update.app_dir)
+                    except OSError as error:
+                        on_failed(tr("Cannot start the installer: {error}").format(error=error))
+                        return
+                else:  # the new AppImage is in place: start again from it
+                    self.restart_requested = True
+                    self.restart_into = update.target
+                dialog.accept()
+                QTimer.singleShot(0, self.quit_app)  # the installer needs MusicHive's files free
+
+            def on_failed(message: str) -> None:
+                dialog.updateStatus.setText(
+                    tr("The update could not be installed: {error}").format(error=message)
+                )
+                dialog.updateProgress.hide()
+                dialog.updateCancelButton.hide()
+                dialog.updateLaterButton.show()
+                dialog.updateDownloadButton.show()  # the release page still works
+                dialog.updateDownloadButton.setDefault(True)
+
+            download.progress.connect(on_progress)
+            download.finished.connect(on_finished)
+            download.failed.connect(on_failed)
+            dialog.rejected.connect(download.cancel)  # Cancel, Escape or the window's close button
+            download.start()
+
+        dialog.updateDownloadButton.clicked.connect(open_page)
+        dialog.updateInstallButton.clicked.connect(install)
+        dialog.updateSkipButton.clicked.connect(skip)
+        dialog.updateLaterButton.clicked.connect(dialog.reject)
+        dialog.updateCancelButton.clicked.connect(dialog.reject)
+        dialog.exec()
+
+    def on_up_to_date(self, manual: bool) -> None:
+        if manual:
+            QMessageBox.information(
+                self.window,
+                tr("Check for Updates"),
+                tr("MusicHive {version} is the newest version.").format(version=VERSION),
+            )
+
+    def on_update_failed(self, message: str, manual: bool) -> None:
+        if manual:
+            QMessageBox.warning(
+                self.window,
+                tr("Check for Updates"),
+                tr("Could not check for updates: {error}").format(error=message),
+            )
 
     # ----- volume and window title -----
 
@@ -9157,7 +9279,11 @@ def main() -> int:
         sys.stderr.flush()
         # A built program is its own executable; otherwise Python runs this file.
         arguments = sys.argv[1:] if getattr(sys, "frozen", False) else sys.argv
-        if WINDOWS:
+        if music_hive.restart_into is not None:
+            # An updated AppImage: its own runtime and AppRun set it up anew. Not exec,
+            # so that this one ends and the old AppImage's mount goes with it.
+            subprocess.Popen([str(music_hive.restart_into)], close_fds=True, start_new_session=True)
+        elif WINDOWS:
             # Windows has no real exec: it would start the new copy before this one has quit.
             # The reset tells a built program it is a new start, not a helper of this one.
             environment = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}

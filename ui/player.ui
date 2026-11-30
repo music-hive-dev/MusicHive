@@ -5470,6 +5470,7 @@ QLabel#newTabHint {
     <property name="title">
      <string>&amp;Help</string>
     </property>
+    <addaction name="actionCheckForUpdates"/>
     <addaction name="actionAbout"/>
    </widget>
    <widget class="QMenu" name="menuEdit">
@@ -6661,6 +6662,21 @@ QWidget {
    </property>
    <property name="shortcut">
     <string>Ctrl+N</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="actionCheckForUpdates">
+   <property name="icon">
+    <iconset>
+     <normaloff>../assets/refresh-cw.svg</normaloff>../assets/refresh-cw.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Check for Updates…</string>
+   </property>
+   <property name="toolTip">
+    <string>Ask GitHub whether a newer MusicHive has been released.</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>

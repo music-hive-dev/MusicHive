@@ -2804,6 +2804,28 @@
           </widget>
          </item>
          <item>
+          <widget class="QGroupBox" name="onlineUpdatesGroup">
+           <property name="title">
+            <string>Updates</string>
+           </property>
+           <layout class="QFormLayout" name="onlineUpdatesForm">
+            <property name="fieldGrowthPolicy">
+             <enum>QFormLayout::FieldGrowthPolicy::FieldsStayAtSizeHint</enum>
+            </property>
+            <item row="0" column="0" colspan="2">
+             <widget class="QCheckBox" name="onlineCheckForUpdates">
+              <property name="toolTip">
+               <string>Once a day, MusicHive asks GitHub for the newest version. Nothing about you or your music is sent.</string>
+              </property>
+              <property name="text">
+               <string>Tell me when a new version is out</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
           <spacer name="onlineTabRightSpacer">
            <property name="orientation">
             <enum>Qt::Orientation::Vertical</enum>

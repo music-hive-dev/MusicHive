@@ -5,7 +5,8 @@
 #   Build > Run workflow): the packages are kept as downloadable artifacts of the run.
 # - After pushing a tag with the version, such as 1.6.8 or v1.6.8: the same, and
 #   then a GitHub release is made with all of them, its text taken from the
-#   %changelog in musichive.spec since the previous release.
+#   %changelog in musichive.spec since the previous release, and a SHA256SUMS
+#   file with the checksum of every package.
 name: Build
 
 on:
@@ -29,11 +30,16 @@ jobs:
       version: ${{ steps.read.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-      - name: Read the version, and check the tag against it
+      - name: Read the version, and check the app and the tag against it
         id: read
         run: |
           version=$(awk '/^Version:/ {print $2}' packaging/musichive.spec)
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          app_version=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' src/version.py)
+          if [ "$app_version" != "$version" ]; then
+            echo "::error::src/version.py says $app_version, but musichive.spec says $version"
+            exit 1
+          fi
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
             echo "::error::The tag $GITHUB_REF_NAME does not match version $version in musichive.spec"
             exit 1
@@ -131,7 +137,10 @@ jobs:
           previous=$(gh release list --exclude-drafts --json tagName --jq '.[].tagName' |
               grep -vx "$GITHUB_REF_NAME" | head -n 1)
           packaging/release-notes.sh "${previous#v}" > notes.md
+          # Checksums of every package, for the app to check what it downloads.
+          (cd dist && rm -f SHA256SUMS && sha256sum -- * > SHA256SUMS)
           ls -l dist
+          cat dist/SHA256SUMS
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
               gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           else

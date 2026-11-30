@@ -41,3 +41,13 @@ Name: "{autodesktop}\MusicHive"; Filename: "{app}\MusicHive.exe"; AppUserModelID
 
 [Run]
 Filename: "{app}\MusicHive.exe"; Description: "{cm:LaunchProgram,MusicHive}"; Flags: nowait postinstall skipifsilent
+; MusicHive updating itself runs this installer silently with /relaunch=yes and
+; quits (src/updates.py): then the new version is started again when done, as
+; the user who started the update, not as administrator.
+Filename: "{app}\MusicHive.exe"; Flags: nowait runasoriginaluser; Check: Relaunch
+
+[Code]
+function Relaunch: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:relaunch|no}') = 'yes');
+end;

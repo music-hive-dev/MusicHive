@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>updateDialog</class>
+ <widget class="QDialog" name="updateDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>520</width>
+    <height>480</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Update Available</string>
+  </property>
+  <layout class="QVBoxLayout" name="updateLayout">
+   <property name="spacing">
+    <number>10</number>
+   </property>
+   <item>
+    <widget class="QLabel" name="updateTitle">
+     <property name="text">
+      <string>&lt;h3&gt;MusicHive %VERSION% is out&lt;/h3&gt;
+&lt;p&gt;You have version %CURRENT%. What is new:&lt;/p&gt;</string>
+     </property>
+     <property name="textFormat">
+      <enum>Qt::TextFormat::RichText</enum>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QTextBrowser" name="updateNotes">
+     <property name="openExternalLinks">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="updateStatus">
+     <property name="text">
+      <string>Downloading the update… MusicHive closes when it is ready, and starts again once it is installed.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QProgressBar" name="updateProgress">
+     <property name="value">
+      <number>0</number>
+     </property>
+     <property name="textVisible">
+      <bool>false</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="updateButtonRow">
+     <item>
+      <widget class="QPushButton" name="updateSkipButton">
+       <property name="toolTip">
+        <string>Do not tell me about this version again; a newer one will still be shown</string>
+       </property>
+       <property name="text">
+        <string>Skip This Version</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="updateButtonSpacer">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="updateLaterButton">
+       <property name="text">
+        <string>Later</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="updateCancelButton">
+       <property name="text">
+        <string>Cancel</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="updateInstallButton">
+       <property name="toolTip">
+        <string>Downloads the new version, checks it, and starts MusicHive again with it</string>
+       </property>
+       <property name="text">
+        <string>Install Update</string>
+       </property>
+       <property name="icon">
+        <iconset>
+         <normaloff>../assets/download.svg</normaloff>../assets/download.svg</iconset>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="updateDownloadButton">
+       <property name="toolTip">
+        <string>Opens the release page, where every package can be downloaded</string>
+       </property>
+       <property name="text">
+        <string>Download…</string>
+       </property>
+       <property name="icon">
+        <iconset>
+         <normaloff>../assets/download.svg</normaloff>../assets/download.svg</iconset>
+       </property>
+       <property name="default">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
