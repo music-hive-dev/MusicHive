@@ -29,7 +29,7 @@ function setUp(miniPlayer) {
     miniPlayer.interactiveMoveResizeFinished.connect(function () {
         var place = miniPlayer.frameGeometry;
         var position = Math.round(place.x) + "," + Math.round(place.y);
-        callDBus("org.musichive.MiniPlayer", "/", "", "savePosition", position);
+        callDBus("org.musichive.MiniPlayer", "/MiniPlayer", "", "savePosition", position);
     });
 }
 

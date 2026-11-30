@@ -27,13 +27,19 @@ class PositionReceiver(QObject):
         self._save(position)
 
 
-def listen_for_positions(parent: QObject, service: str, save: Callable[[str], None]) -> PositionReceiver:
+def listen_for_positions(
+    parent: QObject, service: str, path: str, save: Callable[[str], None]
+) -> PositionReceiver:
     """Have `save` called with "x,y" when a script reports a window's new place
-    to `service` (the name the script sends to)."""
+    to `service` and `path` (where the script sends it).
+
+    Every window needs its own path: the services all share one connection to
+    the bus, so a message reaches whatever is at the path, whichever service it
+    was sent to, and a second object at the same path is refused."""
     receiver = PositionReceiver(parent, save)
     bus = QDBusConnection.sessionBus()
     bus.registerService(service)
-    bus.registerObject("/", receiver, QDBusConnection.RegisterOption.ExportAllSlots)
+    bus.registerObject(path, receiver, QDBusConnection.RegisterOption.ExportAllSlots)
     return receiver
 
 

@@ -42,7 +42,7 @@ function setUp(mainWindow) {
     mainWindow.interactiveMoveResizeFinished.connect(function () {
         var place = mainWindow.frameGeometry;
         var position = Math.round(place.x) + "," + Math.round(place.y);
-        callDBus("org.musichive.MainWindow", "/", "", "savePosition", position);
+        callDBus("org.musichive.MainWindow", "/MainWindow", "", "savePosition", position);
     });
 }
 

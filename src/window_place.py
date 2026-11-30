@@ -18,6 +18,7 @@ SCRIPT_NUMBER_KEY = "windowScriptNumber"
 KWIN_SCRIPT = Path(__file__).parent.parent / "assets" / "main_window_kwin.js"
 KWIN_SCRIPT_NAME = "musichive_main_window"
 DBUS_SERVICE = "org.musichive.MainWindow"  # also in the script
+DBUS_PATH = "/MainWindow"  # also in the script
 
 
 class WindowPlace(QObject):
@@ -28,7 +29,7 @@ class WindowPlace(QObject):
         self._window = window
         self._settings = settings
         if QGuiApplication.platformName().startswith("wayland"):
-            self._receiver = listen_for_positions(self, DBUS_SERVICE, self._save_position)
+            self._receiver = listen_for_positions(self, DBUS_SERVICE, DBUS_PATH, self._save_position)
             window.installEventFilter(self)
 
     def eventFilter(self, watched, event) -> bool:

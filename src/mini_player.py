@@ -17,6 +17,7 @@ SCRIPT_NUMBER_KEY = "miniPlayerScriptNumber"
 KWIN_SCRIPT = Path(__file__).parent.parent / "assets" / "mini_player_kwin.js"
 KWIN_SCRIPT_NAME = "musichive_mini_player"
 DBUS_SERVICE = "org.musichive.MiniPlayer"  # also in the script
+DBUS_PATH = "/MiniPlayer"  # also in the script
 # When logging out or shutting down, the desktop closes every window, which looks
 # just like Alt+F4. The mini player waits this long before counting a close as
 # the user's, so that a session end in the meantime keeps it remembered as open.
@@ -61,7 +62,7 @@ class MiniPlayer(QObject):
         self.show_track("", "")
 
         if self._wayland:
-            self._receiver = listen_for_positions(self, DBUS_SERVICE, self._save_position)
+            self._receiver = listen_for_positions(self, DBUS_SERVICE, DBUS_PATH, self._save_position)
 
     def connect_action(self, action: QAction) -> None:
         """Let this checkable action open and close the window."""
