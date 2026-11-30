@@ -31,6 +31,7 @@ from src.convert_files import (
     ConvertWorker,
     device_path_key,
     make_tasks,
+    overlaps_library,
 )
 from src.i18n import tr
 from src.music_library import SUPPORTED_EXTENSIONS
@@ -378,9 +379,16 @@ class DeviceSyncPanel(QObject):
         if source is None:
             return
         songs, self._playlists = source
+        device = Path(self._folder)
+        # A library kept on this drive: its own songs would count as extra and be deleted.
+        if overlaps_library(device / music_folder, songs):
+            self._report(tr(
+                "The music folder on the device overlaps the library, so its songs could be "
+                "deleted. Choose another music folder on the device."
+            ))
+            return
         self._save_options()
 
-        device = Path(self._folder)
         self._music_root = device / music_folder
         self._playlist_folder = device / playlist_folder
         output_index = w.syncFormat.currentIndex() - 1

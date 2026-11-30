@@ -684,6 +684,9 @@ class PodcastManager(QObject):
         self._tasks: set[_TaskSignals] = set()  # kept alive until they report
         self._queue: list[int] = []  # episodes waiting to download
         self._downloads: dict[int, threading.Event] = {}  # downloading now: their cancel flag
+        # Where those downloads go: two episodes of the same name and date, downloading
+        # at once, must not both pick the same free name.
+        self._download_targets: set[Path] = set()
         self.progress_of: dict[int, float] = {}  # episode id -> 0..1, -1 when unknown
         self._checking: set[int] = set()
         self.playing_episode: int | None = None  # never deleted while it plays
@@ -930,10 +933,13 @@ class PodcastManager(QObject):
         relative = Path(safe_name(podcast.title)) / f"{date}{safe_name(episode.title)}{suffix_for(episode)}"
         target = folder / relative
         number = 2
-        while target.exists():  # another episode with the same name and date
-            relative = relative.with_name(f"{relative.stem} ({number}){relative.suffix}")
+        stem = relative.stem
+        # Another episode with the same name and date, already here or on its way.
+        while target.exists() or target in self._download_targets:
+            relative = relative.with_name(f"{stem} ({number}){relative.suffix}")
             target = folder / relative
             number += 1
+        self._download_targets.add(target)
         cancel = threading.Event()
         self._downloads[episode.id] = cancel
         episode_id, url = episode.id, episode.url
@@ -946,6 +952,7 @@ class PodcastManager(QObject):
             self.download_progress.emit(episode_id, self.progress_of[episode_id])
 
         def finished(size: int) -> None:
+            self._download_targets.discard(target)
             self._downloads.pop(episode_id, None)
             self.progress_of.pop(episode_id, None)
             self.store.set_file(episode_id, relative.as_posix(), size)
@@ -954,6 +961,7 @@ class PodcastManager(QObject):
             self.tidy_up()
 
         def fail(message: str) -> None:
+            self._download_targets.discard(target)
             self._downloads.pop(episode_id, None)
             self.progress_of.pop(episode_id, None)
             self.episode_changed.emit(episode_id)

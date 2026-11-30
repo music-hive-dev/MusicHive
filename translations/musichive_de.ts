@@ -4,7 +4,7 @@
 <context>
     <name></name>
     <message>
-        <location filename="../main.py" line="+434"/>
+        <location filename="../main.py" line="+435"/>
         <source>Repeat off</source>
         <translation>Wiederholen aus</translation>
     </message>
@@ -112,7 +112,7 @@
         <translation> und </translation>
     </message>
     <message>
-        <location line="+542"/>
+        <location line="+545"/>
         <source>Set DISCORD_CLIENT_ID in main.py first</source>
         <translation>Setze zuerst DISCORD_CLIENT_ID in main.py</translation>
     </message>
@@ -214,12 +214,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+62"/>
-        <location line="+1460"/>
+        <location line="+1485"/>
         <source>Text copied</source>
         <translation>Text kopiert</translation>
     </message>
     <message>
-        <location line="-1446"/>
+        <location line="-1471"/>
         <location line="+8"/>
         <source>Select some songs first</source>
         <translation>Wähle zuerst Lieder aus</translation>
@@ -252,13 +252,13 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="-6"/>
-        <location line="+1544"/>
+        <location line="+1569"/>
         <location line="+40"/>
         <source>The playing song cannot be removed</source>
         <translation>Das spielende Lied kann nicht entfernt werden</translation>
     </message>
     <message>
-        <location line="-1561"/>
+        <location line="-1586"/>
         <source>Export settings</source>
         <translation>Einstellungen exportieren</translation>
     </message>
@@ -325,17 +325,17 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+0"/>
-        <location line="+59"/>
+        <location line="+63"/>
         <source>Close Mini Player</source>
         <translation>Miniplayer schließen</translation>
     </message>
     <message>
-        <location line="-40"/>
+        <location line="-44"/>
         <source>Your desktop has no system tray</source>
         <translation>Dein Desktop hat keine Tray</translation>
     </message>
     <message>
-        <location line="+42"/>
+        <location line="+46"/>
         <source>Open Big Player</source>
         <translation>Großen Player öffnen</translation>
     </message>
@@ -355,7 +355,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Audiovisualisierer</translation>
     </message>
     <message>
-        <location line="+178"/>
+        <location line="+183"/>
         <source>Volume: {volume}%</source>
         <translation>Lautstärke: {volume}%</translation>
     </message>
@@ -370,7 +370,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Lautstärke: {volume}% – klicken zum Stummschalten</translation>
     </message>
     <message>
-        <location line="+351"/>
+        <location line="+367"/>
         <source>Cannot count the player&apos;s plays: {error}</source>
         <translation>Die Wiedergaben des Players können nicht gezählt werden: {error}</translation>
     </message>
@@ -392,12 +392,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+81"/>
-        <location line="+4090"/>
+        <location line="+4094"/>
         <source>Radio: {name}</source>
         <translation>Radio: {name}</translation>
     </message>
     <message>
-        <location line="-4070"/>
+        <location line="-4074"/>
         <source>Podcast</source>
         <translation>Podcast</translation>
     </message>
@@ -525,12 +525,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="-227"/>
-        <location line="+1704"/>
+        <location line="+1708"/>
         <source>New playlist…</source>
         <translation>Neue Playlist…</translation>
     </message>
     <message>
-        <location line="-1697"/>
+        <location line="-1701"/>
         <source>Go to</source>
         <translation>Gehe zu</translation>
     </message>
@@ -568,35 +568,35 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+3"/>
-        <location line="+630"/>
+        <location line="+634"/>
         <location line="+1012"/>
         <source>Play next</source>
         <translation>Als Nächstes abspielen</translation>
     </message>
     <message>
-        <location line="-1641"/>
-        <location line="+630"/>
+        <location line="-1645"/>
+        <location line="+634"/>
         <location line="+1015"/>
         <source>Add to queue</source>
         <translation>Zur Warteschlange hinzufügen</translation>
     </message>
     <message>
-        <location line="-1644"/>
+        <location line="-1648"/>
         <source>Add to end of queue</source>
         <translation>Ans Ende der Warteschlange</translation>
     </message>
     <message>
         <location line="+6"/>
-        <location line="+630"/>
+        <location line="+634"/>
         <location line="+1022"/>
         <source>Edit…</source>
         <translation>Bearbeiten…</translation>
     </message>
     <message>
-        <location line="-1650"/>
+        <location line="-1654"/>
         <location line="+169"/>
         <location line="+37"/>
-        <location line="+424"/>
+        <location line="+428"/>
         <location line="+111"/>
         <location line="+57"/>
         <location line="+77"/>
@@ -604,7 +604,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Warte, bis der Scan fertig ist</translation>
     </message>
     <message>
-        <location line="-872"/>
+        <location line="-876"/>
         <source>Show in File Manager</source>
         <translation>Im Dateimanager anzeigen</translation>
     </message>
@@ -660,12 +660,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <location line="+4"/>
         <location line="+92"/>
         <location line="+4"/>
-        <location line="+1483"/>
+        <location line="+1487"/>
         <source>Paste</source>
         <translation>Einfügen</translation>
     </message>
     <message>
-        <location line="-1575"/>
+        <location line="-1579"/>
         <location line="+93"/>
         <source>Select all</source>
         <translation>Alles auswählen</translation>
@@ -681,12 +681,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="-22"/>
-        <location line="+502"/>
+        <location line="+506"/>
         <source>Play now</source>
         <translation>Jetzt abspielen</translation>
     </message>
     <message>
-        <location line="-500"/>
+        <location line="-504"/>
         <source>Play next{several}</source>
         <translation>Als Nächstes abspielen{several}</translation>
     </message>
@@ -749,7 +749,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     <message numerus="yes">
         <location line="+46"/>
         <location line="+24"/>
-        <location line="+405"/>
+        <location line="+409"/>
         <location line="+1723"/>
         <location line="+2008"/>
         <location filename="../src/check_covers.py" line="-772"/>
@@ -764,7 +764,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         </translation>
     </message>
     <message>
-        <location line="-4156"/>
+        <location line="-4160"/>
         <source>Playing next: {what}</source>
         <translation>Als Nächstes: {what}</translation>
     </message>
@@ -844,17 +844,17 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+67"/>
-        <location line="+556"/>
+        <location line="+560"/>
         <source>That song is no longer in the library</source>
         <translation>Dieses Lied ist nicht mehr in der Audiobibliothek</translation>
     </message>
     <message>
-        <location line="-540"/>
+        <location line="-544"/>
         <source>Could not pass on the play counts: {error}</source>
         <translation>Die Wiedergabezahlen konnten nicht übertragen werden: {error}</translation>
     </message>
     <message>
-        <location line="+151"/>
+        <location line="+155"/>
         <location filename="../src/radio_view.py" line="+489"/>
         <source>Copy</source>
         <translation>Kopieren</translation>
@@ -2007,7 +2007,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Das Lied konnte nicht geholt werden.</translation>
     </message>
     <message>
-        <location line="-7464"/>
+        <location line="-7496"/>
         <location line="+1"/>
         <source>Search your songs…</source>
         <translation>Deine Lieder durchsuchen…</translation>
@@ -2053,7 +2053,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Hier gibt es nichts zu suchen</translation>
     </message>
     <message>
-        <location line="+7460"/>
+        <location line="+7492"/>
         <source>{title} is in the queue</source>
         <translation>{title} ist in der Warteschlange</translation>
     </message>
@@ -2325,7 +2325,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Pausiert</translation>
     </message>
     <message>
-        <location filename="../src/audio_player.py" line="+543"/>
+        <location filename="../src/audio_player.py" line="+571"/>
         <location line="+26"/>
         <location line="+33"/>
         <source>File not found: {name}</source>
@@ -2347,7 +2347,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Kann nicht casten: {error}</translation>
     </message>
     <message>
-        <location line="+314"/>
+        <location line="+329"/>
         <source>Cannot play {name}: {message}</source>
         <translation>{name} kann nicht abgespielt werden: {message}</translation>
     </message>
@@ -2963,7 +2963,7 @@ ohne Coverbild</translation>
         <translation>Konnte nicht konvertieren</translation>
     </message>
     <message>
-        <location line="+188"/>
+        <location line="+214"/>
         <source>the export would replace the original</source>
         <translation>der Export würde das Original ersetzen</translation>
     </message>
@@ -2988,13 +2988,18 @@ ohne Coverbild</translation>
         <translation>Es gibt keine Lieder zum Konvertieren. Wähle zuerst welche aus.</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="+9"/>
+        <source>Choose a folder outside the library: songs exported into it could overwrite songs that are already there.</source>
+        <translation>Wähle einen Ordner außerhalb der Audiobibliothek: Dorthin exportierte Lieder könnten Lieder überschreiben, die schon da sind.</translation>
+    </message>
+    <message>
+        <location line="+36"/>
         <source>Converting {total} songs…</source>
         <translation>Konvertiere {total} Lieder…</translation>
     </message>
     <message>
         <location line="+5"/>
-        <location filename="../src/device_sync.py" line="+422"/>
+        <location filename="../src/device_sync.py" line="+430"/>
         <location filename="../src/level_volume.py" line="-47"/>
         <source>Stopping…</source>
         <translation>Stoppe…</translation>
@@ -3048,12 +3053,12 @@ First problem: {first_problem}</source>
 Erstes Problem: {first_problem}</translation>
     </message>
     <message>
-        <location filename="../src/devices.py" line="+17"/>
+        <location filename="../src/devices.py" line="+18"/>
         <source>Not reported by the device</source>
         <translation>Vom Gerät nicht gemeldet</translation>
     </message>
     <message>
-        <location line="+63"/>
+        <location line="+111"/>
         <source>Still removing {name}</source>
         <translation>Entferne {name} noch</translation>
     </message>
@@ -3079,12 +3084,17 @@ Erstes Problem: {first_problem}</translation>
         <translation>{name} kann jetzt abgesteckt werden</translation>
     </message>
     <message>
-        <location filename="../src/device_sync.py" line="-200"/>
+        <location filename="../src/device_sync.py" line="-207"/>
         <source>Enter a folder on the device for the music and for the playlists.</source>
         <translation>Gib einen Ordner auf dem Gerät für die Musik und für die Playlisten ein.</translation>
     </message>
     <message>
-        <location line="+37"/>
+        <location line="+15"/>
+        <source>The music folder on the device overlaps the library, so its songs could be deleted. Choose another music folder on the device.</source>
+        <translation>Der Musikordner auf dem Gerät überschneidet sich mit der Audiobibliothek, daher könnten ihre Lieder gelöscht werden. Wähle einen anderen Musikordner auf dem Gerät.</translation>
+    </message>
+    <message>
+        <location line="+29"/>
         <source>There are no songs to send to the device.</source>
         <translation>Es gibt keine Lieder, die an das Gerät gesendet werden.</translation>
     </message>
@@ -3918,7 +3928,7 @@ Die Lieder bekommen wieder ihre ursprüngliche Lautstärke. Alle müssten erneut
         </translation>
     </message>
     <message>
-        <location filename="../src/now_playing.py" line="+90"/>
+        <location filename="../src/now_playing.py" line="+93"/>
         <source>No lyrics for this song</source>
         <translation>Kein Liedtext für dieses Lied</translation>
     </message>
@@ -4123,7 +4133,7 @@ Die Lieder bekommen wieder ihre ursprüngliche Lautstärke. Alle müssten erneut
         <translation>Unbenannt</translation>
     </message>
     <message>
-        <location line="+113"/>
+        <location line="+116"/>
         <source>Searching for “{term}”…</source>
         <translation>Suche nach „{term}“…</translation>
     </message>
@@ -4156,7 +4166,7 @@ Die Lieder bekommen wieder ihre ursprüngliche Lautstärke. Alle müssten erneut
         </translation>
     </message>
     <message>
-        <location line="+126"/>
+        <location line="+131"/>
         <source>Download of “{title}” failed: {message}</source>
         <translation>Download von „{title}“ fehlgeschlagen: {message}</translation>
     </message>

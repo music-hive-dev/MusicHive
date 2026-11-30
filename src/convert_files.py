@@ -144,6 +144,32 @@ class ConvertTask:
     work_dir: Path | None = None
 
 
+def library_roots(songs: Sequence[ConvertSong]) -> set[Path]:
+    """The library folders these songs are in (normally just one)."""
+    roots = set()
+    for song in songs:
+        depth = len(Path(song.rel_path).parts)
+        if depth > 0 and len(song.source.parents) >= depth:
+            roots.add(song.source.parents[depth - 1])
+    return roots
+
+
+def overlaps_library(folder: Path, songs: Sequence[ConvertSong]) -> bool:
+    """Whether `folder` is a library folder, inside one, or holds one.
+
+    Songs written there could land on other songs of the library: an export
+    would overwrite or retag them, and a device sync would delete them as extra.
+    """
+    try:
+        folder = folder.resolve()
+        roots = {root.resolve() for root in library_roots(songs)}
+    except OSError:
+        return True  # cannot tell, so do not risk it
+    return any(
+        folder == root or root in folder.parents or folder in root.parents for root in roots
+    )
+
+
 def device_path_key(path: str) -> str:
     """A path as a device's FAT storage sees it: case and accent encoding do not count."""
     return unicodedata.normalize("NFC", path).casefold()
@@ -511,6 +537,12 @@ class ConvertFilesTool(QObject):
         problem = template_problem(template) if template is not None else None
         if problem:
             d.convertStatus.setText(problem)
+            return
+        if overlaps_library(Path(folder), self._all):
+            d.convertStatus.setText(tr(
+                "Choose a folder outside the library: songs exported into it could "
+                "overwrite songs that are already there."
+            ))
             return
         self._save_settings()
 
