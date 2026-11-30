@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.12.2
+Version:        1.12.3
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,9 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Mon Nov 30 2026 MusicHive - 1.12.3-1
+- German for everything new: the update window, tabs, Main Genres and the new filter lists
+
 * Mon Nov 30 2026 MusicHive - 1.12.2-1
 - MusicHive tells you when a new version is out: it asks GitHub once a day (Settings > Online > Updates turns this off), and Help > Check for Updates asks at once; the new version's changes are shown, and a version can be skipped
 - The Windows installer's version and the AppImage can install the update themselves: the download is checked against the release's checksums, then MusicHive starts again as the new version
