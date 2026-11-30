@@ -1,6 +1,7 @@
 """Finding the storage devices that are plugged in, such as an iPod or a USB drive."""
 
 import getpass
+import re
 import sys
 import time
 from collections.abc import Callable
@@ -39,18 +40,66 @@ def connected_devices() -> list[tuple[str, str]]:
     The desktop mounts plugged-in devices under these folders. Internal drives
     live elsewhere, so they are not listed.
     """
+    global _last_devices
+    if WINDOWS:
+        volumes = [
+            volume
+            for volume in QStorageInfo.mountedVolumes()
+            if volume.isValid() and volume.isReady() and _is_removable(volume.rootPath())
+        ]
+    else:
+        volumes = _linux_device_volumes()
+        if volumes is None:
+            return list(_last_devices)  # nothing was mounted or unmounted since the last look
+    devices = [(volume.displayName(), volume.rootPath()) for volume in volumes]
+    _last_devices = sorted(devices, key=lambda device: device[0].casefold())
+    return list(_last_devices)
+
+
+_MOUNTS_FILE = "/proc/self/mounts"
+_last_mounts: str | None = None
+_last_devices: list[tuple[str, str]] = []
+
+
+def _linux_device_volumes() -> list[QStorageInfo] | None:
+    """The volumes mounted where the desktop puts plugged-in devices, or None if
+    the list of mounts has not changed since the last call.
+
+    This is looked at every few seconds, so it only reads the list of mounts.
+    QStorageInfo.mountedVolumes() asks every mounted file system about itself,
+    and a slow or unreachable network share makes that hang, and the app with it.
+    """
+    global _last_mounts
     user = getpass.getuser()
     mount_folders = (f"/run/media/{user}/", f"/media/{user}/")
-
-    def is_device(root: str) -> bool:
-        return _is_removable(root) if WINDOWS else root.startswith(mount_folders)
-
-    devices = [
-        (volume.displayName(), volume.rootPath())
-        for volume in QStorageInfo.mountedVolumes()
-        if volume.isValid() and volume.isReady() and is_device(volume.rootPath())
-    ]
-    return sorted(devices, key=lambda device: device[0].casefold())
+    try:
+        with open(_MOUNTS_FILE, encoding="utf-8", errors="replace") as file:
+            mounts = file.read()
+    except OSError:  # no /proc: ask Qt, as before
+        return [
+            volume
+            for volume in QStorageInfo.mountedVolumes()
+            if volume.isValid() and volume.isReady() and volume.rootPath().startswith(mount_folders)
+        ]
+    if mounts == _last_mounts:
+        return None
+    volumes = []
+    all_ready = True
+    for line in mounts.splitlines():
+        fields = line.split()
+        if len(fields) < 2:
+            continue
+        # Spaces and the like in the folder are written as \040 and so on.
+        folder = re.sub(r"\\([0-7]{3})", lambda match: chr(int(match.group(1), 8)), fields[1])
+        if folder.startswith(mount_folders):
+            volume = QStorageInfo(folder)
+            if volume.isValid() and volume.isReady():
+                volumes.append(volume)
+            else:
+                all_ready = False
+    # One not ready yet is looked at again next time, though the mounts are the same.
+    _last_mounts = mounts if all_ready else None
+    return volumes
 
 
 def open_in_dolphin(folder: str) -> bool:

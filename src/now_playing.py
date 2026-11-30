@@ -25,6 +25,7 @@ from PySide6.QtGui import (
     QColor,
     QFont,
     QFontMetrics,
+    QGradient,
     QImage,
     QLinearGradient,
     QPainter,
@@ -36,6 +37,7 @@ from PySide6.QtMultimedia import QAudioBuffer, QAudioFormat
 from PySide6.QtWidgets import (
     QGraphicsBlurEffect,
     QGraphicsDropShadowEffect,
+    QGraphicsEffect,
     QGraphicsScene,
     QListWidget,
     QListWidgetItem,
@@ -97,6 +99,9 @@ SCALE_REFERENCE = (700, 420)  # pixels
 MAX_LYRICS_SCALE = 4.0
 WHEEL_NOTCH = 120  # what one click of a mouse wheel reports
 SCROLL_HOLD_MS = 5000  # after scrolling, the lyrics wait this long before following the song
+# The kept picture of the lyrics is made again this often while the bars move, in
+# case a change to the lyrics was missed (see _KeptLyrics).
+LYRICS_RECHECK_MS = 300
 BACKGROUND_WORK_SCALE = 0.25  # the cover is blurred at a quarter size: much faster
 # "Bars glow": the bar's colour fading smoothly away from its sides and top.
 GLOW_STRENGTH = 0.5  # how opaque the glow is right next to the bar
@@ -124,13 +129,97 @@ def set_text_shadow(widget: QWidget, style: LyricsSettings) -> None:
     if not style.shadow:
         widget.setGraphicsEffect(None)  # also deletes the effect
         return
-    effect = QGraphicsDropShadowEffect(widget)
+    widget.setGraphicsEffect(_shadow_effect(style, widget))
+
+
+def _shadow_effect(style: LyricsSettings, parent: QObject | None = None) -> QGraphicsDropShadowEffect:
+    effect = QGraphicsDropShadowEffect(parent)
     effect.setBlurRadius(style.shadow_blur)
     effect.setOffset(QPointF(style.shadow_distance / 2, style.shadow_distance))
     color = QColor(Qt.GlobalColor.black if _light_text() else Qt.GlobalColor.white)
     color.setAlphaF(style.shadow_strength / 100)
     effect.setColor(color)
-    widget.setGraphicsEffect(effect)
+    return effect
+
+
+class _KeptLyrics(QGraphicsEffect):
+    """Draws the lyrics, and their shadow, from a picture kept between paints.
+
+    The lyrics lie see-through over the visualiser, so every frame of the bars
+    paints them again too. Drawing each line and blurring the shadow 60 times a
+    second took most of the visualiser's time; now that is done only when the
+    lyrics change. LyricsView calls refresh() when they do. In case a change
+    slips past, the picture is also made again a few times a second while the
+    bars move, and once after any paint while they rest.
+    """
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self._style = LyricsSettings()
+        self._picture: QImage | None = None
+        self._picture_key: tuple | None = None  # (width, height, pixel ratio) it is for
+        self._recheck = QTimer(self)
+        self._recheck.setSingleShot(True)
+        self._recheck.setInterval(LYRICS_RECHECK_MS)
+        self._recheck.timeout.connect(self._check_again)
+        self._checking = False
+
+    def set_style(self, style: LyricsSettings) -> None:
+        self._style = style
+        self.refresh()
+
+    def refresh(self) -> None:
+        """The lyrics look different: make the picture again at the next paint."""
+        self._picture = None
+        self.update()
+
+    def _check_again(self) -> None:
+        self._checking = True
+        self.refresh()
+
+    def sourceChanged(self, flags) -> None:
+        self._picture = None  # resized, or put on another widget
+
+    def draw(self, painter: QPainter) -> None:
+        rect = self.sourceBoundingRect(Qt.CoordinateSystem.LogicalCoordinates)
+        ratio = painter.device().devicePixelRatioF() if painter.device() else 1.0
+        key = (rect.width(), rect.height(), ratio)
+        made = self._picture is None or key != self._picture_key
+        if made:
+            self._picture = self._make_picture(rect, ratio)
+            self._picture_key = key
+        if self._picture is not None:
+            painter.drawImage(rect.topLeft(), self._picture)
+        checked, self._checking = made and self._checking, False
+        # After the check's own paint there is nothing new to check for.
+        if not checked and not self._recheck.isActive():
+            self._recheck.start()
+
+    def _make_picture(self, rect: QRectF, ratio: float) -> QImage | None:
+        width, height = round(rect.width() * ratio), round(rect.height() * ratio)
+        if width <= 0 or height <= 0:
+            return None
+        text = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
+        text.fill(Qt.GlobalColor.transparent)
+        text.setDevicePixelRatio(ratio)
+        painter = QPainter(text)
+        painter.translate(-rect.topLeft())
+        self.drawSource(painter)  # the list paints its lines into the picture
+        painter.end()
+        if self._style.shadow:
+            # The shadow is worked out in real pixels, as Qt's own shadow effect does.
+            text.setDevicePixelRatio(1.0)
+            scene = QGraphicsScene()
+            item = scene.addPixmap(QPixmap.fromImage(text))
+            item.setGraphicsEffect(_shadow_effect(self._style))
+            shadowed = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
+            shadowed.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(shadowed)
+            scene.render(painter, QRectF(0, 0, width, height), QRectF(0, 0, width, height))
+            painter.end()
+            text = shadowed
+            text.setDevicePixelRatio(ratio)
+        return text
 
 
 def blurred_cover(cover: QImage, width: int, height: int, style: VisualiserSettings) -> QPixmap:
@@ -176,8 +265,131 @@ def blurred_cover(cover: QImage, width: int, height: int, style: VisualiserSetti
     )
 
 
+class _Sound:
+    """The latest sound and its spectrum, shared by every visualiser.
+
+    The player hands each piece of sound to every visualiser (the big one, the mini
+    player's, the TV's); it is kept and analysed once here. The spectrum is worked
+    out only when new sound came in (about 30 times a second), not on every frame.
+    """
+
+    HALF = FFT_SIZE // 2
+
+    def __init__(self) -> None:
+        self.samples: deque[float] = deque(maxlen=FFT_SIZE)
+        self.last_audio = 0.0
+        self.sample_rate = 0
+        self.serial = 0  # goes up with every new piece of sound
+        self._last_data = b""
+        self._power: list[float] = []
+        self._power_serial = -1
+
+        # Real sound is analysed as half as many complex values: the even samples
+        # as the real parts and the odd ones as the imaginary parts. That halves
+        # the work; _power() untangles the two at the end.
+        half = self.HALF
+        window = [0.5 - 0.5 * math.cos(2 * math.pi * i / (FFT_SIZE - 1)) for i in range(FFT_SIZE)]
+        bits = int(math.log2(half))
+        order = [int(f"{i:0{bits}b}"[::-1], 2) for i in range(half)]
+        # (even sample, its window, odd sample, its window), in the order the FFT wants
+        self._order = [(2 * j, window[2 * j], 2 * j + 1, window[2 * j + 1]) for j in order]
+        # Each stage after the first: its size, half that, and its turns (but the first, 1)
+        self._stages = []
+        size = 4
+        while size <= half:
+            turns = [
+                (math.cos(2 * math.pi * k / size), -math.sin(2 * math.pi * k / size))
+                for k in range(1, size // 2)
+            ]
+            self._stages.append((size, size // 2, turns))
+            size *= 2
+        self._untangle = [
+            (math.cos(2 * math.pi * k / FFT_SIZE), -math.sin(2 * math.pi * k / FFT_SIZE))
+            for k in range(half)
+        ]
+
+    def add(self, buffer: QAudioBuffer) -> bool:
+        """Keep a piece of sound (once, however many visualisers pass it on).
+        False if it cannot be read."""
+        audio_format = buffer.format()
+        kind = _ARRAY_TYPES.get(audio_format.sampleFormat())
+        channels = audio_format.channelCount()
+        if kind is None or channels < 1:
+            return False
+        data = bytes(buffer.constData())
+        if data == self._last_data:  # the next visualiser, with the same piece
+            return True
+        self._last_data = data
+        type_code, scale, shift = kind
+        values = array(type_code)
+        values.frombytes(data[: len(data) - len(data) % values.itemsize])
+        # The last moments of the first channel are all a picture needs.
+        self.samples.extend(value * scale + shift for value in values[-FFT_SIZE * channels :: channels])
+        self.last_audio = time.monotonic()
+        self.sample_rate = audio_format.sampleRate()
+        self.serial += 1
+        return True
+
+    def power(self) -> list[float]:
+        """The power of each FFT bin (up to half of FFT_SIZE) of the latest sound."""
+        if self._power_serial != self.serial:
+            self._power = self._work_out_power()
+            self._power_serial = self.serial
+        return self._power
+
+    def _work_out_power(self) -> list[float]:
+        samples = list(self.samples)
+        half = self.HALF
+        real = [samples[a] * wa for a, wa, _b, _wb in self._order]
+        imaginary = [samples[b] * wb for _a, _wa, b, wb in self._order]
+        # The first stage turns by nothing: just sums and differences.
+        for low in range(0, half, 2):
+            high = low + 1
+            t_real, t_imaginary = real[high], imaginary[high]
+            real[high] = real[low] - t_real
+            imaginary[high] = imaginary[low] - t_imaginary
+            real[low] += t_real
+            imaginary[low] += t_imaginary
+        for size, step, turns in self._stages:
+            for low in range(0, half, size):  # the turn by nothing, again
+                high = low + step
+                t_real, t_imaginary = real[high], imaginary[high]
+                real[high] = real[low] - t_real
+                imaginary[high] = imaginary[low] - t_imaginary
+                real[low] += t_real
+                imaginary[low] += t_imaginary
+            for k, (w_real, w_imaginary) in enumerate(turns, 1):
+                for low in range(k, half, size):
+                    high = low + step
+                    h_real, h_imaginary = real[high], imaginary[high]
+                    t_real = h_real * w_real - h_imaginary * w_imaginary
+                    t_imaginary = h_real * w_imaginary + h_imaginary * w_real
+                    l_real, l_imaginary = real[low], imaginary[low]
+                    real[high] = l_real - t_real
+                    imaginary[high] = l_imaginary - t_imaginary
+                    real[low] = l_real + t_real
+                    imaginary[low] = l_imaginary + t_imaginary
+        # Untangle the even and odd samples' spectra into the real sound's.
+        power = [0.0] * half
+        untangle = self._untangle
+        for k in range(1, half):
+            a, b = real[k], imaginary[k]
+            c, d = real[half - k], imaginary[half - k]
+            even_real, even_imaginary = (a + c) * 0.5, (b - d) * 0.5
+            odd_real, odd_imaginary = (b + d) * 0.5, (c - a) * 0.5
+            w_real, w_imaginary = untangle[k]
+            x_real = even_real + odd_real * w_real - odd_imaginary * w_imaginary
+            x_imaginary = even_imaginary + odd_real * w_imaginary + odd_imaginary * w_real
+            power[k] = x_real * x_real + x_imaginary * x_imaginary
+        return power
+
+
+_sound = _Sound()
+
+
 class Visualizer(QObject):
-    """Draws a live spectrum in a plain QWidget. It only works while it is visible."""
+    """Draws a live spectrum in a plain QWidget. It only works while it is visible,
+    and rests while the bars are still."""
 
     def __init__(self, widget: QWidget, corner_radius: int = 0) -> None:
         super().__init__(widget)
@@ -189,23 +401,21 @@ class Visualizer(QObject):
         self._background_key: tuple | None = None
         self.enabled = True
         self._style = VisualiserSettings()
-        self._samples: deque[float] = deque(maxlen=FFT_SIZE)
         # Party reactions on their way up: (emoji, where across 0..1, started, sway)
         self._reactions: deque[tuple[str, float, float, float]] = deque(maxlen=REACTIONS_SHOWN)
         self._levels = [0.0] * self._style.bars
-        self._last_audio = 0.0
-        self._sample_rate = 0
         self._bands: list[tuple[int, int, float]] = []  # first bin, end bin, tilt in dB
-
-        self._window = [
-            0.5 - 0.5 * math.cos(2 * math.pi * i / (FFT_SIZE - 1)) for i in range(FFT_SIZE)
-        ]
-        bits = int(math.log2(FFT_SIZE))
-        self._reversed = [int(f"{i:0{bits}b}"[::-1], 2) for i in range(FFT_SIZE)]
-        self._twiddles = [
-            (math.cos(2 * math.pi * i / FFT_SIZE), -math.sin(2 * math.pi * i / FFT_SIZE))
-            for i in range(FFT_SIZE // 2)
-        ]
+        self._bands_key: tuple[int, int] | None = None  # (sample rate, bars) they are for
+        self._targets: list[float] = []  # the bars' heights for the latest sound
+        self._targets_serial = -1  # which piece of sound (_sound.serial) they are for
+        # Kept between frames, made again only when what they depend on changes:
+        self._colours_key: tuple | None = None
+        self._colours: list[QColor] = []
+        self._brushes_key: tuple | None = None
+        self._brushes: list[QBrush] = []
+        self._glow_brushes: dict[tuple[int, float], tuple[QBrush, ...]] = {}
+        self._clip_key: tuple[int, int] | None = None
+        self._clip = QPainterPath()
 
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.TimerType.PreciseTimer)  # even steps between frames
@@ -222,6 +432,11 @@ class Visualizer(QObject):
             self._widget.update()
         elif self._widget.isVisible():
             self._timer.start()
+
+    def _wanted(self) -> bool:
+        """Whether the bars can be seen, so are worth working out."""
+        widget = self._widget
+        return self.enabled and widget.isVisible() and not widget.window().isMinimized()
 
     def set_cover(self, cover: QImage | None, colours: CoverColours | None = None) -> None:
         """The playing song's cover, for the album art background, and the colours
@@ -257,35 +472,19 @@ class Visualizer(QObject):
     def set_style(self, style: VisualiserSettings) -> None:
         """How the bars look: their number, gap, opacity, colours, fall speed and
         how many times a second they are drawn."""
-        bars_changed = style.bars != self._style.bars
+        if style.bars != self._style.bars:
+            self._levels = [0.0] * style.bars
+            self._targets_serial = -1
         self._style = style
         self._timer.setInterval(self._frame_ms())  # a running timer keeps going at the new pace
-        if bars_changed:
-            self._levels = [0.0] * style.bars
-            if self._sample_rate:
-                self._bands = self._make_bands()
         self._widget.update()
 
     def add_buffer(self, buffer: QAudioBuffer) -> None:
         """New sound from the player."""
-        if not self._timer.isActive() or not buffer.isValid():
+        if not buffer.isValid() or not self._wanted():
             return
-        audio_format = buffer.format()
-        kind = _ARRAY_TYPES.get(audio_format.sampleFormat())
-        channels = audio_format.channelCount()
-        if kind is None or channels < 1:
-            return
-        type_code, scale, shift = kind
-        values = array(type_code)
-        data = bytes(buffer.constData())
-        values.frombytes(data[: len(data) - len(data) % values.itemsize])
-        # The last moments of the first channel are all a picture needs.
-        for value in values[-FFT_SIZE * channels :: channels]:
-            self._samples.append(value * scale + shift)
-        self._last_audio = time.monotonic()
-        if audio_format.sampleRate() != self._sample_rate:
-            self._sample_rate = audio_format.sampleRate()
-            self._bands = self._make_bands()
+        if _sound.add(buffer) and not self._timer.isActive():
+            self._timer.start()  # it rested while the bars were still
 
     def eventFilter(self, watched, event) -> bool:
         kind = event.type()
@@ -300,12 +499,20 @@ class Visualizer(QObject):
             return True
         return False
 
-    def _make_bands(self) -> list[tuple[int, int, float]]:
+    def _bands_now(self) -> list[tuple[int, int, float]]:
+        """The bands for the sound's sample rate and the number of bars."""
+        key = (_sound.sample_rate, self._style.bars)
+        if key != self._bands_key:
+            self._bands = self._make_bands(*key) if key[0] else []
+            self._bands_key = key
+        return self._bands
+
+    @staticmethod
+    def _make_bands(sample_rate: int, bar_count: int) -> list[tuple[int, int, float]]:
         """Which FFT bins each bar covers, spaced as the ear hears pitch."""
-        nyquist = self._sample_rate / 2
+        nyquist = sample_rate / 2
         top = min(HIGHEST_FREQUENCY, nyquist)
-        hz_per_bin = self._sample_rate / FFT_SIZE
-        bar_count = self._style.bars
+        hz_per_bin = sample_rate / FFT_SIZE
         ratio = (top / LOWEST_FREQUENCY) ** (1 / bar_count)
         bands = []
         for bar in range(bar_count):
@@ -318,39 +525,26 @@ class Visualizer(QObject):
 
     def _spectrum(self) -> list[float]:
         """The strength of each bar, from 0 to 1, for the latest sound."""
-        samples = list(self._samples)
-        real = [samples[i] * self._window[i] for i in self._reversed]
-        imaginary = [0.0] * FFT_SIZE
-        twiddles = self._twiddles
-        size = 2
-        while size <= FFT_SIZE:
-            half = size // 2
-            step = FFT_SIZE // size
-            for start in range(0, FFT_SIZE, size):
-                k = 0
-                for low in range(start, start + half):
-                    high = low + half
-                    w_real, w_imaginary = twiddles[k]
-                    t_real = real[high] * w_real - imaginary[high] * w_imaginary
-                    t_imaginary = real[high] * w_imaginary + imaginary[high] * w_real
-                    real[high] = real[low] - t_real
-                    imaginary[high] = imaginary[low] - t_imaginary
-                    real[low] += t_real
-                    imaginary[low] += t_imaginary
-                    k += step
-            size *= 2
-
+        if self._targets_serial == _sound.serial:
+            return self._targets  # no new sound since the last frame
+        power = _sound.power()
         levels = []
-        for first, end, tilt in self._bands:
-            power = max(real[b] * real[b] + imaginary[b] * imaginary[b] for b in range(first, end))
-            amplitude = 4 * math.sqrt(power) / FFT_SIZE  # 4: two sides, and the window's loss
+        for first, end, tilt in self._bands_now():
+            strongest = max(power[first:end])
+            amplitude = 4 * math.sqrt(strongest) / FFT_SIZE  # 4: two sides, and the window's loss
             decibels = 20 * math.log10(amplitude) + tilt if amplitude > 0 else QUIET_DB
             levels.append(max(0.0, min(1.0, (decibels - QUIET_DB) / (LOUD_DB - QUIET_DB))))
+        self._targets = levels
+        self._targets_serial = _sound.serial
         return levels
 
     def _next_frame(self) -> None:
-        recent = time.monotonic() - self._last_audio < AUDIO_GONE_SECONDS
-        if recent and len(self._samples) == FFT_SIZE and self._bands:
+        if self._widget.window().isMinimized():  # nobody sees it; the next sound wakes it
+            self._timer.stop()
+            self._levels = [0.0] * self._style.bars  # not frozen mid-air when it comes back
+            return
+        recent = time.monotonic() - _sound.last_audio < AUDIO_GONE_SECONDS
+        if recent and len(_sound.samples) == FFT_SIZE and self._bands_now():
             targets = self._spectrum()
         else:
             targets = [0.0] * self._style.bars
@@ -366,14 +560,18 @@ class Visualizer(QObject):
                 level = 0.0
             moved = moved or level != self._levels[bar]
             self._levels[bar] = level
-        if moved:
+        if moved or self._reactions:  # reactions float up even while the bars are still
             self._widget.update()
+        elif not any(self._levels):
+            self._timer.stop()  # all down and nothing to move them: rest until new sound
 
     def add_reaction(self, emoji: str) -> None:
         """A party guest's emoji: it floats up over the bars for a few seconds."""
         self._reactions.append(
             (emoji, random.uniform(0.08, 0.92), time.monotonic(), random.uniform(0, math.tau))
         )
+        if self._wanted() and not self._timer.isActive():
+            self._timer.start()
         self._widget.update()
 
     def _paint_reactions(self, painter: QPainter, width: int, height: int) -> None:
@@ -400,25 +598,22 @@ class Visualizer(QObject):
         width, height = widget.width(), widget.height()
         style = self._style
         bar_count = len(self._levels)
-        accent = QColor(theme.active_highlight())
         opacity = round(255 * style.opacity / 100)
         from_cover = style.colours == COVER and self._cover_colours is not None
-        gradient = GRADIENT if style.colours in (HIGHLIGHT, RAINBOW, COVER) else FLAG_GRADIENT
-        if from_cover:
-            colours = [self._cover_colours.bars] * bar_count
-        else:  # (without a cover, "From the cover" uses the highlight colour)
-            colours = bar_colours(style.colours, bar_count, accent)
-        brushes = [self._bar_brush(color, height, opacity, gradient) for color in colours]
+        colours = self._colours_now(bar_count, from_cover)
+        brushes = self._brushes_now(colours, height, opacity)
         painter = QPainter(widget)
         if self._corner_radius:  # inside the widget's 1px outline and rounded corners
-            inside = QPainterPath()
-            inside.addRoundedRect(
-                QRectF(widget.rect()).adjusted(1, 1, -1, -1),
-                self._corner_radius,
-                self._corner_radius,
-            )
+            if self._clip_key != (width, height):
+                self._clip = QPainterPath()
+                self._clip.addRoundedRect(
+                    QRectF(widget.rect()).adjusted(1, 1, -1, -1),
+                    self._corner_radius,
+                    self._corner_radius,
+                )
+                self._clip_key = (width, height)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            painter.setClipPath(inside)
+            painter.setClipPath(self._clip)
         if self._shows_background() and width > 0 and height > 0:
             painter.drawPixmap(0, 0, self._background_for(width, height))
         elif from_cover:  # the cover's darker colour behind the bars
@@ -443,8 +638,66 @@ class Visualizer(QObject):
         self._paint_reactions(painter, width, height)
         painter.end()
 
-    @staticmethod
+    def _colours_now(self, bar_count: int, from_cover: bool) -> list[QColor]:
+        """Each bar's colour, worked out again only when something changed."""
+        style = self._style
+        if from_cover:
+            key = ("cover", bar_count, self._cover_colours.bars.rgba())
+        else:  # (without a cover, "From the cover" uses the highlight colour)
+            key = (style.colours, bar_count, QColor(theme.active_highlight()).rgba())
+        if key != self._colours_key:
+            if from_cover:
+                self._colours = [QColor(self._cover_colours.bars)] * bar_count
+            else:
+                self._colours = bar_colours(style.colours, bar_count, QColor(key[2]))
+            self._colours_key = key
+        return self._colours
+
+    def _brushes_now(self, colours: list[QColor], height: int, opacity: int) -> list[QBrush]:
+        """Each bar's fill, made again only when its colours, height or opacity change."""
+        style = self._style
+        shading = GRADIENT if style.colours in (HIGHLIGHT, RAINBOW, COVER) else FLAG_GRADIENT
+        key = (self._colours_key, height, opacity, shading)
+        if key != self._brushes_key:
+            made: dict[int, QBrush] = {}  # bars of one colour share a brush
+            self._brushes = [
+                made.setdefault(c.rgba(), self._bar_brush(c, height, opacity, shading))
+                for c in colours
+            ]
+            self._brushes_key = key
+        return self._brushes
+
+    def _glow_brushes_for(self, color: QColor, strength: float) -> tuple[QBrush, ...]:
+        """The five parts of a bar's glow, in this colour: left, right and top strips,
+        top-left and top-right corners. Each is drawn relative to the area it fills
+        (ObjectMode), so one set serves every bar of this colour at any height."""
+        key = (color.rgba(), strength)
+        brushes = self._glow_brushes.get(key)
+        if brushes is not None:
+            return brushes
+        if len(self._glow_brushes) > 64:  # old colours and opacities
+            self._glow_brushes.clear()
+
+        def brush(gradient) -> QBrush:
+            gradient.setCoordinateMode(QGradient.CoordinateMode.ObjectMode)
+            for at, share in GLOW_FADE:
+                faded = QColor(color)
+                faded.setAlphaF(strength * share)
+                gradient.setColorAt(at, faded)
+            return QBrush(gradient)
+
+        brushes = (
+            brush(QLinearGradient(1, 0, 0, 0)),  # left: from the bar's side outwards
+            brush(QLinearGradient(0, 0, 1, 0)),  # right
+            brush(QLinearGradient(0, 1, 0, 0)),  # top: from the bar's top upwards
+            brush(QRadialGradient(1, 1, 1)),  # top left: round the bar's corner
+            brush(QRadialGradient(0, 1, 1)),  # top right
+        )
+        self._glow_brushes[key] = brushes
+        return brushes
+
     def _paint_glow(
+        self,
         painter: QPainter,
         rects: list[tuple[int, QRectF]],
         colours: list[QColor],
@@ -460,31 +713,16 @@ class Visualizer(QObject):
         low, high = GLOW_RADIUS
         r = float(round(max(low, min(high, bar_width / 2))))  # whole pixels, like the bars
         strength = opacity / 255 * GLOW_STRENGTH
-
-        def stops(gradient, color: QColor) -> None:
-            for at, share in GLOW_FADE:
-                faded = QColor(color)
-                faded.setAlphaF(strength * share)
-                gradient.setColorAt(at, faded)
-
         for bar, rect in rects:
-            color = colours[bar]
+            left_side, right_side, top_side, top_left, top_right = self._glow_brushes_for(
+                colours[bar], strength
+            )
             left, right, top, bottom = rect.left(), rect.right(), rect.top(), rect.bottom()
-            for start, end, area in (
-                (QPointF(left, 0), QPointF(left - r, 0), QRectF(left - r, top, r, bottom - top)),
-                (QPointF(right, 0), QPointF(right + r, 0), QRectF(right, top, r, bottom - top)),
-                (QPointF(0, top), QPointF(0, top - r), QRectF(left, top - r, right - left, r)),
-            ):
-                gradient = QLinearGradient(start, end)
-                stops(gradient, color)
-                painter.fillRect(area, QBrush(gradient))
-            for corner, area in (
-                (QPointF(left, top), QRectF(left - r, top - r, r, r)),
-                (QPointF(right, top), QRectF(right, top - r, r, r)),
-            ):
-                gradient = QRadialGradient(corner, r)
-                stops(gradient, color)
-                painter.fillRect(area, QBrush(gradient))
+            painter.fillRect(QRectF(left - r, top, r, bottom - top), left_side)
+            painter.fillRect(QRectF(right, top, r, bottom - top), right_side)
+            painter.fillRect(QRectF(left, top - r, right - left, r), top_side)
+            painter.fillRect(QRectF(left - r, top - r, r, r), top_left)
+            painter.fillRect(QRectF(right, top - r, r, r), top_right)
 
     @staticmethod
     def _bar_brush(
@@ -556,6 +794,17 @@ class _LyricLineDelegate(QStyledItemDelegate):
         painter.restore()
 
 
+# Events after which the lyrics may look different, so their picture is made again.
+_LOOK_CHANGES = (
+    QEvent.Type.Show,
+    QEvent.Type.Resize,
+    QEvent.Type.PaletteChange,
+    QEvent.Type.StyleChange,
+    QEvent.Type.FontChange,
+    QEvent.Type.LayoutRequest,
+)
+
+
 class LyricsView(QObject):
     """Shows lyrics in a list; timed lyrics follow the song."""
 
@@ -588,11 +837,29 @@ class LyricsView(QObject):
         self._scale = 1.0
         self._source = ""  # the lyrics as given, to show them again (romaji on or off)
         view.setItemDelegate(_LyricLineDelegate(view))
+        # The lyrics are drawn from a kept picture, made again when they change.
+        self._picture = _KeptLyrics(view.viewport())
+        view.viewport().setGraphicsEffect(self._picture)
+        model = view.model()
+        scroll_bar = view.verticalScrollBar()
+        for changed in (
+            model.dataChanged,  # a line's colour, font or size
+            model.rowsInserted,
+            model.rowsRemoved,
+            model.modelReset,
+            model.layoutChanged,
+            scroll_bar.valueChanged,
+            scroll_bar.rangeChanged,  # the lines were laid out
+            view.horizontalScrollBar().valueChanged,
+        ):
+            changed.connect(lambda *_: self._picture.refresh())
         self.set_lyrics("")
         view.installEventFilter(self)
         view.viewport().installEventFilter(self)  # wheel events arrive there
 
     def eventFilter(self, watched, event) -> bool:
+        if event.type() in _LOOK_CHANGES:
+            self._picture.refresh()
         if event.type() == QEvent.Type.Wheel:
             self._leftover_wheel += event.angleDelta().y()
             notches = int(self._leftover_wheel / WHEEL_NOTCH)
@@ -660,7 +927,7 @@ class LyricsView(QObject):
         recolour = style.cover_colour != self._style.cover_colour
         romaji_changed = style.romaji != self._style.romaji
         self._style = style
-        set_text_shadow(self._view.viewport(), style)
+        self._picture.set_style(style)
         self._fade_wait.setInterval(round(style.no_lyrics_hold * 1000))
         self._fade.setDuration(max(1, round(style.no_lyrics_fade * 1000)))
         self._apply_scale()
