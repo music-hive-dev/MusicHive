@@ -1023,8 +1023,28 @@ QTabBar::tab:selected {
     color: #ffffff;
     border: none;
     border-radius: 14px;
-    padding: 6px 14px 6px 6px; /* the icon sits in the round left end (see CenteredTabIconStyle) */
+    /* The icon sits in the round left end, 6px from the edge, so its middle is 14px
+       in, the pill's radius. No padding on the right: there the close button sits in
+       the round end the same way (src/tab_strip.py places it). */
+    padding: 6px 0px 6px 6px;
     min-height: 16px; /* 28px with the padding, so tabs without an icon are round too */
+}
+
+/* The close button of a selected tab: a circle in the pill's right end. */
+QPushButton#tabCloseButton {
+    background-color: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 0px;
+    min-width: 16px;
+    max-width: 16px;
+    min-height: 16px;
+    max-height: 16px;
+    qproperty-iconSize: 10px 10px;
+}
+
+QPushButton#tabCloseButton:hover {
+    background-color: rgba(255, 255, 255, 50);
 }
 
 /* ----- Text fields ----- */
@@ -1365,6 +1385,185 @@ QStatusBar QLabel {
   <widget class="QWidget" name="centralwidget">
    <layout class="QHBoxLayout" name="horizontalLayout_8">
     <item>
+     <layout class="QVBoxLayout" name="tabsColumn">
+      <property name="spacing">
+       <number>4</number>
+      </property>
+      <item>
+       <layout class="QHBoxLayout" name="tabsHeader">
+        <property name="spacing">
+         <number>4</number>
+        </property>
+        <item>
+         <widget class="TabStrip" name="tabStrip">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+            <horstretch>0</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
+          <property name="toolTip">
+           <string>Drag a tab to move it. Right-click a tab to pin it, show something else in it or close it; a middle click closes it too.</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="newTabButton">
+          <property name="cursor">
+           <cursorShape>PointingHandCursor</cursorShape>
+          </property>
+          <property name="toolTip">
+           <string>Open a new tab</string>
+          </property>
+          <property name="styleSheet">
+           <string notr="true">/* A circle as tall as the tabs' pills. */
+QPushButton {
+    background-color: transparent;
+    border: none;
+    min-width: 28px;
+    max-width: 28px;
+    min-height: 28px;
+    max-height: 28px;
+    border-radius: 14px;
+    padding: 0px;
+}
+QPushButton:hover {
+    background-color: #312d34;
+}
+QPushButton:pressed {
+    background-color: #433d47;
+}</string>
+          </property>
+          <property name="text">
+           <string/>
+          </property>
+          <property name="icon">
+           <iconset>
+            <normalon>../assets/plus.svg</normalon>
+           </iconset>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="tabsHeaderSpacer">
+          <property name="orientation">
+           <enum>Qt::Orientation::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>0</width>
+            <height>20</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+        <item>
+               <widget class="QWidget" name="tabSearchBox" native="true">
+                <property name="toolTip">
+                 <string>Searches the tab that is open. MusicHive shows this box next to the tabs.</string>
+                </property>
+                <layout class="QHBoxLayout" name="tabSearchLayout">
+                 <property name="leftMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>6</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>0</number>
+                 </property>
+                    <item>
+                     <widget class="QLineEdit" name="lineEdit">
+                      <property name="minimumSize">
+                       <size>
+                        <width>160</width>
+                        <height>0</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>256</width>
+                        <height>16777215</height>
+                       </size>
+                      </property>
+                      <property name="toolTip">
+                       <string>Search the tab that is open</string>
+                      </property>
+                      <property name="styleSheet">
+                       <string notr="true">/* The search field next to the tabs: a pill, and dimmed while a tab has nothing to search. */
+QLineEdit {
+    color: #ffffff;
+    font-family: &quot;Inter&quot;, sans-serif;
+    font-size: 9pt;
+    background-color: #312d34;
+    border: none;
+    /* Next to the tabs there is little height: a fixed one, with a radius of half
+       of it, keeps the pill (Qt draws a square box if the radius is too big). */
+    min-height: 26px;
+    max-height: 26px;
+    border-radius: 13px;
+    padding: 0px 12px;
+    placeholder-text-color: rgba(255, 255, 255, 170);
+}
+QLineEdit:focus {
+    background-color: #433d47;
+}
+QLineEdit:disabled {
+    background-color: rgba(49, 45, 52, 110);
+    color: rgba(255, 255, 255, 85);
+    placeholder-text-color: rgba(255, 255, 255, 85);
+}</string>
+                      </property>
+                      <property name="placeholderText">
+                       <string>Search…</string>
+                      </property>
+                      <property name="clearButtonEnabled">
+                       <bool>true</bool>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QPushButton" name="pushButton">
+                      <property name="toolTip">
+                       <string>Search</string>
+                      </property>
+                      <property name="styleSheet">
+                       <string notr="true">QPushButton {
+    background-color: #312d34;
+    border: none;
+    min-width: 26px;
+    max-width: 26px;
+    min-height: 26px;
+    max-height: 26px;
+    border-radius: 13px;
+    padding: 0px;
+}
+QPushButton:hover {
+    background-color: #433d47;
+}
+QPushButton:disabled {
+    background-color: rgba(49, 45, 52, 110);
+}</string>
+                      </property>
+                      <property name="text">
+                       <string/>
+                      </property>
+                      <property name="icon">
+                       <iconset>
+                        <normalon>../assets/search.svg</normalon>
+                       </iconset>
+                      </property>
+                     </widget>
+                    </item>
+                </layout>
+               </widget>
+        </item>
+       </layout>
+      </item>
+      <item>
      <widget class="QTabWidget" name="podcastsTab">
       <property name="enabled">
        <bool>true</bool>
@@ -1493,23 +1692,42 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
               </item>
               <item>
                <property name="text">
+                <string>Main Genre</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
                 <string>Year</string>
                </property>
               </item>
              </widget>
             </item>
             <item>
-             <widget class="QListView" name="songFilterList">
-              <property name="maximumSize">
-               <size>
-                <width>256</width>
-                <height>16777215</height>
-               </size>
+             <layout class="QHBoxLayout" name="songFilterListRow">
+              <property name="spacing">
+               <number>2</number>
               </property>
-              <property name="alternatingRowColors">
-               <bool>true</bool>
-              </property>
-             </widget>
+              <item>
+                 <widget class="QListView" name="songFilterList">
+                  <property name="maximumSize">
+                   <size>
+                    <width>256</width>
+                    <height>16777215</height>
+                   </size>
+                  </property>
+                  <property name="alternatingRowColors">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+              </item>
+              <item>
+               <widget class="QWidget" name="songFilterLetters" native="true">
+                <property name="toolTip">
+                 <string>Jump to a letter</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
             </item>
            </layout>
           </item>
@@ -1532,104 +1750,6 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
                  </size>
                 </property>
                </spacer>
-              </item>
-              <item>
-               <widget class="QWidget" name="tabSearchBox" native="true">
-                <property name="toolTip">
-                 <string>Searches the tab that is open. MusicHive shows this box next to the tabs.</string>
-                </property>
-                <layout class="QHBoxLayout" name="tabSearchLayout">
-                 <property name="leftMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="topMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="rightMargin">
-                  <number>6</number>
-                 </property>
-                 <property name="bottomMargin">
-                  <number>0</number>
-                 </property>
-                    <item>
-                     <widget class="QLineEdit" name="lineEdit">
-                      <property name="maximumSize">
-                       <size>
-                        <width>256</width>
-                        <height>16777215</height>
-                       </size>
-                      </property>
-                      <property name="toolTip">
-                       <string>Search the tab that is open</string>
-                      </property>
-                      <property name="styleSheet">
-                       <string notr="true">/* The search field next to the tabs: a pill, and dimmed while a tab has nothing to search. */
-QLineEdit {
-    color: #ffffff;
-    font-family: &quot;Inter&quot;, sans-serif;
-    font-size: 9pt;
-    background-color: #312d34;
-    border: none;
-    /* Next to the tabs there is little height: a fixed one, with a radius of half
-       of it, keeps the pill (Qt draws a square box if the radius is too big). */
-    min-height: 26px;
-    max-height: 26px;
-    border-radius: 13px;
-    padding: 0px 12px;
-    placeholder-text-color: rgba(255, 255, 255, 170);
-}
-QLineEdit:focus {
-    background-color: #433d47;
-}
-QLineEdit:disabled {
-    background-color: rgba(49, 45, 52, 110);
-    color: rgba(255, 255, 255, 85);
-    placeholder-text-color: rgba(255, 255, 255, 85);
-}</string>
-                      </property>
-                      <property name="placeholderText">
-                       <string>Search…</string>
-                      </property>
-                      <property name="clearButtonEnabled">
-                       <bool>true</bool>
-                      </property>
-                     </widget>
-                    </item>
-                    <item>
-                     <widget class="QPushButton" name="pushButton">
-                      <property name="toolTip">
-                       <string>Search</string>
-                      </property>
-                      <property name="styleSheet">
-                       <string notr="true">QPushButton {
-    background-color: #312d34;
-    border: none;
-    min-width: 26px;
-    max-width: 26px;
-    min-height: 26px;
-    max-height: 26px;
-    border-radius: 13px;
-    padding: 0px;
-}
-QPushButton:hover {
-    background-color: #433d47;
-}
-QPushButton:disabled {
-    background-color: rgba(49, 45, 52, 110);
-}</string>
-                      </property>
-                      <property name="text">
-                       <string/>
-                      </property>
-                      <property name="icon">
-                       <iconset>
-                        <normalon>../assets/search.svg</normalon>
-                       </iconset>
-                      </property>
-                     </widget>
-                    </item>
-                </layout>
-               </widget>
               </item>
               <item>
                <widget class="QPushButton" name="songColumnsButton">
@@ -1758,23 +1878,42 @@ QPushButton:disabled {
               </item>
               <item>
                <property name="text">
+                <string>Main Genre</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
                 <string>Year</string>
                </property>
               </item>
              </widget>
             </item>
             <item>
-             <widget class="QListView" name="thisList">
-              <property name="maximumSize">
-               <size>
-                <width>256</width>
-                <height>16777215</height>
-               </size>
+             <layout class="QHBoxLayout" name="playlistFilterListRow">
+              <property name="spacing">
+               <number>2</number>
               </property>
-              <property name="alternatingRowColors">
-               <bool>true</bool>
-              </property>
-             </widget>
+              <item>
+                 <widget class="QListView" name="thisList">
+                  <property name="maximumSize">
+                   <size>
+                    <width>256</width>
+                    <height>16777215</height>
+                   </size>
+                  </property>
+                  <property name="alternatingRowColors">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+              </item>
+              <item>
+               <widget class="QWidget" name="playlistFilterLetters" native="true">
+                <property name="toolTip">
+                 <string>Jump to a letter</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
             </item>
            </layout>
           </item>
@@ -2131,6 +2270,11 @@ QPushButton:disabled {
               </item>
               <item>
                <property name="text">
+                <string>Main Genre</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
                 <string>Year</string>
                </property>
               </item>
@@ -2377,11 +2521,25 @@ QPushButton:disabled {
 </widget>
             </item>
             <item>
-             <widget class="QTableView" name="artistSongList">
-              <attribute name="horizontalHeaderMinimumSectionSize">
-               <number>20</number>
-              </attribute>
-             </widget>
+             <layout class="QHBoxLayout" name="artistSongRow">
+              <property name="spacing">
+               <number>2</number>
+              </property>
+              <item>
+                 <widget class="QTableView" name="artistSongList">
+                  <attribute name="horizontalHeaderMinimumSectionSize">
+                   <number>20</number>
+                  </attribute>
+                 </widget>
+              </item>
+              <item>
+               <widget class="QWidget" name="artistSongLetters" native="true">
+                <property name="toolTip">
+                 <string>Jump to a letter</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
             </item>
            </layout>
           </item>
@@ -2428,6 +2586,11 @@ QPushButton:disabled {
               <item>
                <property name="text">
                 <string>Genre</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>Main Genre</string>
                </property>
               </item>
               <item>
@@ -2670,11 +2833,25 @@ QPushButton:disabled {
 </widget>
             </item>
             <item>
-             <widget class="QTableView" name="albumSongList">
-              <attribute name="horizontalHeaderMinimumSectionSize">
-               <number>20</number>
-              </attribute>
-             </widget>
+             <layout class="QHBoxLayout" name="albumSongRow">
+              <property name="spacing">
+               <number>2</number>
+              </property>
+              <item>
+                 <widget class="QTableView" name="albumSongList">
+                  <attribute name="horizontalHeaderMinimumSectionSize">
+                   <number>20</number>
+                  </attribute>
+                 </widget>
+              </item>
+              <item>
+               <widget class="QWidget" name="albumSongLetters" native="true">
+                <property name="toolTip">
+                 <string>Jump to a letter</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
             </item>
            </layout>
           </item>
@@ -4827,7 +5004,387 @@ QPushButton:disabled {
         </item>
        </layout>
       </widget>
+      <widget class="QWidget" name="newTabPage">
+       <property name="styleSheet">
+        <string notr="true">/* The choices of a new tab: rounded cards with the icon above the name. */
+QToolButton {
+    background-color: #312d34;
+    color: #ffffff;
+    border: none;
+    border-radius: 14px;
+    padding: 12px 6px 10px 6px;
+    min-width: 104px;
+    min-height: 60px;
+    qproperty-iconSize: 24px 24px;
+}
+QToolButton:hover {
+    background-color: #433d47;
+}
+QToolButton:pressed {
+    background-color: #6c53a6;
+}
+QLabel#newTabTitle {
+    color: #ffffff;
+    font-size: 14pt;
+}
+QLabel#newTabHint {
+    color: rgba(255, 255, 255, 170);
+}</string>
+       </property>
+       <attribute name="icon">
+        <iconset>
+         <normalon>../assets/layout-grid.svg</normalon>
+        </iconset>
+       </attribute>
+       <attribute name="title">
+        <string>New Tab</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="newTabLayout">
+        <property name="spacing">
+         <number>12</number>
+        </property>
+        <item>
+         <spacer name="newTabTopSpacer">
+          <property name="orientation">
+           <enum>Qt::Orientation::Vertical</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>20</width>
+            <height>40</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+        <item>
+         <widget class="QLabel" name="newTabTitle">
+          <property name="text">
+           <string>What should this tab show?</string>
+          </property>
+          <property name="alignment">
+           <set>Qt::AlignmentFlag::AlignCenter</set>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="newTabHint">
+          <property name="text">
+           <string>Tabs can show the same thing more than once, such as two playlists side by side in the tab bar.</string>
+          </property>
+          <property name="alignment">
+           <set>Qt::AlignmentFlag::AlignCenter</set>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item alignment="Qt::AlignmentFlag::AlignHCenter">
+         <widget class="QWidget" name="newTabChoices" native="true">
+          <layout class="QGridLayout" name="newTabChoicesLayout">
+           <property name="spacing">
+            <number>8</number>
+           </property>
+           <item row="0" column="0">
+            <widget class="QToolButton" name="newTabNowPlayingTab">
+             <property name="toolTip">
+              <string>Show Now Playing in this tab</string>
+             </property>
+             <property name="text">
+              <string>Now Playing</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normalon>../assets/audio-lines.svg</normalon>
+              </iconset>
+             </property>
+             <property name="toolButtonStyle">
+              <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+             </property>
+             <property name="tabPage" stdset="0">
+              <string notr="true">nowPlayingTab</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QToolButton" name="newTabSongsTab">
+             <property name="toolTip">
+              <string>Show Songs in this tab</string>
+             </property>
+             <property name="text">
+              <string>Songs</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normalon>../assets/eighth-notes.svg</normalon>
+              </iconset>
+             </property>
+             <property name="toolButtonStyle">
+              <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+             </property>
+             <property name="tabPage" stdset="0">
+              <string notr="true">songsTab</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="2">
+            <widget class="QToolButton" name="newTabPlaylistsTab">
+             <property name="toolTip">
+              <string>Show Playlists in this tab</string>
+             </property>
+             <property name="text">
+              <string>Playlists</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normalon>../assets/list-music.svg</normalon>
+              </iconset>
+             </property>
+             <property name="toolButtonStyle">
+              <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+             </property>
+             <property name="tabPage" stdset="0">
+              <string notr="true">playlistsTab</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="3">
+            <widget class="QToolButton" name="newTabArtistsTab">
+             <property name="toolTip">
+              <string>Show Artists in this tab</string>
+             </property>
+             <property name="text">
+              <string>Artists</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normalon>../assets/user.svg</normalon>
+              </iconset>
+             </property>
+             <property name="toolButtonStyle">
+              <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+             </property>
+             <property name="tabPage" stdset="0">
+              <string notr="true">artistsTab</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="4">
+            <widget class="QToolButton" name="newTabAlbumsTab">
+             <property name="toolTip">
+              <string>Show Albums in this tab</string>
+             </property>
+             <property name="text">
+              <string>Albums</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normalon>../assets/disc.svg</normalon>
+              </iconset>
+             </property>
+             <property name="toolButtonStyle">
+              <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+             </property>
+             <property name="tabPage" stdset="0">
+              <string notr="true">albumsTab</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QToolButton" name="newTabGenres">
+             <property name="toolTip">
+              <string>Show Genres in this tab</string>
+             </property>
+             <property name="text">
+              <string>Genres</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normalon>../assets/tag.svg</normalon>
+              </iconset>
+             </property>
+             <property name="toolButtonStyle">
+              <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+             </property>
+             <property name="tabState" stdset="0">
+              <string notr="true">{"filter": ["genre", ""]}</string>
+             </property>
+             <property name="tabPage" stdset="0">
+              <string notr="true">artistsTab</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QToolButton" name="newTabMainGenres">
+             <property name="toolTip">
+              <string>Show Main Genres in this tab</string>
+             </property>
+             <property name="text">
+              <string>Main Genres</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normalon>../assets/tags.svg</normalon>
+              </iconset>
+             </property>
+             <property name="toolButtonStyle">
+              <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+             </property>
+             <property name="tabState" stdset="0">
+              <string notr="true">{"filter": ["main_genre", ""]}</string>
+             </property>
+             <property name="tabPage" stdset="0">
+              <string notr="true">artistsTab</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="2">
+            <widget class="QToolButton" name="newTabHistoryTab">
+             <property name="toolTip">
+              <string>Show History in this tab</string>
+             </property>
+             <property name="text">
+              <string>History</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normalon>../assets/clock.svg</normalon>
+              </iconset>
+             </property>
+             <property name="toolButtonStyle">
+              <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+             </property>
+             <property name="tabPage" stdset="0">
+              <string notr="true">historyTab</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="3">
+            <widget class="QToolButton" name="newTabSuggestionsTab">
+             <property name="toolTip">
+              <string>Show Suggestions in this tab</string>
+             </property>
+             <property name="text">
+              <string>Suggestions</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normalon>../assets/compass.svg</normalon>
+              </iconset>
+             </property>
+             <property name="toolButtonStyle">
+              <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+             </property>
+             <property name="tabPage" stdset="0">
+              <string notr="true">suggestionsTab</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="4">
+            <widget class="QToolButton" name="newTabRadioTab">
+             <property name="toolTip">
+              <string>Show Radio in this tab</string>
+             </property>
+             <property name="text">
+              <string>Radio</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normalon>../assets/radio.svg</normalon>
+              </iconset>
+             </property>
+             <property name="toolButtonStyle">
+              <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+             </property>
+             <property name="tabPage" stdset="0">
+              <string notr="true">radioTab</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0">
+            <widget class="QToolButton" name="newTabPodcastsTabPage">
+             <property name="toolTip">
+              <string>Show Podcasts in this tab</string>
+             </property>
+             <property name="text">
+              <string>Podcasts</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normalon>../assets/mic.svg</normalon>
+              </iconset>
+             </property>
+             <property name="toolButtonStyle">
+              <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+             </property>
+             <property name="tabPage" stdset="0">
+              <string notr="true">podcastsTabPage</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="1">
+            <widget class="QToolButton" name="newTabSubsonicTab">
+             <property name="toolTip">
+              <string>Show Subsonic in this tab</string>
+             </property>
+             <property name="text">
+              <string>Subsonic</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normalon>../assets/circle-letter-s.svg</normalon>
+              </iconset>
+             </property>
+             <property name="toolButtonStyle">
+              <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+             </property>
+             <property name="tabPage" stdset="0">
+              <string notr="true">subsonicTab</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="2">
+            <widget class="QToolButton" name="newTabDevicesTab">
+             <property name="toolTip">
+              <string>Show Devices in this tab</string>
+             </property>
+             <property name="text">
+              <string>Devices</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normalon>../assets/external_device.svg</normalon>
+              </iconset>
+             </property>
+             <property name="toolButtonStyle">
+              <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+             </property>
+             <property name="tabPage" stdset="0">
+              <string notr="true">devicesTab</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <spacer name="newTabBottomSpacer">
+          <property name="orientation">
+           <enum>Qt::Orientation::Vertical</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>20</width>
+            <height>40</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </widget>
      </widget>
+      </item>
+     </layout>
     </item>
    </layout>
   </widget>
@@ -6694,6 +7251,13 @@ QWidget {
   </action>
   <zorder>upcomingDock</zorder>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>TabStrip</class>
+   <extends>QWidget</extends>
+   <header>src/tab_strip.h</header>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections/>
  <designerdata>

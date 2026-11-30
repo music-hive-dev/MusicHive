@@ -30,10 +30,13 @@ pacman -S --needed --noconfirm \
 # then fails to load ("could not import module 'PySide6.QtCore'"): it uses parts
 # of Qt that change with every version. Until the rebuild, Qt is held back at
 # PySide6's version, taken from MSYS2's archive of older packages.
+# Only when PySide6 really does not load: MSYS2 also rebuilds PySide6 for a newer
+# Qt without changing its version (PySide6 6.12.0-3 is built for Qt 6.12.1), and
+# going back to Qt 6.12.0 then breaks it.
 repo=https://repo.msys2.org/mingw/ucrt64
 pyside=$(pacman -Q "$p-pyside6" | awk '{print $2}' | cut -d- -f1)
 qt=$(pacman -Q "$p-qt6-base" | awk '{print $2}' | cut -d- -f1)
-if [ "$pyside" != "$qt" ]; then
+if [ "$pyside" != "$qt" ] && ! python -c "from PySide6 import QtCore, QtGui, QtWidgets" 2>/dev/null; then
     echo "Qt $qt is newer than PySide6 $pyside: going back to Qt $pyside..."
     index=$(curl -sSfL "$repo/")
     older=()

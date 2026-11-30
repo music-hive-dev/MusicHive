@@ -61,6 +61,7 @@ class RadioTab(QObject):
     tape_toggled = Signal(bool)
     remember_requested = Signal()
     pin_toggled = Signal(int)  # a station to pin to the sidebar, or unpin
+    shown = Signal()  # a page of its own came on screen (the tab takes its name)
 
     def __init__(
         self,
@@ -383,6 +384,7 @@ class RadioTab(QObject):
         self._show_playing_controls()
         self._fill_history()
         self.manager.fetch_logo(station_id)
+        self.shown.emit()
 
     def _show_playing_controls(self) -> None:
         w = self.w

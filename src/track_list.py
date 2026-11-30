@@ -217,6 +217,7 @@ _TAGS_WITH_A_COLUMN = {"album", "artist", "genre", "rating", "title", "tracknumb
 
 # Tag names are stored in lower case without spaces; these need more than a capital.
 _TAG_TITLES = {
+    "maingenre": QT_TR_NOOP("Main Genre"),
     "albumartist": QT_TR_NOOP("Album Artist"),
     "albumartistsort": QT_TR_NOOP("Album Artist Sort"),
     "albumsort": QT_TR_NOOP("Album Sort"),

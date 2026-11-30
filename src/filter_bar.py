@@ -11,7 +11,7 @@ from src.library_groups import GroupListModel, TrackGroup, songs_text
 from src.track_list import TrackDelegate, setup_track_view
 
 # The tag each entry of a filter combo box stands for, in the order player.ui lists them.
-FILTER_KINDS = ("album", "album_artist", "artist", "decade", "genre", "year")
+FILTER_KINDS = ("album", "album_artist", "artist", "decade", "genre", "main_genre", "year")
 # The first entry of the list, which shows every song.
 ALL_TEXTS = {
     "album": QT_TR_NOOP("All Albums"),
@@ -19,6 +19,7 @@ ALL_TEXTS = {
     "artist": QT_TR_NOOP("All Artists"),
     "decade": QT_TR_NOOP("All Decades"),
     "genre": QT_TR_NOOP("All Genres"),
+    "main_genre": QT_TR_NOOP("All Main Genres"),
     "year": QT_TR_NOOP("All Years"),
 }
 
@@ -27,9 +28,10 @@ PLACEHOLDERS = {
     "album": "disc.svg",
     "album_artist": "user.svg",
     "artist": "user.svg",
-    "decade": "list-music.svg",
-    "genre": "list-music.svg",
-    "year": "list-music.svg",
+    "decade": "calendar.svg",
+    "genre": "tag.svg",
+    "main_genre": "tags.svg",
+    "year": "calendar.svg",
 }
 
 

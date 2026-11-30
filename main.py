@@ -129,7 +129,8 @@ from src.formatting import format_long_duration, format_size, format_time
 from src.library_db import LibraryInfo, SavedSession
 from src.columns_dialog import ColumnsDialog
 from src.filter_bar import FilterBar
-from src.library_groups import GROUPERS, TrackGroup, group_key
+from src.genre_groups import main_genre_icon, main_genres
+from src.library_groups import GROUPERS, TrackGroup, group_key, split_genres
 from src.side_list import (
     COMPUTER_SECTION,
     DEVICE,
@@ -154,6 +155,7 @@ from src.play_order import Placeholder, PlayOrder
 from src.discord_cover import DiscordCovers
 from src.discord_rpc import DiscordPresence, make_activity
 from src.elided_label import ElidedLabel
+from src.tab_strip import MiddleClickFilter, TabManager, TabStrip
 from src.header_box import HeaderBox, box_colour
 from src.lastfm import LastFmClient
 from src.lastfm_dialog import LastFmDialog, load_dialog
@@ -169,6 +171,7 @@ from src.track_list import (
     tag_column,
     QueueModel,
     SortedTrackModel,
+    TrackDelegate,
     TrackListModel,
     setup_track_view,
 )
@@ -277,7 +280,7 @@ from src.playlist_models import (
     is_animated_gif,
     make_square_icon,
 )
-from src.auto_playlist import PLAYS_TAG, TIME_TAG, apply_limit, song_matches
+from src.auto_playlist import MAIN_GENRE_TAG, PLAYS_TAG, TIME_TAG, apply_limit, song_matches
 from src.playlist_dialog import AutoPlaylistEditDialog, PlaylistDetails, PlaylistEditDialog
 from src.playlists import Playlist, PlaylistStore
 
@@ -410,12 +413,52 @@ GROUP_ICON_SIDE = 128  # pixels, the image at the top of the Artists and Albums 
 GROUP_SOURCE_PREFIX = "/"
 
 SONGS_FILTER_OWNER = "songs"  # the Songs tab, in the saved filters
+# Each tab remembers its filter (see capture_tab): the owner it is saved under.
+TAB_FILTER_OWNERS = {"songsTab": SONGS_FILTER_OWNER, "artistsTab": "artist", "albumsTab": "album"}
+# The Artists and Albums pages can show any kind of filter (the Genres tab is the
+# Artists page on genres): for each kind, its icon (in assets), the tab's name
+# while nothing is chosen, and what the search field looks through.
+FILTER_KIND_ICONS = {
+    "album": "disc",
+    "artist": "user",
+    "album_artist": "user",
+    "genre": "tag",
+    "main_genre": "tags",
+    "year": "calendar",
+    "decade": "calendar",
+}
+FILTER_KIND_TITLES = {
+    "album": QT_TR_NOOP("Albums"),
+    "artist": QT_TR_NOOP("Artists"),
+    "album_artist": QT_TR_NOOP("Album Artists"),
+    "genre": QT_TR_NOOP("Genres"),
+    "main_genre": QT_TR_NOOP("Main Genres"),
+    "year": QT_TR_NOOP("Years"),
+    "decade": QT_TR_NOOP("Decades"),
+}
+FILTER_KIND_SEARCHES = {
+    "album": QT_TR_NOOP("Search albums and their songs…"),
+    "artist": QT_TR_NOOP("Search artists and their songs…"),
+    "album_artist": QT_TR_NOOP("Search album artists and their songs…"),
+    "genre": QT_TR_NOOP("Search genres and their songs…"),
+    "main_genre": QT_TR_NOOP("Search main genres and their songs…"),
+    "year": QT_TR_NOOP("Search years and their songs…"),
+    "decade": QT_TR_NOOP("Search decades and their songs…"),
+}
+# The song table of a page, whose scroll position each tab remembers.
+TAB_TABLES = {
+    "songsTab": "libraryList",
+    "playlistsTab": "playlistSongList",
+    "historyTab": "historyList",
+    "artistsTab": "artistSongList",
+    "albumsTab": "albumSongList",
+}
 SONG_SEARCH_DELAY_MS = 200
 SEARCH_CLEAR_ICON_SCALE = 0.55  # how much of its button the search bar's clear icon fills
 HISTORY_SOURCE = "history"  # the History tab, as a list that can be played from
 # Offered in an auto-playlist's rules even before a library has been rescanned.
 COMMON_RULE_TAGS = (
-    "album", "albumartist", "artist", "date", "genre", "plays", "rating", "time", "title"
+    "album", "albumartist", "artist", "date", "genre", "maingenre", "plays", "rating", "time", "title"
 )
 
 # What MPRIS calls the playback states and repeat modes.
@@ -491,6 +534,7 @@ GO_TO_FIELDS = (
     (QT_TR_NOOP("Album"), "album"),
     (QT_TR_NOOP("Year"), "year"),
     (QT_TR_NOOP("Genre"), "genre"),
+    (QT_TR_NOOP("Main genre"), "main_genre"),
 )
 
 # Go to › On Subsonic: what each entry searches the server for. Its search
@@ -531,6 +575,7 @@ def load_ui(path: Path):
         raise RuntimeError(f"Cannot open UI file {path}: {ui_file.errorString()}")
     try:
         loader = LabelDragUiLoader()  # its views drag a short label, not the rows
+        loader.registerCustomWidget(TabStrip)
         loader.setWorkingDirectory(QDir(str(theme.ui_dir(path.parent))))
         window = loader.load(ui_file)
     finally:
@@ -1316,12 +1361,8 @@ class MusicHive:
         self.side_model.section_moved.connect(self.on_side_section_moved, queued)
         self.playlist_proxy.drop_refused.connect(self.show_status)
 
-        # Holding a dragged song over a tab opens that tab.
-        tab_bar = w.podcastsTab.tabBar()
         self._tab_style = CenteredTabIconStyle()
-        tab_bar.setStyle(self._tab_style)
-        tab_bar.setChangeCurrentOnDrag(True)
-        tab_bar.setAcceptDrops(True)
+        w.tabStrip.setStyle(self._tab_style)
 
         w.actionSelectAll.triggered.connect(lambda _checked=False: self.select_all_in_table())
         w.playlistLockButton.clicked.connect(self.on_playlist_lock_clicked)
@@ -1557,11 +1598,11 @@ class MusicHive:
         self.device_timer.timeout.connect(self.refresh_devices)
         self.device_timer.start()
 
-        self.setup_compact_tabs()
+        self.setup_tabs()
         self.on_state_changed("stopped")
         self.clear_track_info()
         self.restore_libraries()
-        self.restore_open_tab()
+        self.tabs.restore_tabs()
         self.update_mpris()
         self.mpris.start()
 
@@ -2208,31 +2249,191 @@ class MusicHive:
                 lambda visible, key=key: self.settings.setValue(key, visible)
             )
 
-    def setup_compact_tabs(self) -> None:
-        """Tabs show only their icon, and their name (from player.ui) once selected."""
-        tabs = self.window.podcastsTab
-        self.tab_titles = [tabs.tabText(index) for index in range(tabs.count())]
-        for index in range(tabs.count()):
+    def setup_tabs(self) -> None:
+        """The tabs the user opens and closes (see src/tab_strip.py). They show only
+        their icon, and their name (from player.ui) once selected."""
+        w = self.window
+        pages = w.podcastsTab
+        for index in range(pages.count()):
             # A pixel lower when selected, so it is centred in the pill (see LoweredIconEngine).
-            tabs.setTabIcon(index, QIcon(LoweredIconEngine(tabs.tabIcon(index), 1)))
-        for index, title in enumerate(self.tab_titles):
-            tabs.setTabToolTip(index, title)
-        tabs.currentChanged.connect(self.show_selected_tab_title)
-        self.show_selected_tab_title(tabs.currentIndex())
+            pages.setTabIcon(index, QIcon(LoweredIconEngine(pages.tabIcon(index), 1)))
+        self.tabs = TabManager(
+            pages,
+            w.tabStrip,
+            w.newTabButton,
+            w.newTabChoices,
+            self.settings,
+            self.capture_tab,
+            self.restore_tab,
+            self.on_tab_changed,
+            self.tab_name,
+            self.tab_icon,
+            self.tab_title,
+        )
+        # The Artists and Albums tabs can show another tag: their tab takes its icon.
+        self.filter_tab_icons = {
+            kind: QIcon(LoweredIconEngine(asset_icon(name), 1)) for kind, name in FILTER_KIND_ICONS.items()
+        }
+        self.podcast_tab.shown.connect(self.tabs.update_names)
+        self.radio_tab.shown.connect(self.tabs.update_names)
+        w.podcastPages.currentChanged.connect(lambda _index: self.tabs.update_names())
+        w.radioPages.currentChanged.connect(lambda _index: self.tabs.update_names())
+        # A middle click on a playlist, podcast, station or device opens it in a new tab.
+        self._side_middle_click = MiddleClickFilter(w.sideList.viewport())
+        self._side_middle_click.clicked.connect(self.open_side_item_in_new_tab)
 
-    def show_selected_tab_title(self, selected: int) -> None:
-        tabs = self.window.podcastsTab
-        for index, title in enumerate(self.tab_titles):
-            tabs.setTabText(index, title if index == selected else "")
+    def tab_names_changed(self) -> None:
+        """What a page shows has another name: its tab shows it."""
+        if hasattr(self, "tabs"):  # (pages are filled before the tabs exist)
+            self.tabs.update_names()
+            self.update_search_placeholder()
 
-    def restore_open_tab(self) -> None:
-        """Open the tab that was open when the app last closed."""
-        tabs = self.window.podcastsTab
-        saved = self.settings.value("openTab", "", type=str)
-        for index in range(tabs.count()):
-            if tabs.widget(index).objectName() == saved:
-                tabs.setCurrentIndex(index)
-                return
+    def tab_name(self, page: str) -> str:
+        """The name of what a page shows now, for its tab ("": the page's title)."""
+        w = self.window
+        chosen = self.chosen_name(page)
+        if chosen:
+            return chosen
+        if page in ("artistsTab", "albumsTab"):
+            source = "artist" if page == "artistsTab" else "album"
+            kind = self.group_pages[source].kind or source
+            # Showing every value of another tag: "Genres" in an Artists tab, say.
+            return "" if kind == source or kind not in FILTER_KIND_TITLES else tr(FILTER_KIND_TITLES[kind])
+        if page == "podcastsTabPage" and w.podcastPages.currentWidget() is w.podcastShowPage:
+            podcast = self.podcasts.store.podcast(self.podcast_tab.shown_podcast or -1)
+            return podcast.title if podcast is not None else ""
+        if page == "radioTab" and w.radioPages.currentWidget() is w.radioStationPage:
+            station = self.radio.store.station(self.radio_tab.shown_station or -1)
+            return station.name if station is not None else ""
+        return ""
+
+    def chosen_name(self, page: str) -> str:
+        """The playlist, artist, album or filter value a page shows ("" if none)."""
+        if page == "playlistsTab":
+            return self.current_playlist or ""
+        if page in ("artistsTab", "albumsTab"):
+            group = self.group_pages["artist" if page == "artistsTab" else "album"].current
+            return group.name if group is not None and group.key else ""
+        if page == "songsTab":
+            _kind, value = self.load_filter(SONGS_FILTER_OWNER)
+            group = self.song_filter.group(value) if value else None
+            return group.name if group is not None and group.key else ""
+        return ""
+
+    def page_filter(self, page: str, state: dict | None) -> tuple[str, str] | None:
+        """The (kind, value) of an Artists or Albums tab's filter: from what the page
+        shows now (state None) or what the tab showed. None for other tabs."""
+        source = {"artistsTab": "artist", "albumsTab": "album"}.get(page)
+        if source is None:
+            return None
+        if state is None:
+            group_page = self.group_pages[source]
+            group = group_page.current
+            return group_page.kind or source, group.key if group is not None else ""
+        saved = state.get("filter")
+        if isinstance(saved, list) and len(saved) == 2 and saved[0]:
+            return str(saved[0]), str(saved[1])
+        return source, ""
+
+    def tab_icon(self, page: str, state: dict | None) -> QIcon | None:
+        """An Artists or Albums tab that shows another tag takes that tag's icon, and
+        one main genre its own picture. None: the page's icon."""
+        shown = self.page_filter(page, state)
+        if shown is None:
+            return None
+        kind, value = shown
+        if kind == "main_genre" and value:
+            return QIcon(LoweredIconEngine(asset_icon(main_genre_icon(value)), 1))
+        if kind == {"artistsTab": "artist", "albumsTab": "album"}[page]:
+            return None
+        return getattr(self, "filter_tab_icons", {}).get(kind)
+
+    def tab_title(self, page: str, state: dict | None) -> str:
+        """What kind of tab it is, for its tooltip ("Main Genres: Jazz"): an Artists or
+        Albums tab goes by its filter's kind. "": the page's title."""
+        shown = self.page_filter(page, state)
+        if shown is None or shown[0] not in FILTER_KIND_TITLES:
+            return ""
+        return tr(FILTER_KIND_TITLES[shown[0]])
+
+    def open_side_item_in_new_tab(self, pos) -> None:
+        """Middle click in the side list: open what was clicked in a tab of its own."""
+        model = self.side_model
+        index = self.window.sideList.indexAt(pos)
+        kind, value = model.kind(index), model.value(index)
+        if kind == PLAYLIST:
+            self.tabs.new_tab("playlistsTab")
+            self.select_playlist(value)
+        elif kind == PODCAST:
+            self.tabs.new_tab("podcastsTabPage")
+            self.show_pinned(kind, value)
+        elif kind == STATION:
+            self.tabs.new_tab("radioTab")
+            self.show_pinned(kind, value)
+        elif kind == DEVICE:
+            self.tabs.new_tab("devicesTab")
+            self.show_device_tab(value)
+
+    def capture_tab(self, page: str) -> dict:
+        """What a page shows now, for the tab that is being left."""
+        w = self.window
+        state: dict = {}
+        kind = TAB_SEARCH.get(page)
+        if kind and kind != "nowplaying" and self.tab_search.get(kind):
+            state["search"] = self.tab_search[kind]
+        if page == "playlistsTab" and self.current_playlist:
+            state["playlist"] = self.current_playlist
+        if page == "podcastsTabPage" and w.podcastPages.currentWidget() is w.podcastShowPage:
+            state["podcast"] = self.podcast_tab.shown_podcast
+        if page == "radioTab" and w.radioPages.currentWidget() is w.radioStationPage:
+            state["station"] = self.radio_tab.shown_station
+        name = self.tab_name(page)
+        if name:
+            state["name"] = name
+        owner = TAB_FILTER_OWNERS.get(page)
+        if owner:
+            filter_kind, value = self.load_filter(owner)
+            if filter_kind:
+                state["filter"] = [filter_kind, value]
+        table = TAB_TABLES.get(page)
+        if table:
+            state["scroll"] = getattr(w, table).verticalScrollBar().value()
+        return state
+
+    def restore_tab(self, page: str, state: dict) -> None:
+        """Show again what a tab showed (see capture_tab). Called before its page opens."""
+        w = self.window
+        kind = TAB_SEARCH.get(page)
+        if kind and kind != "nowplaying":
+            self.tab_search[kind] = str(state.get("search", ""))
+        owner = TAB_FILTER_OWNERS.get(page)
+        saved_filter = state.get("filter")
+        if owner and isinstance(saved_filter, list) and len(saved_filter) == 2:
+            self.save_filter(owner, str(saved_filter[0]), str(saved_filter[1]))
+        elif owner:  # none of its own: it starts on its default (Artists on artists, say)
+            self.save_filter(owner, "", "")
+        playlist = state.get("playlist")
+        if page == "playlistsTab" and isinstance(playlist, str):
+            self.select_playlist(playlist)
+        podcast = state.get("podcast")
+        if page == "podcastsTabPage" and isinstance(podcast, int):
+            self.podcast_tab.show_podcast(podcast)
+        station = state.get("station")
+        if page == "radioTab" and isinstance(station, int):
+            self.radio_tab.show_station(station)
+        if page == "songsTab":
+            self.show_song_filter()
+        elif page in ("artistsTab", "albumsTab"):
+            self.show_group_songs(self.group_pages["artist" if page == "artistsTab" else "album"])
+            self.apply_table_search(kind)
+        elif page in ("playlistsTab", "historyTab"):
+            self.apply_table_search(kind)
+        table = TAB_TABLES.get(page)
+        scroll = state.get("scroll")
+        if table and isinstance(scroll, int):
+            bar = getattr(w, table).verticalScrollBar()
+            # After the table is filled again (a queued search may still change it).
+            QTimer.singleShot(0, lambda: bar.setValue(scroll))
 
     def shutdown(self) -> None:
         """Save the session, stop background work and playback. Called on quit."""
@@ -2242,7 +2443,7 @@ class MusicHive:
         self.scan_pool.waitForDone()  # a scan must be finished before we save
         self.save_table_layouts()
         self.settings.setValue("windowGeometry", self.window.saveGeometry())
-        self.settings.setValue("openTab", self.window.podcastsTab.currentWidget().objectName())
+        self.tabs.save()
         self.db_writes.wait()  # a play just counted, or a session saved, goes first
         self.save_session()
         self.save_episode_position()
@@ -3318,7 +3519,8 @@ class MusicHive:
         go_menu = menu.addMenu(self.menu_icons["go_to"], tr("Go to"))
         go_menu.setToolTipsVisible(True)
         for label, field in GO_TO_FIELDS:
-            has_value = field == "title" or bool(getattr(info, field))
+            # A main genre comes from the genre (see genre_groups): there is one if there is that.
+            has_value = field == "title" or bool(getattr(info, "genre" if field == "main_genre" else field))
             self.add_menu_item(
                 go_menu, tr(label), None, lambda f=field: self.go_to(row, f),
                 enabled=has_value,
@@ -4660,6 +4862,7 @@ class MusicHive:
         if group.key:
             shown = group.rows  # sorted by album and track; positions are library rows here
         page.kind, page.current = kind, group
+        self.tab_names_changed()
         page.tracks.set_rows(shown)
         stats = self.describe_playlist(shown)
         if page.source == "artist":
@@ -4688,7 +4891,17 @@ class MusicHive:
         if kind == "album":
             index = self.library_model.index(row, 0)
             return self.library_model.data(index, TrackListModel.CoverRole)
+        if kind == "main_genre":
+            return self.main_genre_image(group.key)
         return None
+
+    def main_genre_image(self, key: str) -> QImage:
+        """A main genre's picture (see genre_groups), for its row in a filter list."""
+        images = self.__dict__.setdefault("_main_genre_images", {})
+        if key not in images:
+            side = 2 * TrackDelegate.COVER_SIZE  # sharp on screens that scale by 2
+            images[key] = asset_icon(main_genre_icon(key)).pixmap(side, side).toImage()
+        return images[key]
 
     def filter_setting(self, owner: str) -> str | None:
         """The setting that holds a filter, or None if no library is loaded."""
@@ -4715,6 +4928,7 @@ class MusicHive:
         shown = self.song_filter.show(SONGS_FILTER_OWNER, rows, *self.load_filter(SONGS_FILTER_OWNER))
         shown = self.song_search_matches(shown)
         self.library_proxy.set_shown_rows(None if len(shown) == len(rows) else shown)
+        self.tab_names_changed()
 
     def search_songs_now(self) -> None:
         self.song_search_timer.stop()
@@ -4786,7 +5000,8 @@ class MusicHive:
         is_artist = bool(group.key) and page.kind in ("artist", "album_artist")
         self.header_labels["artistsTabArtistName"].set_text(group.name)
         self.artist_description.set_text(info.description(group.name) if is_artist else "")
-        self.set_group_icon(self.artist_header, info.image(group.name) if is_artist else None, "user")
+        placeholder = self.group_placeholder(page, "user")  # a tag for a genre, say
+        self.set_group_icon(self.artist_header, info.image(group.name) if is_artist else None, placeholder)
 
     def show_album_header(self, page: GroupPage) -> None:
         """The cover only makes sense when one album is chosen."""
@@ -4796,7 +5011,16 @@ class MusicHive:
         self.header_labels["albumsTabAlbumName"].set_text(group.name)
         self.header_labels["albumsTabArtist"].set_text(group.artist)
         self.header_labels["albumsTabYear"].set_text(group.year)
-        self.set_group_icon(self.album_header, self.album_image(group) if is_album else None, "disc")
+        placeholder = self.group_placeholder(page, "disc")
+        self.set_group_icon(self.album_header, self.album_image(group) if is_album else None, placeholder)
+
+    @staticmethod
+    def group_placeholder(page: GroupPage, default: str) -> str:
+        """The header's picture when there is no photo or cover: the filter kind's icon,
+        or the chosen main genre's own."""
+        if page.kind == "main_genre" and page.current is not None and page.current.key:
+            return main_genre_icon(page.current.key)
+        return FILTER_KIND_ICONS.get(page.kind, default)
 
     @staticmethod
     def set_group_icon(header: HeaderBox, image: QImage | None, placeholder: str) -> None:
@@ -5267,6 +5491,14 @@ class MusicHive:
             rows, lambda row: column.sort_key(info(row)), then, sort["descending"], group
         )
 
+    @staticmethod
+    def main_genre_text(info) -> str:
+        """A song's main genres for an auto-playlist rule, as in "Jazz; Rock": each
+        in English and in the chosen language, so a rule can name it either way."""
+        names = main_genres(split_genres(info.genre))
+        shown = dict.fromkeys([*names, *(tr(name) for name in names)])
+        return "; ".join(shown)
+
     def auto_playlist_rows(self, playlist: Playlist) -> list[int]:
         """Library rows of a playlist's songs: in library order, or as its limit chose them."""
         library = self.loaded_library
@@ -5277,7 +5509,10 @@ class MusicHive:
             [rules, playlist.match_any, playlist.no_duplicates, playlist.limit], sort_keys=True
         )
         if key not in self.auto_playlist_cache:
-            names = sorted({rule["tag"] for rule in rules} - {"rating", TIME_TAG, PLAYS_TAG})
+            names = sorted(
+                {rule["tag"] for rule in rules} - {"rating", TIME_TAG, PLAYS_TAG, MAIN_GENRE_TAG}
+            )
+            uses_main_genre = any(rule["tag"] == MAIN_GENRE_TAG for rule in rules)
 
             def tags_of(row: int, path: Path) -> dict[str, str]:
                 """The song's tags, plus what MusicHive itself knows about it."""
@@ -5287,6 +5522,7 @@ class MusicHive:
                     "rating": str(info.rating),  # 0 for an unrated song
                     TIME_TAG: str((info.duration_ms or 0) // 1000),
                     PLAYS_TAG: str(info.play_count),  # 0 for a song never played
+                    MAIN_GENRE_TAG: self.main_genre_text(info) if uses_main_genre else "",
                 }
 
             try:
@@ -5371,6 +5607,7 @@ class MusicHive:
     def show_playlist(self, name: str | None) -> None:
         """Show a playlist's name, icon, stats and songs (None shows an empty tab)."""
         self.current_playlist = name
+        self.tab_names_changed()
         w = self.window
         store = self.playlist_store
         w.playlistEditButton.setEnabled(bool(name) and store is not None)
@@ -7206,8 +7443,6 @@ class MusicHive:
         w = self.window
         self.tab_search: dict[str, str] = {}  # search kind -> its words
         self._shown_search_kind: str | None = self.search_kind()
-        w.podcastsTab.setCornerWidget(w.tabSearchBox, Qt.Corner.TopRightCorner)
-        w.tabSearchBox.show()
         w.podcastsTab.currentChanged.connect(lambda _index: self.on_tab_changed())
         # A table that is filled again forgets its filter: the search goes back on.
         refills = [
@@ -7241,10 +7476,29 @@ class MusicHive:
         field.blockSignals(False)
         field.setEnabled(kind is not None)
         w.pushButton.setEnabled(kind is not None)
-        field.setPlaceholderText(tr(SEARCH_PLACEHOLDERS.get(kind, NOTHING_TO_SEARCH)))
+        self.update_search_placeholder()
         # The Suggestions tab looks again when it opens after new songs played.
         if w.podcastsTab.currentWidget() is w.suggestionsTab and self.suggestions_stale:
             self.refresh_suggestions()
+
+    def update_search_placeholder(self) -> None:
+        """The empty search field says what it searches: the playlist, artist, album
+        or filter value the open tab shows, when it shows one."""
+        field = self.window.lineEdit
+        kind = self._shown_search_kind
+        page = self.window.podcastsTab.currentWidget().objectName()
+        name = self.chosen_name(page)
+        if name and kind in LIVE_SEARCHES:
+            room = max(40, field.width() - 60)  # (the padding and the clear button)
+            name = field.fontMetrics().elidedText(name, Qt.TextElideMode.ElideRight, room)
+            text = tr("Search “{name}”…").format(name=name)
+        elif page in ("artistsTab", "albumsTab"):  # it searches the filter's kind
+            source = "artist" if page == "artistsTab" else "album"
+            filter_kind = self.group_pages[source].kind or source
+            text = tr(FILTER_KIND_SEARCHES.get(filter_kind, SEARCH_PLACEHOLDERS[kind]))
+        else:
+            text = tr(SEARCH_PLACEHOLDERS.get(kind, NOTHING_TO_SEARCH))
+        field.setPlaceholderText(text)
 
     def on_tab_search_typed(self, text: str) -> None:
         kind = self._shown_search_kind
@@ -7322,12 +7576,18 @@ class MusicHive:
             self.table_letters(w.songsLetters, w.libraryList, self.library_proxy),
             self.table_letters(w.playlistLetters, w.playlistSongList, self.playlist_proxy),
             self.table_letters(w.historyLetters, w.historyList, self.history_proxy),
+            self.table_letters(
+                w.artistSongLetters, w.artistSongList, self.group_pages["artist"].proxy
+            ),
+            self.table_letters(w.albumSongLetters, w.albumSongList, self.group_pages["album"].proxy),
         ]
-        for source, strip, view, button in (
-            ("artist", w.artistLetters, w.artistFilterList, w.artistFilterButton),
-            ("album", w.albumLetters, w.albumFilterList, w.albumFilterButton),
+        # Every filter list has one too, shown and hidden with it.
+        for bar, strip, view, button in (
+            (self.song_filter, w.songFilterLetters, w.songFilterList, w.songFilterButton),
+            (self.playlist_filter, w.playlistFilterLetters, w.thisList, w.playlistFilterButton),
+            (self.group_pages["artist"].filter_bar, w.artistLetters, w.artistFilterList, w.artistFilterButton),
+            (self.group_pages["album"].filter_bar, w.albumLetters, w.albumFilterList, w.albumFilterButton),
         ):
-            bar = self.group_pages[source].filter_bar
             self.letter_bars.append(LetterBar(strip, view, bar.entry_count, bar.entry_name))
             strip.setVisible(button.isChecked())  # it goes with the list it jumps in
             button.toggled.connect(strip.setVisible)

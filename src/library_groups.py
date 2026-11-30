@@ -8,6 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Qt
 from PySide6.QtGui import QImage
 
+from src.genre_groups import OTHER, main_genres
 from src.i18n import QT_TR_NOOP, tr
 from src.letter_bar import sort_text
 from src.track_list import TrackListModel
@@ -41,9 +42,13 @@ def _browse_order(info: TrackInfo) -> tuple:
     return (sort_text(owner), sort_text(info.album), _album_order(info))
 
 
+def split_genres(text: str) -> list[str]:
+    """The genres in a genre tag: it can hold several, as in "Rock, Pop" or "Rock; Pop"."""
+    return [name for name in re.split(r"\s*[;,]\s*", text.strip()) if name]
+
+
 def _genres(info: TrackInfo) -> list[str]:
-    """A song's genres: tags can hold several, as in "Rock, Pop" or "Rock; Pop"."""
-    return [name for name in re.split(r"\s*[;,]\s*", info.genre.strip()) if name]
+    return split_genres(info.genre)
 
 
 def _decade(info: TrackInfo) -> str:
@@ -120,6 +125,7 @@ _NAMES_OF: dict[str, Callable[[TrackInfo], list[str]]] = {
     "artist": lambda info: [info.artist],
     "album_artist": lambda info: [info.album_artist or info.artist],
     "genre": _genres,
+    "main_genre": lambda info: main_genres(_genres(info)),
     "year": lambda info: [info.year],
     "decade": lambda info: [_decade(info)],
 }
@@ -129,10 +135,21 @@ def _grouper(names_of: Callable[[TrackInfo], list[str]]) -> Callable:
     return lambda infos, _folders: group_by_name(infos, names_of)
 
 
+def group_by_main_genre(infos: Sequence[TrackInfo], _folders: Sequence[Path]) -> list[TrackGroup]:
+    """One group per main genre (see genre_groups), by its name in the chosen
+    language, with Other last. Keys stay the English names, in every language."""
+    groups = group_by_name(infos, _NAMES_OF["main_genre"])
+    for group in groups:
+        group.name = tr(group.name)
+    groups.sort(key=lambda group: (group.key == OTHER.casefold(), sort_text(group.name)))
+    return groups
+
+
 # How each kind of list is built, from the songs and their folders.
 GROUPERS: dict[str, Callable[[Sequence[TrackInfo], Sequence[Path]], list[TrackGroup]]] = {
     "album": group_by_album,
     **{kind: _grouper(names_of) for kind, names_of in _NAMES_OF.items()},
+    "main_genre": group_by_main_genre,
 }
 
 

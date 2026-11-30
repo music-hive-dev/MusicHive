@@ -216,6 +216,7 @@ class PodcastsTab(QObject):
 
     play_requested = Signal(int)  # the episode to play
     pin_toggled = Signal(int)  # a podcast to pin to the sidebar, or unpin
+    shown = Signal()  # a page of its own came on screen (the tab takes its name)
 
     def __init__(
         self,
@@ -503,6 +504,7 @@ class PodcastsTab(QObject):
             view.clearSelection()
             view.setCurrentItem(None)
         view.blockSignals(False)
+        self.shown.emit()
 
     def _show_progress(self) -> None:
         progress = self.manager.store.progress(self.shown_podcast)

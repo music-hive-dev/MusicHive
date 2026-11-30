@@ -24,6 +24,7 @@ COMPARISONS = (
 
 TIME_TAG = "time"  # a song's length, in seconds
 PLAYS_TAG = "plays"  # how often a song was played, from MusicHive's own count
+MAIN_GENRE_TAG = "maingenre"  # the song's main genres (see genre_groups), from its genre
 
 
 def _in_seconds(text: str) -> str:

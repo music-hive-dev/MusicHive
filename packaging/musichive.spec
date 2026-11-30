@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.11.3
+Version:        1.12.0
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,16 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Mon Nov 30 2026 MusicHive - 1.12.0-1
+- Tabs can be opened, closed, moved and pinned; a new tab offers what it can show, and several tabs can show the same thing, such as two playlists to drag songs between
+- A tab takes the name and icon of what it shows, and remembers its playlist, filter, search and scroll position between runs
+- A middle click on a playlist, podcast, station or device in the side list opens it in a new tab
+- Main Genre groups the library's genres into a few, such as everything with "jazz" in its name into Jazz, each with its own icon; it is in every filter, in Go to and in auto-playlist rules
+- Genres and Main Genres tabs
+- Every filter list and every song table has the # A-Z letters
+- The search field says what it searches, such as the playlist's name
+- The Windows build works again: Qt is only held back when PySide6 needs it
+
 * Mon Nov 30 2026 MusicHive - 1.11.3-1
 - Rounded corners stay round at every size
 - The window fits onto small screens and remembers its size and place
