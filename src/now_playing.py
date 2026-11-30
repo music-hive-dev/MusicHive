@@ -19,6 +19,7 @@ from PySide6.QtCore import (
     QTimer,
     QVariantAnimation,
     Qt,
+    Signal,
 )
 from PySide6.QtGui import (
     QBrush,
@@ -391,9 +392,14 @@ class Visualizer(QObject):
     """Draws a live spectrum in a plain QWidget. It only works while it is visible,
     and rests while the bars are still."""
 
+    # It came on screen or went away (shown, hidden, minimised, switched on or off):
+    # the player only makes sound for the visualisers while one of them is_wanted().
+    wanted_changed = Signal()
+
     def __init__(self, widget: QWidget, corner_radius: int = 0) -> None:
         super().__init__(widget)
         self._widget = widget
+        self._was_wanted = False
         self._corner_radius = corner_radius  # for a widget with rounded corners
         self._cover: QImage | None = None  # the playing song's, for the background
         self._cover_colours: CoverColours | None = None  # picked from it, for "From the cover"
@@ -422,6 +428,9 @@ class Visualizer(QObject):
         self._timer.setInterval(self._frame_ms())
         self._timer.timeout.connect(self._next_frame)
         widget.installEventFilter(self)
+        self._top = widget.window()  # for being minimised and brought back
+        if self._top is not widget:
+            self._top.installEventFilter(self)
 
     def set_enabled(self, enabled: bool) -> None:
         """Switch the bars on or off. While off, this does no work at all."""
@@ -432,11 +441,23 @@ class Visualizer(QObject):
             self._widget.update()
         elif self._widget.isVisible():
             self._timer.start()
+        self._check_wanted()
 
-    def _wanted(self) -> bool:
+    def is_wanted(self) -> bool:
         """Whether the bars can be seen, so are worth working out."""
         widget = self._widget
         return self.enabled and widget.isVisible() and not widget.window().isMinimized()
+
+    def _check_wanted(self) -> None:
+        """Tell the app if the bars came on screen or went away. Looked at a moment
+        later, once Qt has finished showing, hiding or minimising."""
+        QTimer.singleShot(0, self._report_wanted)
+
+    def _report_wanted(self) -> None:
+        wanted = self.is_wanted()
+        if wanted != self._was_wanted:
+            self._was_wanted = wanted
+            self.wanted_changed.emit()
 
     def set_cover(self, cover: QImage | None, colours: CoverColours | None = None) -> None:
         """The playing song's cover, for the album art background, and the colours
@@ -481,13 +502,17 @@ class Visualizer(QObject):
 
     def add_buffer(self, buffer: QAudioBuffer) -> None:
         """New sound from the player."""
-        if not buffer.isValid() or not self._wanted():
+        if not buffer.isValid() or not self.is_wanted():
             return
         if _sound.add(buffer) and not self._timer.isActive():
             self._timer.start()  # it rested while the bars were still
 
     def eventFilter(self, watched, event) -> bool:
         kind = event.type()
+        if kind in (QEvent.Type.Show, QEvent.Type.Hide, QEvent.Type.WindowStateChange):
+            self._check_wanted()
+        if watched is not self._widget:
+            return False  # the window, watched only for minimising
         if kind == QEvent.Type.Show:
             if self.enabled:
                 self._timer.start()
@@ -570,7 +595,7 @@ class Visualizer(QObject):
         self._reactions.append(
             (emoji, random.uniform(0.08, 0.92), time.monotonic(), random.uniform(0, math.tau))
         )
-        if self._wanted() and not self._timer.isActive():
+        if self.is_wanted() and not self._timer.isActive():
             self._timer.start()
         self._widget.update()
 

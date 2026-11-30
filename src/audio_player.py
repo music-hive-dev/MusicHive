@@ -79,13 +79,15 @@ _FILTER_CHAIN = (
 # playing position reaches it, so the bars match what is heard, sound system
 # delay included. async=false: that sink takes sound at once, so it holds none when
 # the song pauses, and pausing must not wait for it to get some (it never would,
-# as the paused speakers hold up the sound for both branches).
+# as the paused speakers hold up the sound for both branches). The valve shuts the
+# copy off while no visualiser is on screen, so it costs nothing then.
 _OUTPUT_CHAIN = (
     "tee name=split "
     "split. ! queue max-size-time=100000000 ! volume name=trackgain "
     "! volume name=fade ! volume name=master "
     "! audioconvert ! audioresample ! autoaudiosink "
-    "split. ! queue leaky=downstream max-size-buffers=64 ! audioconvert ! audioresample "
+    "split. ! valve name=visual drop=false "
+    "! queue leaky=downstream max-size-buffers=64 ! audioconvert ! audioresample "
     f"! audio/x-raw,format=S16LE,rate={_VISUAL_RATE},channels=1 "
     "! appsink name=samples sync=false async=false max-buffers=64 drop=true"
 )
@@ -104,6 +106,7 @@ _SCAN_CHAIN = (
 )
 
 _TICK_MS = 33  # how often to look for news from GStreamer and for visualiser sound
+_RESTING_TICK_MS = 150  # the same, while paused or stopped with no fade going on
 _TICKS_PER_POSITION = 3  # the position is reported on every third look
 _BUS_MESSAGES = (
     Gst.MessageType.EOS
@@ -219,6 +222,8 @@ class _Deck:
         self._fader = output.get_by_name("fade")
         self._master = output.get_by_name("master")
         self.samples = output.get_by_name("samples")
+        self._visual_valve = output.get_by_name("visual")
+        self._visual_on = True
 
         # "flags=audio": embedded cover art must not open a video window.
         self.pipeline = Gst.parse_launch("playbin flags=audio")
@@ -331,6 +336,8 @@ class _Deck:
         self._fader = output.get_by_name("fade")
         self._master = output.get_by_name("master")
         self.samples = output.get_by_name("samples")
+        self._visual_valve = output.get_by_name("visual")
+        self.set_visual(self._visual_on)
         self._track_gain.set_property("volume", track_gain)
         self._fader.set_property("volume", self._gain)
         self._master.set_property("volume", self._volume if push is None else 1.0)
@@ -353,6 +360,15 @@ class _Deck:
     def set_gain(self, gain: float) -> None:
         self._gain = gain
         self._fader.set_property("volume", gain)
+
+    @property
+    def fading(self) -> bool:
+        return self._fade is not None
+
+    def set_visual(self, on: bool) -> None:
+        """Let the visualiser's copy of the sound through, or shut it off."""
+        self._visual_on = on
+        self._visual_valve.set_property("drop", not on)
 
     @property
     def is_fading_out(self) -> bool:
@@ -464,6 +480,7 @@ class AudioPlayer(QObject):
         # Visualiser sound that is not playing yet: (stream time in ns, bytes).
         self._visual_held: deque[tuple[int, bytes]] = deque(maxlen=_VISUAL_HELD_MAX)
         self._visual_deck: _Deck | None = None  # the deck the held sound came from
+        self._visual_wanted = True  # a visualiser is on screen (see set_visualiser_wanted)
 
         self._state = "stopped"
         self._position = 0
@@ -513,6 +530,17 @@ class AudioPlayer(QObject):
 
     def _decks(self) -> tuple[_Deck, _Deck]:
         return self._active, self._other
+
+    def set_visualiser_wanted(self, wanted: bool) -> None:
+        """Whether any visualiser is on screen. While none is, the visualiser's copy
+        of the sound is shut off and audio_buffer_ready stays quiet."""
+        if wanted == self._visual_wanted:
+            return
+        self._visual_wanted = wanted
+        for deck in self._decks():
+            deck.set_visual(wanted)
+        if not wanted:
+            self._visual_held.clear()
 
     # ----- state -----
 
@@ -1297,7 +1325,20 @@ class AudioPlayer(QObject):
     def _set_state(self, state: str) -> None:
         if state != self._state:
             self._state = state
+            self._pace()
             self.state_changed.emit(state)
+
+    def _pace(self) -> None:
+        """Look for news often while sound is moving, and less often while it rests."""
+        busy = (
+            self._state == "playing"
+            or self._cast is not None
+            or self._video is not None
+            or any(deck.fading for deck in self._decks())
+        )
+        interval = _TICK_MS if busy else _RESTING_TICK_MS
+        if self._timer.interval() != interval:
+            self._timer.setInterval(interval)  # a running timer goes on at the new pace
 
     def _report_position(self, position_ms: int) -> None:
         if position_ms != self._position:
@@ -1305,6 +1346,7 @@ class AudioPlayer(QObject):
             self.position_changed.emit(position_ms)
 
     def _tick(self) -> None:
+        self._pace()
         if self._cast is not None:
             self._cast_tick()
             return
@@ -1317,7 +1359,8 @@ class AudioPlayer(QObject):
         self._collect_visualiser_sound()
         self._ticks += 1
         deck = self._active
-        if deck.ready and self._ticks % _TICKS_PER_POSITION == 0:
+        resting = self._timer.interval() != _TICK_MS  # then every look reports it
+        if deck.ready and (resting or self._ticks % _TICKS_PER_POSITION == 0):
             position = deck.position_ms()
             if position is not None:
                 self._report_position(position)
@@ -1398,6 +1441,8 @@ class AudioPlayer(QObject):
         the playing position (which the sound system keeps up to date with what
         comes out of the speakers) reaches it.
         """
+        if not self._visual_wanted:
+            return  # the valve is shut; nothing comes
         deck = self._active
         held = self._visual_held
         if deck is not self._visual_deck:  # a new deck after a crossfade: another timeline

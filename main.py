@@ -189,6 +189,7 @@ from src.find_duplicates import FindDuplicatesTool
 from src.tag_history_dialog import TagHistoryWindow
 from src.convert_files import ConvertFilesTool, ConvertSong
 from src.device_sync import DeviceSyncPanel
+from src.background_writes import BackgroundWrites
 from src.devices import DeviceEjector, DevicesTab, connected_devices, open_in_dolphin
 from src.equaliser import (
     EqualiserWindow,
@@ -1016,6 +1017,9 @@ class MusicHive:
         self._lastfm_dialog: LastFmDialog | None = None
         w.actionAudioScrobbleLastFm.triggered.connect(self.show_lastfm_dialog)
 
+        # Saving the session and play counts happens on a thread of its own, so a
+        # library scan holding the database never makes the window wait.
+        self.db_writes = BackgroundWrites(w)
         self.listen_timer = QTimer(w)  # checks once a second whether a play now counts
         self.listen_timer.setInterval(1000)
         self.listen_timer.timeout.connect(self.check_listening)
@@ -2059,6 +2063,10 @@ class MusicHive:
             controls.miniPlayerContents, corner_radius=13
         )
         self.player.audio_buffer_ready.connect(self.mini_visualizer.add_buffer)
+        # The player only makes sound for the visualisers while one is on screen.
+        for visualizer in (self.visualizer, self.mini_visualizer, self.cast_screen.visualizer):
+            visualizer.wanted_changed.connect(self.on_visualiser_wanted)
+        self.on_visualiser_wanted()
         self.mini_visualizer.set_enabled(
             self.settings.value("miniPlayerVisualizer", True, type=bool)
         )
@@ -2089,6 +2097,10 @@ class MusicHive:
         )
         visualiser.triggered.connect(lambda _checked=False: self.set_mini_visualizer(not shown))
         menu.exec(controls.mapToGlobal(position))
+
+    def on_visualiser_wanted(self) -> None:
+        visualizers = (self.visualizer, self.mini_visualizer, self.cast_screen.visualizer)
+        self.player.set_visualiser_wanted(any(v.is_wanted() for v in visualizers))
 
     def set_mini_visualizer(self, enabled: bool) -> None:
         self.mini_visualizer.set_enabled(enabled)
@@ -2191,6 +2203,7 @@ class MusicHive:
         self.scan_pool.waitForDone()  # a scan must be finished before we save
         self.save_table_layouts()
         self.settings.setValue("openTab", self.window.podcastsTab.currentWidget().objectName())
+        self.db_writes.wait()  # a play just counted, or a session saved, goes first
         self.save_session()
         self.save_episode_position()
         self.stop_station()  # finishes a tape and a scrobble
@@ -2583,24 +2596,12 @@ class MusicHive:
     def count_play(self, entry: dict, started_at: int | None) -> None:
         """A play counts: raise the play count and scrobble it to Last.fm."""
         played_at = time.time()
-        count = None
-        if entry["db_path"] is not None:  # (a server song the library hasn't got: no count)
-            try:
-                count = library_db.increment_play_count(entry["db_path"], entry["rel_path"], played_at)
-            except sqlite3.Error:
-                count = None
-
-        library = self.loaded_library
-        if count is not None and library is not None and library.db_path == entry["db_path"]:
-            try:
-                row = self.tracks.index(entry["path"])
-            except ValueError:
-                row = -1
-            if row >= 0:
-                self.library_model.set_play_count(row, count)
-                self.library_model.set_last_played(row, played_at)
-                self.refresh_history()
-                self.update_playlists_using(PLAYS_TAG)
+        db_path, rel_path = entry["db_path"], entry["rel_path"]
+        if db_path is not None:  # (a server song the library hasn't got: no count)
+            self.db_writes.run(
+                lambda: library_db.increment_play_count(db_path, rel_path, played_at),
+                lambda count: self.on_play_counted(entry, count, played_at),
+            )
 
         scrobbling = self.window.actionScrobble.isChecked()
         if scrobbling and entry["artist"] and entry["title"]:  # Last.fm needs both
@@ -2614,6 +2615,20 @@ class MusicHive:
                     "timestamp": started_at or int(time.time()),
                 }
             )
+
+    def on_play_counted(self, entry: dict, count: int, played_at: float) -> None:
+        """The play count was raised in the database: show it, if that library is open."""
+        library = self.loaded_library
+        if library is None or library.db_path != entry["db_path"]:
+            return
+        try:
+            row = self.tracks.index(entry["path"])
+        except ValueError:
+            return
+        self.library_model.set_play_count(row, count)
+        self.library_model.set_last_played(row, played_at)
+        self.refresh_history()
+        self.update_playlists_using(PLAYS_TAG)
 
     def on_player_log_imported(self, plays: list[dict]) -> None:
         """A portable player's .scrobbler.log (Rockbox) was imported for Last.fm: its
@@ -3841,38 +3856,42 @@ class MusicHive:
         """A track's path relative to the library folder, as stored in the database."""
         return path.relative_to(self.loaded_library.root).as_posix()
 
-    def save_progress(self) -> None:
+    def save_progress(self, background: bool = True) -> None:
         """Write the session and the settings down now, not only when quitting, so
         that switching the computer off with MusicHive open loses little."""
         self._session_saved_at = time.monotonic()
-        self.save_session()
+        self.save_session(background)
         self.settings.sync()
 
-    def save_session(self) -> None:
-        """Remember the playing track, its position, the play order and the queue."""
+    def save_session(self, background: bool = False) -> None:
+        """Remember the playing track, its position, the play order and the queue.
+        In the background (see BackgroundWrites), or now, as when quitting."""
         library = self.loaded_library
         if library is None:
             return
         row, position_ms = self.current_index, self.position_ms
         if self.away_from_music:  # the music put aside for the episode or station
             row, position_ms = self.music_row_before, self.music_position_before
+        db_path = library.db_path
+        if 0 <= row < len(self.tracks):
+            rows, queued, order_position, stop_index = self.play_order.snapshot()
+            session = SavedSession(
+                rel_path=self.relative_path(self.tracks[row]),
+                position_ms=position_ms,
+                order=list(rows),
+                order_position=order_position,
+                queued=list(queued),
+                stop_after_index=stop_index,
+                playlist=self.saved_play_source(),
+            )
+            write = lambda: library_db.save_session(db_path, session)
+        else:
+            write = lambda: library_db.clear_session(db_path)
+        if background:
+            self.db_writes.run(write)
+            return
         try:
-            if 0 <= row < len(self.tracks):
-                rows, queued, order_position, stop_index = self.play_order.snapshot()
-                library_db.save_session(
-                    library.db_path,
-                    SavedSession(
-                        rel_path=self.relative_path(self.tracks[row]),
-                        position_ms=position_ms,
-                        order=rows,
-                        order_position=order_position,
-                        queued=queued,
-                        stop_after_index=stop_index,
-                        playlist=self.saved_play_source(),
-                    ),
-                )
-            else:
-                library_db.clear_session(library.db_path)
+            write()
         except (sqlite3.Error, OSError):
             pass  # failing to save must never get in the way of quitting
 
@@ -8806,7 +8825,8 @@ def main() -> int:
     # Logging out or shutting down: save first. The desktop asks through the session
     # manager; the system may also just send SIGTERM (or SIGHUP), which would end the
     # app without saving, so those quit it the normal way instead.
-    app.commitDataRequest.connect(lambda _manager: music_hive.save_progress())
+    # The session is ending: save now, before the app may be stopped.
+    app.commitDataRequest.connect(lambda _manager: music_hive.save_progress(background=False))
     for name in ("SIGTERM", "SIGHUP"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda _number, _frame: QTimer.singleShot(0, app.quit))

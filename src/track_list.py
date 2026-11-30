@@ -830,6 +830,23 @@ class TrackDelegate(QStyledItemDelegate):
         # Icons from assets/, in the colours of dark or light mode.
         self._placeholder = QIcon(str(theme.asset_path(placeholder)))
         self._stop_icon = QIcon(str(theme.asset_path(STOP_AFTER_ICON)))
+        # The bold title font and both fonts' metrics, kept for the font they were
+        # made from: making them for every row slowed down scrolling.
+        self._fonts_for: str | None = None
+        self._title_font = QFont()
+        self._title_metrics = QFontMetrics(self._title_font)
+        self._metrics = QFontMetrics(self._title_font)
+
+    def _fonts(self, font: QFont) -> tuple[QFont, QFontMetrics, QFontMetrics]:
+        """The title font, its metrics and the normal font's metrics."""
+        key = font.key()
+        if key != self._fonts_for:
+            self._title_font = QFont(font)
+            self._title_font.setBold(True)
+            self._title_metrics = QFontMetrics(self._title_font)
+            self._metrics = QFontMetrics(font)
+            self._fonts_for = key
+        return self._title_font, self._title_metrics, self._metrics
 
     def sizeHint(self, option, index) -> QSize:
         return QSize(200, self.COVER_SIZE + 2 * self.PADDING)
@@ -882,9 +899,7 @@ class TrackDelegate(QStyledItemDelegate):
         title = index.data(TrackListModel.TitleRole) or ""
         subtitle = index.data(TrackListModel.SubtitleRole) or ""
 
-        title_font = QFont(option.font)
-        title_font.setBold(True)
-        title_metrics = QFontMetrics(title_font)
+        title_font, title_metrics, metrics = self._fonts(option.font)
         title_height = title_metrics.height()
         # The marker needs the second line, even on a row with no text for it.
         two_lines = bool(subtitle) or stop_after
@@ -893,7 +908,7 @@ class TrackDelegate(QStyledItemDelegate):
         title_width = text_width
         duration = index.data(TrackListModel.DurationRole) or ""
         if duration:
-            duration_width = QFontMetrics(option.font).horizontalAdvance(duration)
+            duration_width = metrics.horizontalAdvance(duration)
             title_width = max(0, text_width - duration_width - self.TEXT_GAP)
             line_height = title_height if two_lines else self.COVER_SIZE
             painter.setFont(option.font)
@@ -927,7 +942,7 @@ class TrackDelegate(QStyledItemDelegate):
                 Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom,
                 title_text,
             )
-            subtitle_text = QFontMetrics(option.font).elidedText(
+            subtitle_text = metrics.elidedText(
                 subtitle, Qt.TextElideMode.ElideRight, subtitle_width
             )
             subtitle_rect = QRect(
