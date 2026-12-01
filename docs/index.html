@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MusicHive</title>
+<meta name="description" content="A desktop music player and organiser for Linux and Windows, for people who keep their music in folders.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #222023;
+    --panel: #2c2a2e;
+    --text: #ffffff;
+    --dim: rgba(255, 255, 255, 0.67);
+    --accent: #6c53a6;
+    --link: #b9a6ec;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f6f4f8;
+      --panel: #ffffff;
+      --text: #1d1b1f;
+      --dim: rgba(29, 27, 31, 0.67);
+      --link: #5a4291;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 "Inter", "Segoe UI", system-ui, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 16px 64px; }
+  header { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+  header img { width: 64px; height: 64px; }
+  h1 { font-size: 2.2rem; margin: 0; }
+  h2 { font-size: 1.2rem; margin: 40px 0 12px; }
+  .tagline { color: var(--dim); font-size: 1.1rem; margin: 0 0 28px; }
+  a { color: var(--link); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+  .button {
+    display: inline-block;
+    padding: 10px 22px;
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .button.main { background: var(--accent); color: #ffffff; }
+  .panel { background: var(--panel); border-radius: 16px; padding: 4px 22px; }
+  ul { padding-left: 20px; margin: 12px 0; }
+  li { margin: 4px 0; }
+  .dim { color: var(--dim); }
+  footer { margin-top: 48px; color: var(--dim); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="logo.svg" alt="">
+    <h1>MusicHive</h1>
+  </header>
+  <p class="tagline">A desktop music player and organiser for Linux and Windows, for people who keep their music in folders.</p>
+  <div class="buttons">
+    <a class="button main" href="https://github.com/music-hive-dev/MusicHive/releases/latest">Download</a>
+    <a class="button" href="https://github.com/music-hive-dev/MusicHive">Source code</a>
+  </div>
+
+  <h2>What it does</h2>
+  <div class="panel">
+    <ul>
+      <li>Plays your local library with playlists, auto-playlists, a queue, smart shuffle, crossfades, an equaliser and timed lyrics.</li>
+      <li>Keeps the library tidy: edit tags for many songs at once, look up genres, moods, BPM and key, years, publishers, covers and lyrics online, check every album's cover and tags, find duplicate songs and undo tag changes.</li>
+      <li>Sorts files into folders from a naming template, converts them to other formats and syncs them to a portable player.</li>
+      <li>Works with Last.fm, Discord, Subsonic servers, internet radio, podcasts and your desktop's media controls.</li>
+    </ul>
+  </div>
+
+  <h2>Where its data comes from</h2>
+  <div class="panel">
+    <ul>
+      <li>Album data, genres, years, publishers and names in Latin letters from <a href="https://musicbrainz.org">MusicBrainz</a>.</li>
+      <li>Genres and styles from <a href="https://www.discogs.com">Discogs</a>, genres and moods from <a href="https://www.theaudiodb.com">TheAudioDB</a>, scrobbling and artist info from <a href="https://www.last.fm">Last.fm</a>.</li>
+      <li>BPM and key data by <a href="https://getsongbpm.com">GetSongBPM</a>.</li>
+      <li>Lyrics from <a href="https://lrclib.net">LRCLIB</a>, radio stations from <a href="https://www.radio-browser.info">Radio Browser</a>, covers and artist pictures from Deezer and iTunes.</li>
+    </ul>
+  </div>
+
+  <footer>
+    <p>Free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU General Public License</a>, version 3 or later. It comes with no warranty.</p>
+  </footer>
+</main>
+</body>
+</html>
