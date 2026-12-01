@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>importDialog</class>
+ <widget class="QDialog" name="importDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>500</width>
+    <height>460</height>
+   </rect>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>480</width>
+    <height>0</height>
+   </size>
+  </property>
+  <property name="windowTitle">
+   <string>Import Songs</string>
+  </property>
+  <layout class="QVBoxLayout" name="importLayoutMain">
+   <item>
+    <widget class="QLabel" name="importSummary">
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QFormLayout" name="importLibraryForm">
+     <item row="0" column="0">
+      <widget class="QLabel" name="importLibraryLabel">
+       <property name="text">
+        <string>Into library:</string>
+       </property>
+      </widget>
+     </item>
+     <item row="0" column="1">
+      <widget class="QComboBox" name="importLibrary"/>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="importWhereGroup">
+     <property name="title">
+      <string>Into the library folder</string>
+     </property>
+     <property name="toolTip">
+      <string>Songs that are in the library's folder already stay where they are.</string>
+     </property>
+     <layout class="QFormLayout" name="importWhereForm">
+      <item row="0" column="0">
+       <widget class="QLabel" name="importLayoutLabel">
+        <property name="text">
+         <string>Place them:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QComboBox" name="importLayout">
+        <item><property name="text"><string>Keeping their folders</string></property></item>
+        <item><property name="text"><string>Sorted by a naming template</string></property></item>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="importTemplateLabel">
+        <property name="text">
+         <string>Template:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QLineEdit" name="importTemplate">
+        <property name="toolTip">
+         <string>The same naming template as Organise Files, such as &lt;albumartist&gt;/&lt;album&gt;/&lt;trackno&gt; - &lt;title&gt;</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0" colspan="2">
+       <widget class="QLabel" name="importTemplateProblem">
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="0" colspan="2">
+       <widget class="QCheckBox" name="importMove">
+        <property name="text">
+         <string>Move the files instead of copying them</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="importAfterGroup">
+     <property name="title">
+      <string>Afterwards</string>
+     </property>
+     <layout class="QVBoxLayout" name="importAfterLayout">
+      <item>
+       <layout class="QHBoxLayout" name="importAutoTagRow">
+        <item>
+         <widget class="QCheckBox" name="importAutoTag">
+          <property name="text">
+           <string>Auto-Tag them</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="importAutoTagOptions">
+          <property name="text">
+           <string>Options…</string>
+          </property>
+          <property name="toolTip">
+           <string>What Auto-Tag looks up: genres, mood, BPM and key, year, publisher, names in Latin letters, lyrics</string>
+          </property>
+          <property name="autoDefault">
+           <bool>false</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="importAutoTagRowSpacer">
+          <property name="orientation">
+           <enum>Qt::Orientation::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>40</width>
+            <height>20</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <widget class="QCheckBox" name="importLevel">
+        <property name="text">
+         <string>Level their volume</string>
+        </property>
+        <property name="toolTip">
+         <string>Measures the songs of the library that are not levelled yet, as Level Volume does</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <layout class="QHBoxLayout" name="importRelevelRow">
+        <property name="leftMargin">
+         <number>24</number>
+        </property>
+        <item>
+         <widget class="QCheckBox" name="importRelevel">
+          <property name="text">
+           <string>Measure them again even if they are levelled already</string>
+          </property>
+          <property name="toolTip">
+           <string>Songs from another library or program bring their volume tags along; this measures the imported songs afresh. The rest of the library is left as it is.</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <layout class="QHBoxLayout" name="importPlaylistRow">
+        <item>
+         <widget class="QLabel" name="importPlaylistLabel">
+          <property name="text">
+           <string>Add to playlist:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QComboBox" name="importPlaylist">
+          <item><property name="text"><string>None</string></property></item>
+          <item><property name="text"><string>A new playlist</string></property></item>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLineEdit" name="importPlaylistName">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+            <horstretch>1</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
+          </property>
+          <property name="placeholderText">
+           <string>Name of the new playlist</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <spacer name="importSpacer">
+     <property name="orientation">
+      <enum>Qt::Orientation::Vertical</enum>
+     </property>
+     <property name="sizeHint" stdset="0">
+      <size>
+       <width>20</width>
+       <height>0</height>
+      </size>
+     </property>
+    </spacer>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="importButtonBox">
+     <property name="standardButtons">
+      <set>QDialogButtonBox::StandardButton::Cancel|QDialogButtonBox::StandardButton::Ok</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

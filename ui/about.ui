@@ -61,7 +61,7 @@
      <property name="text">
       <string>&lt;p&gt;A desktop music player and organiser for people who keep their music in folders.&lt;/p&gt;
 &lt;p&gt;MusicHive plays your local library with playlists, auto-playlists, a queue, smart shuffle, crossfades, an equaliser and timed lyrics. It also helps keep the library tidy: edit tags for many songs at once, find covers, genres and lyrics online, check every album's cover and tags, look albums up on MusicBrainz, find duplicate songs, undo tag changes, sort files into folders from a naming template, convert them to other formats and sync them to a portable player.&lt;/p&gt;
-&lt;p&gt;It works with Last.fm, Discord and your desktop's media controls.&lt;/p&gt;
+&lt;p&gt;It works with Last.fm, ListenBrainz, Discord and your desktop's media controls.&lt;/p&gt;
 &lt;p&gt;Free software under the &lt;a href=&quot;https://www.gnu.org/licenses/gpl-3.0.html&quot;&gt;GNU General Public License&lt;/a&gt;, version 3 or later. It comes with no warranty.&lt;/p&gt;
 &lt;h3&gt;Libraries&lt;/h3&gt;
 &lt;p&gt;
@@ -82,6 +82,8 @@ The &lt;a href=&quot;https://rsms.me/inter/&quot;&gt;Inter&lt;/a&gt; font, SIL O
 &lt;h3&gt;Data&lt;/h3&gt;
 &lt;p&gt;
 Album data from &lt;a href=&quot;https://musicbrainz.org&quot;&gt;MusicBrainz&lt;/a&gt;, &lt;a href=&quot;https://creativecommons.org/publicdomain/zero/1.0/&quot;&gt;CC0&lt;/a&gt; (public domain).&lt;br&gt;
+Genres from &lt;a href=&quot;https://musicbrainz.org&quot;&gt;MusicBrainz&lt;/a&gt;, &lt;a href=&quot;https://www.discogs.com&quot;&gt;Discogs&lt;/a&gt;, &lt;a href=&quot;https://www.theaudiodb.com&quot;&gt;TheAudioDB&lt;/a&gt; and &lt;a href=&quot;https://www.last.fm&quot;&gt;Last.fm&lt;/a&gt;.&lt;br&gt;
+BPM and key from &lt;a href=&quot;https://getsongbpm.com&quot;&gt;GetSongBPM&lt;/a&gt;.&lt;br&gt;
 Lyrics from &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, radio stations from &lt;a href=&quot;https://www.radio-browser.info&quot;&gt;Radio Browser&lt;/a&gt;.
 &lt;/p&gt;</string>
      </property>

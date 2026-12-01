@@ -1023,11 +1023,17 @@ QTabBar::tab:selected {
     color: #ffffff;
     border: none;
     border-radius: 14px;
-    /* The icon sits in the round left end, 6px from the edge, so its middle is 14px
-       in, the pill's radius. No padding on the right: there the close button sits in
-       the round end the same way (src/tab_strip.py places it). */
-    padding: 6px 0px 6px 6px;
+    /* Other tab bars (the tag editor's, Settings') have no icons or close buttons:
+       the name sits in the middle of the pill. */
+    padding: 6px 12px;
     min-height: 16px; /* 28px with the padding, so tabs without an icon are round too */
+}
+
+/* The main window's tabs: the icon sits in the round left end, 6px from the edge,
+   so its middle is 14px in, the pill's radius. No padding on the right: there the
+   close button sits in the round end the same way (src/tab_strip.py places it). */
+QTabBar#tabStrip::tab:selected {
+    padding: 6px 0px 6px 6px;
 }
 
 /* The close button of a selected tab: a circle in the pill's right end. */
@@ -1243,7 +1249,7 @@ QTableView::item:last {
 }
 
 /* The shortcuts (Settings): a heading per menu, and its actions as outlined rows */
-QLabel#shortcutsHint, QLabel#onlineSecretsHelp {
+QLabel#shortcutsHint, QLabel#onlineSecretsHelp, QLabel#autoTagGenresNote, QLabel#listenBrainzStatus {
     color: rgba(255, 255, 255, 170);
 }
 
@@ -5416,6 +5422,9 @@ QLabel#newTabHint {
     <addaction name="actionRescanLibrary"/>
     <addaction name="actionRemoveLibrary"/>
     <addaction name="separator"/>
+    <addaction name="actionImportSongs"/>
+    <addaction name="actionImportFolder"/>
+    <addaction name="separator"/>
     <addaction name="actionImportPlaylist"/>
     <addaction name="actionExportPlaylist"/>
     <addaction name="separator"/>
@@ -5454,6 +5463,7 @@ QLabel#newTabHint {
     <addaction name="actionStopAfterCurrentSong"/>
     <addaction name="actionStopAfterAlbum"/>
     <addaction name="actionScrobble"/>
+    <addaction name="actionListenBrainz"/>
     <addaction name="actionDiscordPresence"/>
     <addaction name="actionRepeat"/>
     <addaction name="actionShuffle"/>
@@ -5493,8 +5503,7 @@ QLabel#newTabHint {
      <string>&amp;Tools</string>
     </property>
     <addaction name="actionAudioScrobbleLastFm"/>
-    <addaction name="actionAutoTagGenres"/>
-    <addaction name="actionAutoLyrics"/>
+    <addaction name="actionAutoTag"/>
     <addaction name="actionCheckCovers"/>
     <addaction name="actionCheckTags"/>
     <addaction name="actionFindDuplicates"/>
@@ -6061,11 +6070,14 @@ QPushButton {
        </item>
        <item>
         <layout class="QVBoxLayout" name="verticalLayout_3">
+         <property name="spacing">
+          <number>2</number>
+         </property>
          <property name="leftMargin">
           <number>0</number>
          </property>
          <property name="topMargin">
-          <number>0</number>
+          <number>10</number>
          </property>
          <property name="bottomMargin">
           <number>0</number>
@@ -6118,7 +6130,7 @@ QPushButton {
              <property name="font">
               <font>
                <family>Inter</family>
-               <pointsize>12</pointsize>
+               <pointsize>16</pointsize>
                <italic>false</italic>
                <bold>true</bold>
                <underline>false</underline>
@@ -6133,7 +6145,7 @@ QPushButton {
       color: #ffffff;
       font-family: &quot;Inter&quot;, sans-serif;
   	font-weight: bold;
-      font-size: 12pt;
+      font-size: 16pt;
       border: none;
   }</string>
              </property>
@@ -6700,31 +6712,46 @@ QWidget {
     <enum>QAction::MenuRole::NoRole</enum>
    </property>
   </action>
-  <action name="actionAutoTagGenres">
+  <action name="actionImportSongs">
    <property name="icon">
     <iconset>
-     <normaloff>../assets/bot.svg</normaloff>../assets/bot.svg</iconset>
+     <normaloff>../assets/file-music.svg</normaloff>../assets/file-music.svg</iconset>
    </property>
    <property name="text">
-    <string>Auto-Tag Genres…</string>
+    <string>Import Songs…</string>
    </property>
    <property name="toolTip">
-    <string>Replace the genres of the selected songs with those found online</string>
+    <string>Copy or move song files into a library (you can also drop them on the window)</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>
    </property>
   </action>
-  <action name="actionAutoLyrics">
+  <action name="actionImportFolder">
    <property name="icon">
     <iconset>
-     <normaloff>../assets/mic-vocal.svg</normaloff>../assets/mic-vocal.svg</iconset>
+     <normaloff>../assets/folder-input.svg</normaloff>../assets/folder-input.svg</iconset>
    </property>
    <property name="text">
-    <string>Find Lyrics…</string>
+    <string>Import Folder…</string>
    </property>
    <property name="toolTip">
-    <string>Look up the lyrics of the selected songs online and save them</string>
+    <string>Copy or move a folder of songs into a library (you can also drop it on the window)</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="actionAutoTag">
+   <property name="icon">
+    <iconset>
+     <normaloff>../assets/tag.svg</normaloff>../assets/tag.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Auto-Tag…</string>
+   </property>
+   <property name="toolTip">
+    <string>Look up genres, mood, BPM and key, year, publisher, names in Latin letters and lyrics for the selected songs online</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>
@@ -7123,6 +7150,20 @@ QWidget {
    </property>
    <property name="shortcut">
     <string>Ctrl+V</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="actionListenBrainz">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Send to ListenBrainz</string>
+   </property>
+   <property name="toolTip">
+    <string>Send what you listen to ListenBrainz (needs a token: Settings, Online)</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>

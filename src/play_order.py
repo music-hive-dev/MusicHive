@@ -173,15 +173,19 @@ class PlayOrder:
         self._count += count
 
     def library_row_removed(self, row: int) -> None:
-        """A library track was deleted: drop its entries and renumber the rest."""
+        """A library track was deleted: drop its entries and renumber the rest.
+
+        If it is the playing track, the track after it becomes the current one (so
+        Upcoming keeps going from there); at the end of the order, none is."""
         entries: list[Entry] = []
         position = self._position
+        current_gone = False
         for index, entry in enumerate(self._entries):
             if entry.row == row:
                 if index < self._position:
                     position -= 1
                 elif index == self._position:
-                    position = -1
+                    current_gone = True
                 continue
             if entry.row > row:
                 entry.row -= 1
@@ -189,6 +193,8 @@ class PlayOrder:
         self._entries = entries
         self._context = [r - 1 if r > row else r for r in self._context if r != row]
         self._count = max(0, self._count - 1)
+        if current_gone and not 0 <= position < len(entries):
+            position = -1  # it was the last: nothing comes after it
         self._position = position
 
     # ----- choosing a track -----

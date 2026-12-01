@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from src.i18n import tr
+from src.net_errors import connection_problem
 
 API_URL = "https://musicbrainz.org/ws/2"
 RELEASE_PAGE_URL = "https://musicbrainz.org/release/"
@@ -93,8 +94,8 @@ def _get(path: str, params: dict[str, str], cancel: threading.Event | None = Non
                 raise MusicBrainzError(tr("MusicBrainz does not know that release")) from error
             raise MusicBrainzError(f"HTTP {error.code} {error.reason}") from error
         except (urllib.error.URLError, TimeoutError, OSError) as error:
-            raise MusicBrainzError(tr("Cannot reach MusicBrainz: {error}").format(
-                error=error,
+            raise MusicBrainzError(tr("Cannot reach MusicBrainz: {problem}. Try again in a moment.").format(
+                problem=connection_problem(error),
             )) from error
         except ValueError as error:
             raise MusicBrainzError(tr("MusicBrainz sent something unexpected")) from error
@@ -383,16 +384,18 @@ def _latin_of(entry: dict, wanted: str) -> str:
 
 
 def find_latin_names(
-    artist: str, album: str, title: str, cancel: threading.Event | None = None
+    artist: str, album: str, title: str, cancel: threading.Event | None = None,
+    want_artist: bool = True,
 ) -> dict[str, str]:
     """Names written in Latin letters, from MusicBrainz, for those of `artist`, `album`
     and `title` that aren't: {"artist": …, "album": …, "title": …}, only those found.
+    Without `want_artist`, the artist only narrows the album and title searches.
     Raises MusicBrainzError."""
     def escape(text: str) -> str:
         return LUCENE_SPECIAL.sub(r"\\\1", text)
 
     found: dict[str, str] = {}
-    if artist and not is_latin(artist):
+    if want_artist and artist and not is_latin(artist):
         answer = _get("artist", {"query": f'artist:"{escape(artist)}" OR alias:"{escape(artist)}"', "limit": "5"}, cancel)
         for entry in (answer or {}).get("artists", []):
             latin = _latin_of(entry, artist)
@@ -417,3 +420,178 @@ def find_latin_names(
                 found["title"] = latin
                 break
     return found
+
+
+# ----- genres (the tag editor's Find Genres, and looking up many songs at once) -----
+
+
+GENRE_LIST_URL = "https://musicbrainz.org/ws/2/genre/all?fmt=txt"
+GENRE_LIST_FILE = "musicbrainz_genres.txt"  # in the data folder
+GENRE_LIST_DAYS = 30  # how long the downloaded list is used before asking again
+_genre_list_lock = threading.Lock()
+_genre_list: dict[str, str] | None = None  # squashed name -> MusicBrainz's own name
+
+
+def _squash(name: str) -> str:
+    """A tag's name with case, spaces and punctuation taken out: "Hip-Hop" and
+    "hiphop" become the same."""
+    return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", name).casefold().replace("&", "and"))
+
+
+def _known_genres(cancel: threading.Event | None) -> dict[str, str]:
+    """MusicBrainz's list of genres, kept in the data folder for a month. {} if it
+    cannot be had."""
+    global _genre_list
+    with _genre_list_lock:
+        if _genre_list is not None:
+            return _genre_list
+        from src.library_db import data_dir  # not at the top: it needs Qt settings
+
+        path = data_dir() / GENRE_LIST_FILE
+        text = ""
+        try:
+            if time.time() - path.stat().st_mtime < GENRE_LIST_DAYS * 86400:
+                text = path.read_text(encoding="utf-8")
+        except OSError:
+            pass
+        if not text:
+            if not _wait_turn(cancel):
+                return {}  # cancelled: ask again next time
+            request = urllib.request.Request(GENRE_LIST_URL, headers={"User-Agent": USER_AGENT})
+            try:
+                with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+                    text = response.read().decode("utf-8")
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+            except (urllib.error.URLError, TimeoutError, OSError, UnicodeDecodeError):
+                try:  # an old list is better than none
+                    text = path.read_text(encoding="utf-8")
+                except OSError:
+                    text = ""
+        _genre_list = {_squash(line): line.strip() for line in text.splitlines() if line.strip()}
+        return _genre_list
+
+
+def _genre_names(entry: dict, cancel: threading.Event | None) -> list[str]:
+    """An entry's genres, the most voted for first. Without any, its tags that are
+    genres written another way ("hiphop", "Post-Rock"), named as MusicBrainz names them."""
+    def voted(items) -> list[dict]:
+        found = [i for i in items or [] if isinstance(i, dict) and i.get("name") and int(i.get("count") or 0) > 0]
+        return sorted(found, key=lambda i: -int(i.get("count") or 0))
+
+    names = [str(g["name"]).strip() for g in voted(entry.get("genres"))]
+    if names or not entry.get("tags"):
+        return names
+    known = _known_genres(cancel)
+    found = (known.get(_squash(str(tag["name"]))) for tag in voted(entry.get("tags")))
+    return list(dict.fromkeys(name for name in found if name))
+
+
+def _matches(entries: list, name: str, artist: str) -> list[str]:
+    """The ids of the search results that are `name` by `artist`, the best first."""
+    wanted, by = plain(name), plain(artist)
+    matches = []
+    for entry in entries:
+        if int(entry.get("score") or 0) < 80:
+            continue
+        own = plain(entry.get("title") or entry.get("name") or "")
+        if own != wanted:
+            continue
+        credit = _credit(entry.get("artist-credit"))
+        if credit and by and plain(credit) != by and by not in plain(credit):
+            continue  # a song or album of the same name by someone else
+        if entry.get("id"):
+            matches.append(entry["id"])
+    return matches
+
+
+# level: (what MusicBrainz calls it, the list in a search answer, the search field)
+_GENRE_LOOKUPS = {
+    "song": ("recording", "recordings", "recording"),
+    "album": ("release-group", "release-groups", "releasegroup"),
+    "artist": ("artist", "artists", "artist"),
+}
+
+
+def find_genres(
+    level: str, artist: str, name: str, cancel: threading.Event | None = None
+) -> list[str]:
+    """The genres MusicBrainz knows for a song ("song", `name` its title), an album
+    ("album", `name` its title) or `artist` ("artist"); best first. [] if none or
+    if cancelled. Raises MusicBrainzError.
+
+    Several entries of the same name by the same artist (live versions, remasters,
+    reissues) are tried in turn, as only some of them may have genres."""
+    def escape(text: str) -> str:
+        return LUCENE_SPECIAL.sub(r"\\\1", text)
+
+    if not artist or level not in _GENRE_LOOKUPS or (level != "artist" and not name):
+        return []
+    kind, plural, field_name = _GENRE_LOOKUPS[level]
+    if level == "artist":
+        name, query = artist, f'artist:"{escape(artist)}"'
+    else:
+        query = f'{field_name}:"{escape(name)}" AND artist:"{escape(artist)}"'
+    answer = _get(kind, {"query": query, "limit": "10"}, cancel)
+    if answer is None:
+        return []
+    matches = _matches(answer.get(plural, []), name, "" if level == "artist" else artist)
+    for mbid in matches[:3]:  # each one is another request, at one a second
+        entry = _get(f"{kind}/{mbid}", {"inc": "genres tags"}, cancel)
+        if entry is None:
+            return []
+        genres = _genre_names(entry, cancel)
+        if genres:
+            return genres
+    return []
+
+
+# ----- an album's year and label (Auto-Tag) -----
+
+
+def _album_search(kind: str, field_name: str, artist: str, album: str, cancel) -> list[dict] | None:
+    """Search results for `album` by `artist` that have its name; None if cancelled."""
+    def escape(text: str) -> str:
+        return LUCENE_SPECIAL.sub(r"\\\1", text)
+
+    query = f'{field_name}:"{escape(album)}" AND artist:"{escape(artist)}"'
+    answer = _get(kind, {"query": query, "limit": "10"}, cancel)
+    if answer is None:
+        return None
+    wanted, by = plain(album), plain(artist)
+    found = []
+    for entry in answer.get(kind + "s", []):
+        if int(entry.get("score") or 0) < 80 or plain(entry.get("title") or "") != wanted:
+            continue
+        credit = plain(_credit(entry.get("artist-credit")))
+        if credit and by and credit != by and by not in credit:
+            continue
+        found.append(entry)
+    return found
+
+
+def find_year(artist: str, album: str, cancel: threading.Event | None = None) -> str:
+    """The year an album first came out, such as "1997"; "" if MusicBrainz does not
+    know it (or if cancelled). Raises MusicBrainzError."""
+    if not artist or not album:
+        return ""
+    for entry in _album_search("release-group", "releasegroup", artist, album, cancel) or []:
+        year = _year(entry.get("first-release-date") or "")
+        if year:
+            return year
+    return ""
+
+
+def find_label(artist: str, album: str, cancel: threading.Event | None = None) -> str:
+    """The record label that put an album out, its official releases first; "" if
+    MusicBrainz does not know it (or if cancelled). Raises MusicBrainzError."""
+    if not artist or not album:
+        return ""
+    releases = _album_search("release", "release", artist, album, cancel) or []
+    releases.sort(key=lambda entry: entry.get("status") != "Official")
+    for entry in releases:
+        for info in entry.get("label-info") or []:
+            name = ((info or {}).get("label") or {}).get("name") or ""
+            if name and name.casefold() not in ("[no label]", "no label"):
+                return name
+    return ""

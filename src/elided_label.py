@@ -146,6 +146,12 @@ class ElidedLabel(QObject):
         label = self._label
         label.ensurePolished()  # the font from the stylesheet
         metrics = QFontMetrics(label.font())
+        if self._max_lines == 1:
+            # As tall as a line of its own font, whatever the text: letters its font
+            # lacks (Japanese, Chinese…) come from another font whose lines are taller,
+            # which would otherwise make the label, and the window around it, grow.
+            margins = label.contentsMargins()
+            label.setFixedHeight(metrics.height() + margins.top() + margins.bottom())
         if self._as_wide_as_text:
             margins = label.contentsMargins()
             width = metrics.horizontalAdvance(self._text) + margins.left() + margins.right() + 2

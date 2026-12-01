@@ -47,6 +47,14 @@ def split_genres(text: str) -> list[str]:
     return [name for name in re.split(r"\s*[;,]\s*", text.strip()) if name]
 
 
+def add_genres(current: str, found: list[str]) -> list[str]:
+    """The genres in `current` (a genre tag) followed by those of `found` it does not
+    have yet, so a song's own genres are kept."""
+    kept = split_genres(current)
+    have = {name.casefold() for name in kept}
+    return kept + [name for name in found if name.casefold() not in have]
+
+
 def _genres(info: TrackInfo) -> list[str]:
     return split_genres(info.genre)
 

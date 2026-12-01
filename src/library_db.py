@@ -832,6 +832,31 @@ def move_tracks(db_path: Path, moves: dict[str, str]) -> None:
                 )
 
 
+def added_times(db_path: Path, rel_paths: list[str]) -> dict[str, float]:
+    """When these tracks joined the library ({relative path: seconds since 1970})."""
+    with connect(db_path) as conn:
+        found: dict[str, float] = {}
+        for start in range(0, len(rel_paths), 500):  # SQLite limits the number of "?"
+            part = rel_paths[start : start + 500]
+            marks = ", ".join("?" * len(part))
+            found.update(conn.execute(
+                f"SELECT rel_path, added_at FROM track_added WHERE rel_path IN ({marks})", part
+            ).fetchall())
+        return found
+
+
+def file_states(db_path: Path) -> dict[str, tuple[int | None, float | None]]:
+    """Each track's file size and date as last read ({relative path: (size, date)}),
+    for telling which files changed since."""
+    with connect(db_path) as conn:
+        return {
+            rel_path: (size, modified)
+            for rel_path, size, modified in conn.execute(
+                "SELECT rel_path, file_size, modified FROM tracks"
+            )
+        }
+
+
 def track_paths(db_path: Path) -> list[str]:
     """The relative path of every track of a library."""
     with connect(db_path) as conn:
@@ -891,6 +916,19 @@ def merge_plays(db_path: Path, keep: str, merged: list[str]) -> tuple[int, float
                     (keep, added_at),
                 )
     return count, last_played, added_at
+
+
+def drop_tracks(db_path: Path, rel_paths: list[str]) -> None:
+    """Take tracks whose files are gone out of the library, as a rescan does: their
+    plays, ratings and settings stay, in case the files come back."""
+    with connect(db_path) as conn:
+        with conn:
+            conn.executemany("DELETE FROM tracks WHERE rel_path = ?", ((rel,) for rel in rel_paths))
+            conn.executemany("DELETE FROM track_tags WHERE rel_path = ?", ((rel,) for rel in rel_paths))
+            conn.execute(
+                "DELETE FROM covers WHERE cover_key NOT IN "
+                "(SELECT cover_key FROM tracks WHERE cover_key IS NOT NULL)"
+            )
 
 
 def remove_track(db_path: Path, rel_path: str) -> None:

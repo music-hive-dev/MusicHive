@@ -17,19 +17,22 @@ from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import QDialog, QListWidgetItem, QWidget
 
-from src.artist_info import LASTFM_RETRY_CODES, LookupFailed, RateLimited, download
+from src.artist_info import LookupFailed, RateLimited, download
 from src.i18n import tr
-from src.lastfm import LastFmError, fetch_top_tags
+from src.discogs import find_genres as find_discogs_genres
+from src.getsongbpm import find_tempo
+from src.lastfm import PRO_NEEDED, LastFmError, fetch_top_tags
 from src.lastfm_dialog import load_dialog
 from src.library_db import track_key
-from src.musicbrainz import find_latin_names
+from src.musicbrainz import MusicBrainzError, find_latin_names
+from src.musicbrainz import find_genres as find_musicbrainz_genres
+from src.theaudiodb import find_genres as find_theaudiodb_genres
+from src.theaudiodb import find_mood
+from src.web_api import WebApiError
 
 MAX_COVERS = 6
 MAX_GENRES = 12
 GENRES_TICKED_AT_FIRST = 3
-AUTO_TAG_PAUSE_SECONDS = 0.25  # between songs, to stay inside Last.fm's rate limit
-AUTO_TAG_ALL = None  # as the number of genres per song: no limit
-AUTO_TAG_CANCELLED = 0
 COMPARE_SIDE = 360  # pixels
 
 
@@ -195,14 +198,83 @@ def find_covers(artist: str, album: str) -> list[FoundCover]:
     return covers
 
 
+@dataclass(frozen=True)
+class OnlineKeys:
+    """The keys of the services that need one, from the secrets file ("" if none)."""
+
+    lastfm: str = ""
+    discogs: str = ""
+    theaudiodb: str = ""  # "" uses TheAudioDB's free shared key
+    getsongbpm: str = ""
+
+
+GENRE_LEVELS = ("song", "album", "artist")
+# Last.fm only answers keys of Last.fm Pro subscribers (since December 2026). Once
+# it has said no, it is not asked again until MusicHive starts again.
+_lastfm_refused = threading.Event()
+
+
+def _genre_sources(keys: OnlineKeys) -> list[tuple[str, Callable[[str, str, str, threading.Event | None], list[str]]]]:
+    """(name, lookup(level, artist, name, cancel)) for each service to ask, in order."""
+    sources = [("MusicBrainz", find_musicbrainz_genres)]
+    if keys.discogs:
+        sources.append(("Discogs", lambda *a: find_discogs_genres(keys.discogs, *a)))
+    sources.append(("TheAudioDB", lambda *a: find_theaudiodb_genres(keys.theaudiodb, *a)))
+    if keys.lastfm:
+        sources.append(("Last.fm", lambda level, artist, name, _cancel: fetch_top_tags(keys.lastfm, level, artist, name)))
+    return sources
+
+
+def _nicely_written(name: str) -> str:
+    """Last.fm and MusicBrainz write genres in small letters ("hip hop"); those
+    get capitals ("Hip Hop"). Names written with capitals ("R&B") stay as they are."""
+    name = " ".join(name.split())
+    return " ".join(word.capitalize() for word in name.split()) if name == name.lower() else name
+
+
 def find_genres(
-    api_key: str, artist: str, title: str, album: str, limit: int | None = MAX_GENRES
+    keys: OnlineKeys,
+    artist: str,
+    title: str,
+    album: str,
+    limit: int | None = MAX_GENRES,
+    cancel: threading.Event | None = None,
 ) -> list[str]:
-    """Genres for a song, best first. Raises if Last.fm cannot be asked."""
-    if not api_key:
-        raise LookupFailed(tr("this needs a Last.fm API key"))
-    names = fetch_top_tags(api_key, artist, title, album)[:limit]
-    return [" ".join(word.capitalize() for word in name.split()) for name in names]
+    """Genres for a song, best first. The song itself is looked up first, then its
+    album (without a title, that is where it starts), then its artist; at each step
+    MusicBrainz is asked first, then Discogs (with a token), TheAudioDB and Last.fm
+    (with a key), and the first that knows genres wins.
+
+    A service that cannot be asked is left out for the rest of the search. Raises
+    LookupFailed, saying why, if nothing was found and some service could not be
+    asked (Last.fm refusing because it needs Pro does not count)."""
+    names_for = {"song": title, "album": album, "artist": artist}
+    broken: dict[str, str] = {}  # service -> what went wrong
+    for level in GENRE_LEVELS:
+        if not names_for[level] or not artist:
+            continue
+        for service, lookup in _genre_sources(keys):
+            if service in broken or (service == "Last.fm" and _lastfm_refused.is_set()):
+                continue
+            if cancel is not None and cancel.is_set():
+                return []
+            try:
+                names = lookup(level, artist, names_for[level], cancel)
+            except LastFmError as error:
+                if error.code == PRO_NEEDED:
+                    _lastfm_refused.set()
+                else:
+                    broken[service] = error.message
+                continue
+            except (MusicBrainzError, WebApiError) as error:
+                broken[service] = str(error)
+                continue
+            names = [n for n in dict.fromkeys(_nicely_written(n) for n in names) if n]
+            if names:
+                return names[:limit]
+    if broken:
+        raise LookupFailed("\n".join(broken.values()))
+    return []
 
 
 class _Signals(QObject):
@@ -210,6 +282,8 @@ class _Signals(QObject):
     genres_found = Signal(int, object, str)  # request, list of genre names, error
     lyrics_found = Signal(int, object, str)  # request, list of FoundLyrics, error
     latin_found = Signal(int, object, str)  # request, {"artist"/"album"/"title": name}, error
+    tempo_found = Signal(int, object, str)  # request, Tempo or None, error
+    mood_found = Signal(int, object, str)  # request, mood ("" if none), error
     auto_tag_progress = Signal(int, int)  # songs done, total
     auto_tag_finished = Signal(object, int, str, bool)  # results, not found, error, stopped
     auto_lyrics_progress = Signal(int, int)  # songs done, total
@@ -377,65 +451,6 @@ class _AutoLyricsTask(QRunnable):
         return None
 
 
-@dataclass
-class AutoTagSong:
-    path: Path
-    artist: str
-    title: str
-    album: str
-    also: tuple[str, str, str] | None = None  # as for AutoLyricsSong
-
-
-class _AutoTagTask(QRunnable):
-    """Looks up each song's genres. Nothing is written here."""
-
-    def __init__(
-        self,
-        api_key: str,
-        songs: list[AutoTagSong],
-        limit: int | None,
-        cancel: threading.Event,
-        signals: _Signals,
-    ) -> None:
-        super().__init__()
-        self._api_key = api_key
-        self._songs = songs
-        self._limit = limit
-        self._cancel = cancel
-        self._signals = signals
-
-    def run(self) -> None:
-        results: list[tuple[Path, list[str]]] = []
-        not_found = 0
-        error = ""
-        for done, song in enumerate(self._songs, start=1):
-            if self._cancel.is_set():
-                break
-            genres: list[str] = []
-            try:
-                if song.artist:
-                    genres = find_genres(
-                        self._api_key, song.artist, song.title, song.album, self._limit
-                    )
-                if not genres and song.also and song.also[0]:
-                    artist, title, album = song.also
-                    genres = find_genres(self._api_key, artist, title, album, self._limit)
-            except LastFmError as problem:
-                if problem.code in LASTFM_RETRY_CODES:  # no point in trying the rest now
-                    error = problem.message
-                    break
-            except Exception as problem:  # never let a thread die silently
-                error = str(problem)
-                break
-            if genres:
-                results.append((song.path, genres))
-            else:
-                not_found += 1
-            self._signals.auto_tag_progress.emit(done, len(self._songs))
-            time.sleep(AUTO_TAG_PAUSE_SECONDS)
-        self._signals.auto_tag_finished.emit(results, not_found, error, self._cancel.is_set())
-
-
 class _SearchTask(QRunnable):
     def __init__(self, request: int, search: Callable[[], list], signal) -> None:
         super().__init__()
@@ -457,6 +472,8 @@ class OnlineSearch(QObject):
     genres_found = Signal(int, object, str)
     lyrics_found = Signal(int, object, str)
     latin_found = Signal(int, object, str)
+    tempo_found = Signal(int, object, str)
+    mood_found = Signal(int, object, str)
     auto_tag_progress = Signal(int, int)  # songs done, total
     auto_tag_finished = Signal(object, int, str, bool)  # results, not found, error, stopped
     auto_lyrics_progress = Signal(int, int)
@@ -464,15 +481,17 @@ class OnlineSearch(QObject):
     auto_lyrics_waiting = Signal(int)
     auto_lyrics_checking = Signal(int, int)
 
-    def __init__(self, api_key: str, parent: QObject | None = None) -> None:
+    def __init__(self, keys: OnlineKeys, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self._api_key = api_key
+        self._keys = keys
         self._request = 0
         self._signals = _Signals(self)
         self._signals.covers_found.connect(self.covers_found)
         self._signals.genres_found.connect(self.genres_found)
         self._signals.lyrics_found.connect(self.lyrics_found)
         self._signals.latin_found.connect(self.latin_found)
+        self._signals.tempo_found.connect(self.tempo_found)
+        self._signals.mood_found.connect(self.mood_found)
         self._signals.auto_tag_progress.connect(self.auto_tag_progress)
         self._signals.auto_tag_finished.connect(self.auto_tag_finished)
         self._signals.auto_lyrics_progress.connect(self.auto_lyrics_progress)
@@ -500,10 +519,10 @@ class OnlineSearch(QObject):
         self, artist: str, title: str, album: str, also: tuple[str, str, str] | None = None
     ) -> int:
         def search() -> list:
-            found = find_genres(self._api_key, artist, title, album)
+            found = find_genres(self._keys, artist, title, album)
             if not found and also and any(also):
                 found = find_genres(
-                    self._api_key, also[0] or artist, also[1] or title, also[2] or album
+                    self._keys, also[0] or artist, also[1] or title, also[2] or album
                 )
             return found
 
@@ -530,12 +549,41 @@ class OnlineSearch(QObject):
         The result is a dict, not a list: _SearchTask hands it on as it is."""
         return self._start(lambda: find_latin_names(artist, album, title), self._signals.latin_found)
 
-    def auto_tag(self, songs: list[AutoTagSong], limit: int | None) -> None:
-        """Look up the genres of many songs, reporting through the auto_tag signals."""
+    @property
+    def can_find_tempo(self) -> bool:
+        """Whether there is a GetSongBPM key to look up BPM and key with."""
+        return bool(self._keys.getsongbpm)
+
+    def find_mood(
+        self, artist: str, title: str, album: str, also: tuple[str, str, str] | None = None
+    ) -> int:
+        """The mood of a song, or else its album, from TheAudioDB; the result is a
+        str ("" if none)."""
+        def search():
+            found = find_mood(self._keys.theaudiodb, artist, title, album)
+            if not found and also and also[0]:
+                found = find_mood(self._keys.theaudiodb, also[0], also[1] or title, also[2] or album)
+            return found
+
+        return self._start(search, self._signals.mood_found)
+
+    def find_tempo(self, artist: str, title: str, also: tuple[str, str] | None = None) -> int:
+        """BPM and key of a song from GetSongBPM; the result is a Tempo or None."""
+        def search():
+            found = find_tempo(self._keys.getsongbpm, artist, title)
+            if found is None and also and also[0] and also[1]:
+                found = find_tempo(self._keys.getsongbpm, also[0], also[1])
+            return found
+
+        return self._start(search, self._signals.tempo_found)
+
+    def auto_tag(self, songs: list, options) -> None:
+        """Look up the tags `options` (an auto_tag.AutoTagOptions) asks for, for many
+        songs (auto_tag.AutoTagSong), reporting through the auto_tag signals."""
+        from src.auto_tag import AutoTagTask  # it needs this module first
+
         self._cancel_auto_tag.clear()
-        self._pool.start(
-            _AutoTagTask(self._api_key, songs, limit, self._cancel_auto_tag, self._signals)
-        )
+        self._pool.start(AutoTagTask(self._keys, songs, options, self._cancel_auto_tag, self._signals))
 
     def stop_auto_tag(self) -> None:
         self._cancel_auto_tag.set()
@@ -617,73 +665,17 @@ def compare_covers(
     return found[position[0]] if approved else None
 
 
-def ask_auto_tag_count(ui_path: Path, parent: QWidget, song_count: int) -> int | None:
-    """Ask how many genres each song gets: a number, AUTO_TAG_ALL or AUTO_TAG_CANCELLED."""
-    d = load_dialog(ui_path, parent)
-    d.autoTagCountLabel.setText(
-        tr(
-            "This replaces the genres of %n selected song(s) with those found on Last.fm.",
-            "",
-            song_count,
-        )
-    )
-    d.autoTagButtonBox.accepted.connect(d.accept)
-    d.autoTagButtonBox.rejected.connect(d.reject)
-    accepted = d.exec() == QDialog.DialogCode.Accepted
-    index = d.autoTagGenreCount.currentIndex()
-    last = d.autoTagGenreCount.count() - 1  # the "All" entry
-    d.deleteLater()
-    if not accepted:
-        return AUTO_TAG_CANCELLED
-    return AUTO_TAG_ALL if index == last else index + 1
-
-
 LYRICS_SAVE_KEY = "lyrics/autoSaveTo"
 LYRICS_SKIP_KEY = "lyrics/autoSkipExisting"
 LYRICS_UPGRADE_KEY = "lyrics/autoUpgradePlain"
 SAVE_TO_LRC, SAVE_EMBEDDED = 0, 1  # the entries of autoLyricsSaveTo, in order
 
 
-def ask_auto_lyrics(
-    ui_path: Path, parent: QWidget, song_count: int, settings
-) -> tuple[int, int, bool, bool] | None:
-    """Ask what to look for and where to save it: (preference, save to, skip songs
-    with lyrics, upgrade plain lyrics to timed), or None if cancelled. The answers
-    are remembered for next time."""
-    d = load_dialog(ui_path, parent)
-    d.autoLyricsCountLabel.setText(
-        tr("This looks up the lyrics of %n selected song(s) on LRCLIB.", "", song_count)
-    )
-    d.autoLyricsPreference.setCurrentIndex(settings.value(LYRICS_PREFERENCE_KEY, PREFER_TIMED, type=int))
-    d.autoLyricsSaveTo.setCurrentIndex(settings.value(LYRICS_SAVE_KEY, SAVE_TO_LRC, type=int))
-    d.autoLyricsSkipExisting.setChecked(settings.value(LYRICS_SKIP_KEY, True, type=bool))
-    d.autoLyricsUpgrade.setChecked(settings.value(LYRICS_UPGRADE_KEY, True, type=bool))
-    # Upgrading only means something while songs with lyrics are otherwise left alone.
-    d.autoLyricsUpgrade.setEnabled(d.autoLyricsSkipExisting.isChecked())
-    d.autoLyricsSkipExisting.toggled.connect(d.autoLyricsUpgrade.setEnabled)
-    d.autoLyricsButtonBox.accepted.connect(d.accept)
-    d.autoLyricsButtonBox.rejected.connect(d.reject)
-    accepted = d.exec() == QDialog.DialogCode.Accepted
-    answer = (
-        d.autoLyricsPreference.currentIndex(),
-        d.autoLyricsSaveTo.currentIndex(),
-        d.autoLyricsSkipExisting.isChecked(),
-        d.autoLyricsUpgrade.isChecked(),
-    )
-    d.deleteLater()
-    if not accepted:
-        return None
-    settings.setValue(LYRICS_PREFERENCE_KEY, answer[0])
-    settings.setValue(LYRICS_SAVE_KEY, answer[1])
-    settings.setValue(LYRICS_SKIP_KEY, answer[2])
-    settings.setValue(LYRICS_UPGRADE_KEY, answer[3])
-    return answer
-
-
 def compare_genres(
     ui_path: Path, parent: QWidget, current: str, found: list[str]
-) -> list[str] | None:
-    """Show the current genres beside what was found. Returns the ticked ones, or None."""
+) -> tuple[list[str], bool] | None:
+    """Show the current genres beside what was found. Returns the ticked ones and
+    whether they replace the current genres (rather than being added to them), or None."""
     d = load_dialog(ui_path, parent)
     d.genreCompareCurrent.setText(current or tr("(none)"))
     for position, name in enumerate(found):
@@ -692,7 +684,15 @@ def compare_genres(
         ticked = position < GENRES_TICKED_AT_FIRST
         item.setCheckState(Qt.CheckState.Checked if ticked else Qt.CheckState.Unchecked)
         d.genreCompareFound.addItem(item)
-    d.genreCompareApprove.clicked.connect(d.accept)
+    replace = False
+
+    def finish(replacing: bool) -> None:
+        nonlocal replace
+        replace = replacing
+        d.accept()
+
+    d.genreCompareAdd.clicked.connect(lambda _checked=False: finish(False))
+    d.genreCompareReplace.clicked.connect(lambda _checked=False: finish(True))
     d.genreCompareDiscard.clicked.connect(d.reject)
     approved = d.exec() == QDialog.DialogCode.Accepted
     chosen = [
@@ -701,4 +701,4 @@ def compare_genres(
         if d.genreCompareFound.item(row).checkState() == Qt.CheckState.Checked
     ]
     d.deleteLater()
-    return chosen if approved else None
+    return (chosen, replace) if approved else None

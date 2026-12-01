@@ -198,6 +198,33 @@ class LevelVolumeTool(QObject):
         self.dialog.raise_()
         self.dialog.activateWindow()
 
+    def level_new(self, library: LibraryInfo, again: list[str] | None = None) -> None:
+        """Level the songs of `library` that are not levelled yet (after importing
+        songs), in the background: the status bar shows how far it is, and the
+        window only if it is open already. With `again` (relative paths), those
+        songs are measured afresh instead, levelled already or not."""
+        if self.is_running:
+            self._show_status(tr("Level Volume is busy: level the imported songs once it is done"))
+            return
+        reason = self._busy_reason()
+        if reason:
+            self._show_status(reason)
+            return
+        self._library = library
+        try:
+            paths, gains, target = self._read_state()
+        except sqlite3.Error as error:
+            self._show_status(tr("Cannot read this library: {error}").format(error=error))
+            return
+        if again:
+            self._start(only=set(again))
+            return
+        if target is not None and all(path in gains for path in paths):
+            # Songs from another library that was levelled carry their volume tags.
+            self._show_status(tr("No songs needed levelling: they were levelled already"))
+            return
+        self._start()
+
     def shutdown(self) -> None:
         """The app is closing: stop measuring and save what is finished."""
         self._cancel.set()
@@ -274,7 +301,7 @@ class LevelVolumeTool(QObject):
         ):
             self._start(everything=True)
 
-    def _start(self, everything: bool = False) -> None:
+    def _start(self, everything: bool = False, only: set[str] | None = None) -> None:
         d = self.dialog
         reason = self._busy_reason()
         if reason:
@@ -286,8 +313,12 @@ class LevelVolumeTool(QObject):
             d.levelStatus.setText(tr("Cannot read this library: {error}").format(error=error))
             return
         root = self._library.root
-        tracks = deque(root / path for path in paths if everything or path not in gains)
-        self._gains = [] if everything else list(gains.values())
+        if only is not None:  # just these, measured afresh; the others keep their volume
+            tracks = deque(root / path for path in paths if path in only)
+            self._gains = [gain for path, gain in gains.items() if path not in only]
+        else:
+            tracks = deque(root / path for path in paths if everything or path not in gains)
+            self._gains = [] if everything else list(gains.values())
         self._jobs = []
         self._total, self._done, self._measured, self._failed = len(tracks), 0, 0, 0
         self._saved = self._save_failed = 0
@@ -314,6 +345,10 @@ class LevelVolumeTool(QObject):
     def _on_measured(self, track: Path, result: tuple[float, float] | None) -> None:
         self._done += 1
         self.dialog.levelProgress.setValue(self._done)
+        if not self.dialog.isVisible() and (self._done % 5 == 0 or self._done == self._total):
+            self._show_status(tr("Levelling the volume: {done} of {total}…").format(
+                done=self._done, total=self._total,
+            ))
         if result is None:
             self._failed += 1
             return

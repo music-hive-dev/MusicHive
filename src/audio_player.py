@@ -114,6 +114,7 @@ _BUS_MESSAGES = (
     | Gst.MessageType.ASYNC_DONE
     | Gst.MessageType.DURATION_CHANGED
     | Gst.MessageType.TAG
+    | Gst.MessageType.STREAM_START
 )
 # How often to ask Windows which device to play to (see default_output.py).
 _OUTPUT_CHECK_MS = 2000
@@ -125,6 +126,7 @@ OUTPUT_SETTLE_SECONDS = 0.25
 SILENCE_PEAK = 0.001  # about -60 dB; anything quieter counts as silence
 MIN_SILENCE_AT_START_MS = 100  # less than this is not worth a seek
 MIN_SILENCE_AT_END_MS = 500  # less than this is left as part of the song
+NEXT_TRACK_LEAD_MS = 5000  # how long before the end to ask what follows (gapless)
 _SCAN_WAIT_NS = 200 * Gst.MSECOND
 
 
@@ -240,6 +242,10 @@ class _Deck:
         self.duration_ms = 0
         self.tail_ms: int | None = None  # where the last sound ends, once known
         self.ending_announced = False  # track_ending was sent for this track
+        self.next_asked = False  # next_track_wanted was sent for this track
+        # Gapless: the track GStreamer was told to play next on this pipeline, set on
+        # GStreamer's streaming thread; it takes over when its stream starts.
+        self.switching_to: Path | None = None
         self._gain = 1.0
         self._fade: _Fade | None = None
 
@@ -258,10 +264,12 @@ class _Deck:
         if track != RADIO_URI:
             self.radio_stream = None
         self.track = track
+        self.switching_to = None
         self.pending_seek = position_ms
         self.duration_ms = 0
         self.tail_ms = None
         self.ending_announced = False
+        self.next_asked = False
         self.set_gain(1.0)
         self.pipeline.set_property("uri", track if isinstance(track, str) else track.as_uri())
 
@@ -274,7 +282,14 @@ class _Deck:
     def halt(self, level: Gst.State) -> None:
         self._fade = None
         self.ready = False
+        handed_over = self.switching_to
         self.pipeline.set_state(level)
+        # After the state change, as GStreamer cannot ask for a next track any more.
+        self.switching_to = None
+        if handed_over is not None and isinstance(self.track, Path):
+            # The pipeline was already told to go on into the next track; starting
+            # it again (a seek, Play after Stop) must play this track, not that one.
+            self.pipeline.set_property("uri", self.track.as_uri())
 
     def restart_at(self, position_ms: int) -> None:
         """Go back to not playing, ready to start from this position.
@@ -447,6 +462,9 @@ class AudioPlayer(QObject):
     # Time to start the next track for a crossfade. If nothing is played in
     # response, the track simply plays on and track_finished follows as usual.
     track_ending = Signal()
+    # A few seconds before the end: the app should say (set_next_track) what follows,
+    # so that it can follow without a pause.
+    next_track_wanted = Signal()
     state_changed = Signal(str)  # "playing", "paused" or "stopped"
     position_changed = Signal(int)  # playback position in milliseconds
     duration_changed = Signal(int)  # track length in milliseconds
@@ -466,6 +484,8 @@ class AudioPlayer(QObject):
         super().__init__(parent)
         self._active = _Deck(0)
         self._other = _Deck(1)  # idle, or fading out the previous track
+        for deck in (self._active, self._other):
+            deck.pipeline.connect("about-to-finish", self._on_about_to_finish, deck)
         self._sound = SoundSettings()
         self._level_offset_db = 0.0  # brings tagged songs to the library's own volume
         self._level_enabled = True  # False plays every song at its own volume
@@ -486,6 +506,10 @@ class AudioPlayer(QObject):
         self._position = 0
         self._ticks = 0
         self._overlap_seconds = 0.0  # a crossfade waiting for its new track to start
+        # Gapless: the track to follow the playing one (main.py says), and the one that
+        # just took over without a pause, until play_file() is asked for it.
+        self._next_track: Path | None = None
+        self._gapless_started: Path | None = None
         self._handing_over = False  # track_ending is being sent
         self._time_left_ms = 0  # of the track that is handing over
 
@@ -572,6 +596,14 @@ class AudioPlayer(QObject):
             return False
         if self._cast is not None:
             self._cast_open(track, 0, "playing")
+            return True
+        deck = self._active
+        if self._gapless_started is not None and self._gapless_started == track == deck.track:
+            # It is playing already: it followed the last song without a pause.
+            self._gapless_started = None
+            self.track_started.emit(track)
+            deck.read_duration()
+            self._report_duration(deck)
             return True
 
         overlap = self._crossfade_length()
@@ -797,6 +829,12 @@ class AudioPlayer(QObject):
         for deck in self._decks():
             if deck.track is not None:
                 deck.set_track_gain(self._gain_for(deck.track))
+
+    def set_next_track(self, track: Path | None) -> None:
+        """The song to follow the playing one without a pause, or None when the next
+        song should not simply follow (end of the list, stop after this song, a
+        crossfade, something other than music). main.py keeps this up to date."""
+        self._next_track = track
 
     def set_sound_settings(self, settings: SoundSettings) -> None:
         """Apply crossfade, fade and silence settings, also to the track playing now."""
@@ -1383,6 +1421,9 @@ class AudioPlayer(QObject):
         if end < duration and position_ms >= end:
             self._end_of_track()
             return
+        if not deck.next_asked and position_ms >= end - NEXT_TRACK_LEAD_MS:
+            deck.next_asked = True
+            self.next_track_wanted.emit()
         if sound.crossfade and not deck.ending_announced:
             lead_ms = min(sound.crossfade_seconds * 1000, duration / 2)
             if position_ms >= end - lead_ms:
@@ -1397,6 +1438,67 @@ class AudioPlayer(QObject):
     def _end_of_track(self) -> None:
         self._halt_active()
         self.track_finished.emit()
+
+    # ----- gapless playback -----
+
+    def _on_about_to_finish(self, playbin, deck: _Deck) -> None:
+        """GStreamer has read all of the deck's track and asks what comes next.
+
+        Runs on GStreamer's streaming thread, so it only reads the player's state.
+        Given a next track, the same pipeline goes on into it without a pause."""
+        track = self._gapless_next(deck)
+        if track is not None:
+            deck.switching_to = track
+            playbin.set_property("uri", track.as_uri())
+
+    def _gapless_next(self, deck: _Deck) -> Path | None:
+        """The track to follow `deck`'s without a pause, or None to let it end."""
+        sound = self._sound
+        track = self._next_track
+        if (
+            track is None
+            or not sound.gapless
+            or deck is not self._active
+            or self._state != "playing"
+            or self._cast is not None
+            or self._video is not None
+            or not isinstance(deck.track, Path)
+            or deck.is_fading_out
+            or not track.is_file()
+        ):
+            return None
+        if sound.skip_silence:
+            # Silence to skip: the songs are cut, so they start and end the usual way.
+            tail = deck.tail_ms
+            if tail is not None and deck.duration_ms - tail >= MIN_SILENCE_AT_END_MS:
+                return None
+            if self._heads.get(track, 0) >= MIN_SILENCE_AT_START_MS:
+                return None
+        return track
+
+    def _gapless_switch(self, deck: _Deck) -> None:
+        """The next track has started on the same pipeline: it is the track now."""
+        track = deck.switching_to
+        deck.switching_to = None
+        deck.track = track
+        deck.pending_seek = None
+        deck.duration_ms = 0
+        deck.read_duration()
+        deck.tail_ms = self._tails.get(track)
+        deck.ending_announced = False
+        deck.next_asked = False
+        deck.set_track_gain(self._gain_for(track))
+        self._next_track = None
+        self._report_position(0)
+        if self._sound.skip_silence and track not in self._tails:
+            self._request_scan(track)
+        # To the app, the last track ended as usual; it asks play_file() for the
+        # next one, which is already playing.
+        self._gapless_started = track
+        self.track_finished.emit()
+        if self._gapless_started is not None:
+            # The app chose to play nothing after all (or something it plays itself).
+            self._gapless_started = None
 
     def _read_messages(self, deck: _Deck) -> None:
         while (message := deck.bus.pop_filtered(_BUS_MESSAGES)) is not None:
@@ -1427,8 +1529,15 @@ class AudioPlayer(QObject):
                     if found and title:
                         self.stream_title.emit(title)
             elif kind == Gst.MessageType.DURATION_CHANGED:
-                deck.read_duration()
-                self._report_duration(deck)
+                if deck.switching_to is None:  # (during a gapless change, wait for the start)
+                    deck.read_duration()
+                    self._report_duration(deck)
+            elif kind == Gst.MessageType.STREAM_START:
+                if deck.switching_to is not None:
+                    if active:
+                        self._gapless_switch(deck)
+                    else:  # it had been cut short by a crossfade: the next song is elsewhere
+                        deck.halt(Gst.State.READY)
 
     def _report_duration(self, deck: _Deck) -> None:
         if deck is self._active and deck.duration_ms > 0:

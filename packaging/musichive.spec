@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.12.5
+Version:        1.13.0
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,26 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Tue Dec 01 2026 MusicHive - 1.13.0-1
+- Send what you listen to ListenBrainz, the free and open alternative to Last.fm scrobbling: add your token in the secrets file and tick Send to ListenBrainz in the Playback menu or in Settings, Online. Plays that cannot be sent wait and go out later, and plays from an imported player log are sent too
+- Gapless playback: the next song starts the moment the last one ends, with no pause between them, for live albums, DJ mixes and albums whose songs run into each other. On by default (Settings, Playback); crossfades, where they happen, come first
+- The music folder is watched: new, changed, moved and deleted songs show up on their own, without a rescan, and moved or renamed songs keep their plays, rating and places in playlists. On network drives the folder is looked over every few minutes instead. On by default (Settings, Libraries)
+- Windows: the keyboard's media keys (Play/Pause, Next, Previous, Stop) control MusicHive even when it is not in front, as they already did on Linux. Keys another program holds are left to it; switch it off in Settings, Shortcuts to leave them all to another player
+- Import songs: drop song files or folders on the window, or use File, Import Songs or Import Folder. The Import window picks the library (the open one by default), copies or moves them in, keeping their folders or sorted by your Organise Files naming template, and can then Auto-Tag them, level their volume and add them to a new or existing playlist
+- Sadly, Last.fm changed its API: it now only answers people who pay for Last.fm Pro. Genres are therefore looked up on MusicBrainz, which needs no account, so finding them takes a lot longer and may turn up fewer genres. Last.fm is still asked last if you have Pro
+- Genres also come from Discogs (with a free token of your own) and TheAudioDB, and MusicBrainz tags that are genres written another way count too; Auto-Tag looks each album up once instead of every song, which saves a lot of time
+- Auto-Tag Genres and Find Lyrics are now one Auto-Tag in the Tools menu: tick what to look up for the selected songs, from genres, mood, BPM and key, year, publisher and names in Latin letters to lyrics. Everything but genres and lyrics is only filled in where a song has none yet
+- BPM and key can be found on GetSongBPM (with a free key of your own) and the mood on TheAudioDB, also in the tag editor
+- The found-genres window and Auto-Tag can add the found genres to the ones a song has, keeping its own, or replace them
+- Clearer messages when MusicBrainz or Last.fm cannot be reached, and when Last.fm refuses a key because it needs Last.fm Pro
+- Deleting the song that is playing no longer empties Upcoming: the next song takes its place, playing or paused as before
+- Fewer pauses while songs are imported, tagged or levelled: the tabs and playlists are brought up to date once after a burst of changes rather than after every batch, and sorting names is quicker
+- Several songs can be deleted at once (Delete files in the right-click menu), and several playlists selected with Ctrl or Shift in the side list to delete them or move them to a folder together
+- The title of the song playing is bigger in the player bar
+- The mini player and the player bar no longer change height for songs with Japanese, Chinese or Korean titles
+- The selected tab in the tag editor and other windows is a tidy pill again, with its name in the middle
+- Settings, Online has an Online Services section that lists every service MusicHive uses, with links to get the keys some of them need
+
 * Mon Nov 30 2026 MusicHive - 1.12.5-1
 - On KDE with Wayland, moving the mini player no longer moves where the main window opens, and the mini player remembers its own place
 

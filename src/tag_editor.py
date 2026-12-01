@@ -20,7 +20,9 @@ from PySide6.QtWidgets import (
 )
 
 from src.i18n import QT_TR_NOOP, tr
+from src.getsongbpm import Tempo
 from src.lastfm_dialog import load_dialog
+from src.library_groups import add_genres
 from src.lyrics import is_sung_line, is_timed, line_time, shift_lyrics, untimed_lines
 from src.online_search import (
     LYRICS_PREFERENCE_KEY,
@@ -120,6 +122,8 @@ class TagEditorDialog:
         self._genre_search: int | None = None
         self._lyrics_search: int | None = None
         self._latin_search: int | None = None
+        self._tempo_search: int | None = None
+        self._mood_search: int | None = None
         self._settings = QSettings("MusicHive", "MusicHive")
         self._pending: dict[Path, TagJob] = {}  # what to write, by song
         self._jobs: list[TagJob] = []
@@ -168,6 +172,13 @@ class TagEditorDialog:
         d.tagEditFindGenreButton.clicked.connect(lambda _checked=False: self._find_genres())
         d.tagEditFindLyricsButton.clicked.connect(lambda _checked=False: self._find_lyrics())
         d.tagEditFindLatinButton.clicked.connect(lambda _checked=False: self._find_latin_names())
+        d.tagEditFindTempoButton.clicked.connect(lambda _checked=False: self._find_tempo())
+        d.tagEditFindMoodButton.clicked.connect(lambda _checked=False: self._find_mood())
+        if not online.can_find_tempo:
+            d.tagEditFindTempoButton.setEnabled(False)
+            d.tagEditFindTempoButton.setToolTip(
+                tr("Needs a GetSongBPM API key in the secrets file (Settings, Online)")
+            )
         d.tagEditLyricsPreference.setCurrentIndex(
             self._settings.value(LYRICS_PREFERENCE_KEY, PREFER_TIMED, type=int)
         )
@@ -178,6 +189,8 @@ class TagEditorDialog:
         online.genres_found.connect(self._on_genres_found)
         online.lyrics_found.connect(self._on_lyrics_found)
         online.latin_found.connect(self._on_latin_found)
+        online.tempo_found.connect(self._on_tempo_found)
+        online.mood_found.connect(self._on_mood_found)
         self._show_songs()
 
     def _show_songs(self) -> None:
@@ -215,11 +228,13 @@ class TagEditorDialog:
         self._show_lyrics()
         self._show_presets()
         self._cover_search = self._genre_search = None  # those results were for another song
-        self._latin_search = None
+        self._latin_search = self._tempo_search = self._mood_search = None
         self.dialog.tagEditLatinStatus.setText("")
         self._set_searching(self.dialog.tagEditFindLatinButton, False)
         self._set_searching(d.tagEditFindImageButton, False)
         self._set_searching(d.tagEditFindGenreButton, False)
+        self._set_searching(d.tagEditFindTempoButton, False)
+        self._set_searching(d.tagEditFindMoodButton, False)
 
     def _go_to_song(self, step: int) -> None:
         """Keep the edits made so far, and show the next or previous song."""
@@ -426,7 +441,8 @@ class TagEditorDialog:
     # ----- searching the internet -----
 
     def _set_searching(self, button: QWidget, searching: bool) -> None:
-        button.setEnabled(not searching)
+        usable = button is not self.dialog.tagEditFindTempoButton or self._online.can_find_tempo
+        button.setEnabled(usable and not searching)
         button.setText(tr("Searching…") if searching else self._find_button_text)
 
     def _search_artist(self) -> str:
@@ -484,19 +500,78 @@ class TagEditorDialog:
         self._genre_search = None
         self._set_searching(self.dialog.tagEditFindGenreButton, False)
         if error or not genres:
-            text = tr("The search failed: {error}").format(
+            text = tr("Genres could not be looked up.\n\n{error}").format(
                 error=error,
             ) if error else tr("No genres were found.")
             QMessageBox.information(self.dialog, tr("Find genres"), text)
             return
-        chosen = compare_genres(
-            self._ui_folder / "genre_compare.ui",
-            self.dialog,
-            self._field_text("genre").strip(),
-            genres,
+        current = self._field_text("genre").strip()
+        answer = compare_genres(self._ui_folder / "genre_compare.ui", self.dialog, current, genres)
+        if answer is None:
+            return
+        chosen, replace = answer
+        if not replace:  # keep the song's own genres first, without repeating any
+            chosen = add_genres(current, chosen)
+        self._field("genre").setText("; ".join(chosen))
+
+    # ----- BPM and key -----
+
+    def _find_tempo(self) -> None:
+        title = self._field_text("title").strip()
+        artist = self._field_text("artist").strip() or self._field_text("albumartist").strip()
+        if not title or not artist:
+            QMessageBox.information(
+                self.dialog, tr("Find BPM and key"), tr("Enter the title and the artist's name first.")
+            )
+            return
+        self._set_searching(self.dialog.tagEditFindTempoButton, True)
+        self._tempo_search = self._online.find_tempo(
+            artist, title, (self._latin_artist(), self._latin("title"))
         )
-        if chosen is not None:
-            self._field("genre").setText("; ".join(chosen))
+
+    def _on_tempo_found(self, request: int, tempo, error: str) -> None:
+        if request != self._tempo_search:
+            return
+        self._tempo_search = None
+        self._set_searching(self.dialog.tagEditFindTempoButton, False)
+        if error or not isinstance(tempo, Tempo):
+            text = tr("BPM and key could not be looked up.\n\n{error}").format(
+                error=error,
+            ) if error else tr("GetSongBPM does not know this song.")
+            QMessageBox.information(self.dialog, tr("Find BPM and key"), text)
+            return
+        if tempo.bpm:
+            self._field("bpm").setText(tempo.bpm)
+        if tempo.key:
+            self._field("initialkey").setText(tempo.key)
+
+    # ----- mood -----
+
+    def _find_mood(self) -> None:
+        artist = self._field_text("artist").strip() or self._field_text("albumartist").strip()
+        title, album = self._field_text("title").strip(), self._field_text("album").strip()
+        if not artist or not (title or album):
+            QMessageBox.information(
+                self.dialog, tr("Find mood"), tr("Enter the artist's name and the title or album first.")
+            )
+            return
+        self._set_searching(self.dialog.tagEditFindMoodButton, True)
+        self._mood_search = self._online.find_mood(
+            artist, title, album, (self._latin_artist(), self._latin("title"), self._latin("album"))
+        )
+
+    def _on_mood_found(self, request: int, mood, error: str) -> None:
+        if request != self._mood_search:
+            return
+        self._mood_search = None
+        self._set_searching(self.dialog.tagEditFindMoodButton, False)
+        if error or not mood or not isinstance(mood, str):
+            text = tr("The mood could not be looked up.\n\n{error}").format(
+                error=error,
+            ) if error else tr("TheAudioDB knows no mood for this song or its album.")
+            QMessageBox.information(self.dialog, tr("Find mood"), text)
+            return
+        self._field("mood").setText(mood)
 
     # ----- lyrics -----
 

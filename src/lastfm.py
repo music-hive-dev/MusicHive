@@ -23,6 +23,7 @@ from PySide6.QtCore import QObject, QRunnable, QSettings, QThreadPool, QTimer, Q
 from PySide6.QtGui import QDesktopServices
 
 from src.i18n import tr
+from src.net_errors import connection_problem
 from src.library_db import track_key
 from src.scrobble_backlog import DEFAULT_BACKLOG_PER_DAY, ImportResult, ScrobbleBacklog
 
@@ -84,17 +85,35 @@ def _call(api_key, secret, method, params=None, *, post=False, sign=False) -> di
         try:  # Last.fm explains its errors in the body of the answer
             payload = json.load(error)
         except ValueError:
+            if error.code == 402:  # "payment required"
+                raise LastFmError(PRO_NEEDED, _pro_needed_text()) from error
             raise LastFmError(0, f"HTTP {error.code} {error.reason}") from error
     except (urllib.error.URLError, TimeoutError, OSError) as error:
-        raise LastFmError(-1, tr("no connection to Last.fm ({error})").format(
-            error=error,
+        raise LastFmError(-1, tr("Cannot reach Last.fm: {problem}.").format(
+            problem=connection_problem(error),
         )) from error
     except ValueError as error:
         raise LastFmError(0, tr("unexpected answer from Last.fm")) from error
 
     if isinstance(payload, dict) and "error" in payload:
-        raise LastFmError(int(payload["error"]), str(payload.get("message", "unknown error")))
+        message = str(payload.get("message", "unknown error"))
+        if _PRO_WORDS.search(message):
+            raise LastFmError(PRO_NEEDED, _pro_needed_text())
+        raise LastFmError(int(payload["error"]), message)
     return payload
+
+
+# Since December 2026 Last.fm only answers the API keys of Last.fm Pro subscribers.
+# Its own message for that is shown in our words, with what can be done about it.
+PRO_NEEDED = -2  # as a LastFmError code
+_PRO_WORDS = re.compile(r"\bpro\b|subscri", re.IGNORECASE)
+
+
+def _pro_needed_text() -> str:
+    return tr(
+        "Last.fm only answers API keys of Last.fm Pro subscribers. Subscribing to Pro "
+        "on the Last.fm account the key was made with makes this work again."
+    )
 
 
 def get_token(api_key: str, secret: str) -> str:
@@ -212,34 +231,32 @@ def fetch_similar_artists(api_key: str, artist: str, limit: int = 30) -> list[st
     return [str(entry.get("name")) for entry in found if isinstance(entry, dict) and entry.get("name")]
 
 
-def fetch_top_tags(api_key: str, artist: str, title: str, album: str) -> list[str]:
-    """The tags listeners gave a song, or else its album, or else its artist; best first."""
-    lookups = [
-        ("track.getTopTags", {"artist": artist, "track": title}),
-        ("album.getTopTags", {"artist": artist, "album": album}),
-        ("artist.getTopTags", {"artist": artist}),
+def fetch_top_tags(api_key: str, level: str, artist: str, name: str) -> list[str]:
+    """The tags listeners gave a song ("song", `name` its title), an album ("album",
+    `name` its title) or `artist` ("artist"); best first."""
+    if level == "song":
+        method, params = "track.getTopTags", {"artist": artist, "track": name}
+    elif level == "album":
+        method, params = "album.getTopTags", {"artist": artist, "album": name}
+    else:
+        method, params = "artist.getTopTags", {"artist": artist}
+    if not all(params.values()):
+        return []  # the song does not have this information
+    try:
+        payload = _call(api_key, "", method, {**params, "autocorrect": "1"})
+    except LastFmError as error:
+        if error.code == 6:  # Last.fm does not know it
+            return []
+        raise
+    tags = payload.get("toptags", {}).get("tag", [])
+    if isinstance(tags, dict):  # a single tag is not wrapped in a list
+        tags = [tags]
+    return [
+        name
+        for tag in tags
+        if int(tag.get("count", 0) or 0) >= 10
+        and not (name := str(tag.get("name", "")).strip()).isdigit()  # years are not genres
     ]
-    for method, params in lookups:
-        if not all(params.values()):
-            continue  # the song does not have this information
-        try:
-            payload = _call(api_key, "", method, {**params, "autocorrect": "1"})
-        except LastFmError as error:
-            if error.code == 6:  # Last.fm does not know it
-                continue
-            raise
-        tags = payload.get("toptags", {}).get("tag", [])
-        if isinstance(tags, dict):  # a single tag is not wrapped in a list
-            tags = [tags]
-        names = [
-            name
-            for tag in tags
-            if int(tag.get("count", 0) or 0) >= 10
-            and not (name := str(tag.get("name", "")).strip()).isdigit()  # years are not genres
-        ]
-        if names:
-            return names
-    return []
 
 
 # ----- running requests in the background -----
@@ -526,7 +543,14 @@ class LastFmClient(QObject):
                 message=message,
             ))
             self.flush()
-        else:  # no connection, or Last.fm is busy: try again later
+        elif code in (-1, PRO_NEEDED):  # the message says what is wrong already
+            self.status_message.emit(
+                tr("{message} %n scrobble(s) will be sent later.", "", len(self._queue)).format(
+                    message=message,
+                )
+            )
+            self._retry_timer.start(RETRY_SECONDS * 1000)
+        else:  # Last.fm is busy: try again later
             self.status_message.emit(
                 tr(
                     "Could not reach Last.fm ({message}). %n scrobble(s) will be sent later.",

@@ -130,7 +130,7 @@ from src.library_db import LibraryInfo, SavedSession
 from src.columns_dialog import ColumnsDialog
 from src.filter_bar import FilterBar
 from src.genre_groups import main_genre_icon, main_genres
-from src.library_groups import GROUPERS, TrackGroup, group_key, split_genres
+from src.library_groups import GROUPERS, TrackGroup, add_genres, group_key, split_genres
 from src.side_list import (
     COMPUTER_SECTION,
     DEVICE,
@@ -158,6 +158,9 @@ from src.elided_label import ElidedLabel
 from src.tab_strip import MiddleClickFilter, TabManager, TabStrip
 from src.header_box import HeaderBox, box_colour
 from src.lastfm import LastFmClient
+from src.listenbrainz import ListenBrainzClient
+from src.media_keys import NEXT, PLAY_PAUSE, PREVIOUS, STOP, MediaKeys
+from src.library_watcher import ChangesSignals, FolderScanTask, LibraryWatcher
 from src.lastfm_dialog import LastFmDialog, load_dialog
 from src.listening import ListenTracker
 from src.m3u import M3uTrack, read_m3u, write_m3u
@@ -176,17 +179,17 @@ from src.track_list import (
     setup_track_view,
 )
 from src.online_search import (
-    AUTO_TAG_CANCELLED,
     EMBEDDED,
     HAS_LYRICS_TAG,
     LRC,
     SAVE_TO_LRC,
     AutoLyricsSong,
-    AutoTagSong,
+    OnlineKeys,
     OnlineSearch,
-    ask_auto_lyrics,
-    ask_auto_tag_count,
 )
+from src.auto_tag import AutoTagSong, ask_auto_tag, remembered_options
+from src.import_songs import FileDropFilter, ImportSignals, ImportTask, ask_import, collect
+from src.music_library import SUPPORTED_EXTENSIONS
 from src.check_covers import CheckCoversTool
 from src.check_tags import CheckTagsTool
 from src.find_duplicates import FindDuplicatesTool
@@ -309,7 +312,14 @@ DISCORD_PREUPLOAD_COUNT = 2  # how many of the next tracks get their cover uploa
 # Your Last.fm API account (see the setup steps). The secret is not meant to be public.
 SECRETS_FILE_NAME = "secrets"
 # What a new secrets file holds: the keys to fill in (Settings, Online).
-SECRETS_TEMPLATE = {"lastfm_api_key": "", "lastfm_api_secret": ""}
+SECRETS_TEMPLATE = {
+    "lastfm_api_key": "",
+    "lastfm_api_secret": "",
+    "discogs_token": "",
+    "theaudiodb_api_key": "",
+    "getsongbpm_api_key": "",
+    "listenbrainz_token": "",
+}
 
 
 def load_secrets() -> dict:
@@ -325,6 +335,12 @@ DATA_MOVE_RESULT = library_db.finish_data_move()
 _SECRETS = load_secrets()
 LASTFM_API_KEY = _SECRETS.get("lastfm_api_key", "")
 LASTFM_API_SECRET = _SECRETS.get("lastfm_api_secret", "")
+ONLINE_KEYS = OnlineKeys(
+    lastfm=LASTFM_API_KEY,
+    discogs=str(_SECRETS.get("discogs_token", "")).strip(),
+    theaudiodb=str(_SECRETS.get("theaudiodb_api_key", "")).strip(),
+    getsongbpm=str(_SECRETS.get("getsongbpm_api_key", "")).strip(),
+)
 LASTFM_UI_FILE = UI_DIR / "lastfm.ui"
 PLAYLIST_EDIT_UI_FILE = UI_DIR / "playlist_edit.ui"
 AUTO_PLAYLIST_EDIT_UI_FILE = UI_DIR / "auto_playlist_edit.ui"
@@ -332,11 +348,15 @@ AUTO_PLAYLIST_RULE_UI_FILE = UI_DIR / "auto_playlist_rule.ui"
 COLUMNS_EDIT_UI_FILE = UI_DIR / "columns_edit.ui"
 TAG_EDIT_UI_FILE = UI_DIR / "tag_edit.ui"
 SETTINGS_UI_FILE = UI_DIR / "settings.ui"
-AUTO_TAG_UI_FILE = UI_DIR / "auto_tag_genres.ui"
-AUTO_LYRICS_UI_FILE = UI_DIR / "auto_lyrics.ui"
+AUTO_TAG_UI_FILE = UI_DIR / "auto_tag.ui"
 ORGANISE_UI_FILE = UI_DIR / "organise_files.ui"
+WATCH_LIBRARY_KEY = "library/watchFolder"
+MEDIA_KEYS_KEY = "shortcuts/globalMediaKeys"  # Windows: the media keys work everywhere
+LIBRARY_REFRESH_DELAY_MS = 400  # tabs are rebuilt this long after the last library change
+WATCH_RETRY_MS = 5000  # how soon to look again while MusicHive itself works on the library
 EQUALISER_UI_FILE = UI_DIR / "equaliser.ui"
 LEVEL_VOLUME_UI_FILE = UI_DIR / "level_volume.ui"
+IMPORT_UI_FILE = UI_DIR / "import.ui"
 CONVERT_UI_FILE = UI_DIR / "convert_files.ui"
 CHECK_COVERS_UI_FILE = UI_DIR / "check_covers.ui"
 CHECK_TAGS_UI_FILE = UI_DIR / "check_tags.ui"
@@ -1106,6 +1126,15 @@ class MusicHive:
         )
         self.lastfm.status_message.connect(self.show_status)
         self.lastfm.log_imported.connect(self.on_player_log_imported)
+        self.listenbrainz = ListenBrainzClient(
+            str(_SECRETS.get("listenbrainz_token", "")),
+            self.settings,
+            library_db.data_dir() / "listenbrainz-queue.json",
+            w,
+        )
+        self.listenbrainz.status_message.connect(self.show_status)
+        w.actionListenBrainz.setChecked(self.listenbrainz.enabled)
+        w.actionListenBrainz.toggled.connect(self.listenbrainz.set_enabled)
         self._lastfm_dialog: LastFmDialog | None = None
         w.actionAudioScrobbleLastFm.triggered.connect(self.show_lastfm_dialog)
 
@@ -1127,6 +1156,15 @@ class MusicHive:
         self.scan_task: ScanTask | None = None
         self.scan_library: LibraryInfo | None = None
 
+        # Watching the library folder: changed folders are looked at again on their own.
+        self.library_watcher = LibraryWatcher(self.window)
+        self.library_watcher.folders_changed.connect(self.on_library_folders_changed)
+        self.watched_changes: set[Path] = set()  # folders still to look at
+        self.folder_scan: FolderScanTask | None = None
+        self.folder_scan_signals = ChangesSignals(self.window)
+        self.folder_scan_signals.found.connect(self.on_folder_changes)
+        self.organising = False  # Organise Files is moving files
+
 
         # Discord Rich Presence (off until the user turns it on in the menu)
         # Lets desktop widgets show and control the player
@@ -1144,6 +1182,17 @@ class MusicHive:
         self.mpris.shuffle_requested.connect(w.shuffleButton.setChecked)
         self.mpris.loop_requested.connect(self.on_mpris_loop)
         self.mpris.volume_requested.connect(self.on_mpris_volume)
+        # Windows: the keyboard's media keys, wherever the focus is (Linux has MPRIS).
+        self.media_keys = MediaKeys(w)
+        self.media_keys.pressed.connect(self.on_media_key)
+        self.media_keys.taken_elsewhere.connect(
+            lambda keys: self.show_status(tr(
+                "Another program uses these media keys: {keys}. MusicHive gets them "
+                "only while it is in front."
+            ).format(keys=", ".join(keys)))
+        )
+        if self.media_keys.available() and self.settings.value(MEDIA_KEYS_KEY, True, type=bool):
+            self.media_keys.start(int(w.winId()))
 
         self.discord = DiscordPresence(DISCORD_CLIENT_ID, self.build_discord_activity, w)
         self.discord.status_message.connect(self.show_status)
@@ -1269,6 +1318,9 @@ class MusicHive:
         if saved_order:
             self.side_model.section_order = saved_order
         w.sideList.setModel(self.side_model)
+        # Several playlists can be selected (Ctrl/Shift), to delete or move them
+        # together; the one clicked last is the one shown.
+        w.sideList.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.playlist_selection = w.sideList.selectionModel()
         self.playlist_selection.currentChanged.connect(self.on_playlist_selected)
         w.sideList.clicked.connect(self.on_side_list_clicked)
@@ -1360,7 +1412,10 @@ class MusicHive:
         self.restore_table_layout(w.historyList, "historyHeaderState")
         w.historyList.doubleClicked.connect(self.play_history_item)
 
-        self.library_model.modelReset.connect(self.refresh_filter_bars)
+        # Songs added or taken out one batch at a time (imports, the folder watcher)
+        # set this, so the tabs are rebuilt once after the burst rather than each time.
+        self.library_change_burst = False
+        self.library_model.modelReset.connect(self.on_library_model_reset)
 
         for button in (
             w.songColumnsButton,
@@ -1433,13 +1488,16 @@ class MusicHive:
             w.trackRatingStars, asset_icon("star"), asset_icon("star_full"), side=12
         )
         self.rating_stars.rated.connect(self.on_track_rated)
-        self.online_search = OnlineSearch(LASTFM_API_KEY, w)
+        self.online_search = OnlineSearch(ONLINE_KEYS, w)
         self.online_search.auto_tag_progress.connect(self.on_auto_tag_progress)
         self.online_search.auto_tag_finished.connect(self.on_auto_tag_finished)
         self.auto_tag_library: LibraryInfo | None = None  # set while auto-tagging runs
-        self.auto_tag_text = w.actionAutoTagGenres.text()
+        self.auto_tag_current: dict[Path, str] | None = None  # genres to add to; None: replace
+        self.auto_tag_text = w.actionAutoTag.text()
         self.tags_saved_note = ""  # added to the next "saved" message
-        w.actionAutoTagGenres.triggered.connect(lambda _checked=False: self.on_auto_tag_clicked())
+        # The lyrics to look up once the other tags are done: (songs, LyricsOptions).
+        self.auto_tag_lyrics: tuple[list, object] | None = None
+        w.actionAutoTag.triggered.connect(lambda _checked=False: self.on_auto_tag_clicked())
         self.online_search.auto_lyrics_progress.connect(self.on_auto_lyrics_progress)
         self.online_search.auto_lyrics_finished.connect(self.on_auto_lyrics_finished)
         self.online_search.auto_lyrics_checking.connect(
@@ -1459,8 +1517,6 @@ class MusicHive:
         )
         self.auto_lyrics_library: LibraryInfo | None = None  # set while lyrics are looked up
         self.auto_lyrics_save_to = SAVE_TO_LRC
-        self.auto_lyrics_text = w.actionAutoLyrics.text()
-        w.actionAutoLyrics.triggered.connect(lambda _checked=False: self.on_auto_lyrics_clicked())
         self.organise_error = ""  # why the library could not follow the moved files
         w.actionOrganiseFiles.triggered.connect(lambda _checked=False: self.on_organise_clicked())
         self.level_tool: LevelVolumeTool | None = None  # made when first opened
@@ -1523,6 +1579,25 @@ class MusicHive:
         w.actionRescanLibrary.triggered.connect(self.rescan)
         w.actionRemoveLibrary.triggered.connect(self.remove_library)
         w.actionImportPlaylist.triggered.connect(self.import_playlist)
+        # Importing songs: File menu, or files and folders dropped on the window.
+        w.actionImportSongs.triggered.connect(lambda _checked=False: self.choose_songs_to_import())
+        w.actionImportFolder.triggered.connect(lambda _checked=False: self.choose_folder_to_import())
+        w.setAcceptDrops(True)
+        self.file_drop_filter = FileDropFilter(w, w)
+        self.file_drop_filter.dropped.connect(self.import_paths)
+        QApplication.instance().installEventFilter(self.file_drop_filter)
+        self.import_signals = ImportSignals(w)
+        self.import_signals.progress.connect(
+            lambda done, total: self.show_status(
+                tr("Importing songs: {done} of {total}…").format(done=done, total=total)
+            )
+        )
+        self.import_signals.finished.connect(self.on_import_finished)
+        self.import_task: ImportTask | None = None
+        self.library_refresh_timer = QTimer(w)  # see schedule_library_refresh
+        self.library_refresh_timer.setSingleShot(True)
+        self.library_refresh_timer.setInterval(LIBRARY_REFRESH_DELAY_MS)
+        self.library_refresh_timer.timeout.connect(self.run_library_refresh)
         w.actionExportPlaylist.triggered.connect(lambda: self.export_playlist())
         w.actionQuit.triggered.connect(lambda _checked=False: self.quit_app())
         # Like the window's own close button: to the tray when that is on.
@@ -1589,6 +1664,7 @@ class MusicHive:
         self.player.track_started.connect(self.on_track_started)
         self.player.track_finished.connect(self.on_track_finished)
         self.player.track_ending.connect(self.on_track_ending)
+        self.player.next_track_wanted.connect(self.update_gapless_next)
         self.player.state_changed.connect(self.on_state_changed)
         self.player.position_changed.connect(self.on_position_changed)
         self.player.duration_changed.connect(self.on_duration_changed)
@@ -1716,6 +1792,7 @@ class MusicHive:
             (d.playbackMiniPlayer, w.actionMiniPlayer),
             (d.soundVolumeAdjustment, w.actionVolumeAdjustment),
             (d.lastFmScrobble, w.actionScrobble),
+            (d.listenBrainzSend, w.actionListenBrainz),
             (d.onlineDiscordPresence, w.actionDiscordPresence),
             (d.generalMinimizeToTray, w.actionMinimizeToTray),
             (d.generalShowUpcoming, w.actionShowUpcoming),
@@ -1762,6 +1839,15 @@ class MusicHive:
         d.backupImportButton.clicked.connect(lambda _checked=False: self.import_settings_file())
         d.backupExportButton.clicked.connect(lambda _checked=False: self.export_settings_file())
         d.onlineSecretsButton.clicked.connect(lambda _checked=False: self.open_secrets_file())
+        d.librariesWatch.setChecked(self.settings.value(WATCH_LIBRARY_KEY, True, type=bool))
+        d.librariesWatch.toggled.connect(self.on_watch_library_toggled)
+        d.shortcutsGlobalMediaKeys.setVisible(self.media_keys.available())
+        d.shortcutsGlobalMediaKeys.setChecked(self.settings.value(MEDIA_KEYS_KEY, True, type=bool))
+        d.shortcutsGlobalMediaKeys.toggled.connect(self.on_media_keys_toggled)
+        d.listenBrainzStatus.setText(self.listenbrainz.describe())
+        self.listenbrainz.state_changed.connect(
+            lambda: d.listenBrainzStatus.setText(self.listenbrainz.describe())
+        )
         self.connect_subsonic_settings(d)
 
     def open_secrets_file(self, parent: QWidget | None = None) -> None:
@@ -1777,6 +1863,11 @@ class MusicHive:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps(SECRETS_TEMPLATE, indent=2) + "\n", encoding="utf-8")
                 os.chmod(path, 0o600)  # only you can read it
+            else:  # keys added to MusicHive since the file was made get empty places
+                secrets = load_secrets()
+                missing = {name: "" for name in SECRETS_TEMPLATE if name not in secrets}
+                if secrets and missing:
+                    path.write_text(json.dumps({**secrets, **missing}, indent=2) + "\n", encoding="utf-8")
         except OSError as error:
             QMessageBox.warning(parent, tr("Secrets file"), tr("Cannot make the file: {error}").format(
                 error=error,
@@ -1953,6 +2044,7 @@ class MusicHive:
 
     def on_sound_settings_changed(self, sound) -> None:
         self.player.set_sound_settings(sound)
+        self.update_gapless_next()  # a crossfade, or none, may take over now
         self.player.refresh_gains()  # album volume may have been switched
         self.window.actionCrossfade.setChecked(sound.crossfade)
 
@@ -1962,6 +2054,7 @@ class MusicHive:
             return
         self.settings.setValue(CROSSFADE_KEY, enabled)
         self.player.set_sound_settings(load_sound_settings(self.settings))
+        self.update_gapless_next()
 
     def on_volume_adjustment_toggled(self, enabled: bool) -> None:
         self.settings.setValue("volumeAdjustment", enabled)
@@ -2504,6 +2597,13 @@ class MusicHive:
         self.discord.shutdown()
         self.discord_covers.shutdown()
         self.lastfm.shutdown()
+        self.listenbrainz.shutdown()
+        if self.import_task is not None:
+            self.import_task.cancel.set()
+        self.media_keys.stop()
+        self.library_watcher.shutdown()
+        if self.folder_scan is not None:
+            self.folder_scan.cancel.set()
         self.player.shutdown()
         self.cast_finder.shutdown()
 
@@ -3024,18 +3124,18 @@ class MusicHive:
                 lambda count: self.on_play_counted(entry, count, played_at),
             )
 
+        play = {
+            "artist": entry["artist"],
+            "title": entry["title"],
+            "album": entry["album"],
+            "album_artist": entry["album_artist"],
+            "duration": entry["duration"],
+            "timestamp": started_at or int(time.time()),
+        }
         scrobbling = self.window.actionScrobble.isChecked()
         if scrobbling and entry["artist"] and entry["title"]:  # Last.fm needs both
-            self.lastfm.enqueue_scrobble(
-                {
-                    "artist": entry["artist"],
-                    "title": entry["title"],
-                    "album": entry["album"],
-                    "album_artist": entry["album_artist"],
-                    "duration": entry["duration"],
-                    "timestamp": started_at or int(time.time()),
-                }
-            )
+            self.lastfm.enqueue_scrobble(dict(play))
+        self.listenbrainz.enqueue(play)  # if sending to ListenBrainz is on
 
     def on_play_counted(self, entry: dict, count: int, played_at: float) -> None:
         """The play count was raised in the database: show it, if that library is open."""
@@ -3055,6 +3155,7 @@ class MusicHive:
         """A portable player's .scrobbler.log (Rockbox) was imported for Last.fm: its
         plays count in the library too, matched by artist and title (names written
         another way included). Plays imported before are not in `plays` again."""
+        self.listenbrainz.enqueue_many(plays)  # if sending to ListenBrainz is on
         library = self.loaded_library
         if library is None or not plays:
             return
@@ -3091,6 +3192,7 @@ class MusicHive:
             scrobbling = self.window.actionScrobble.isChecked()
             if scrobbling and self.listen_entry["artist"] and self.listen_entry["title"]:
                 self.lastfm.now_playing(self.listen_entry)
+            self.listenbrainz.now_playing(self.listen_entry)
 
     def show_lastfm_dialog(self) -> None:
         if self._lastfm_dialog is None:
@@ -3479,6 +3581,7 @@ class MusicHive:
             self.play_order.upcoming_placeholders(),
         )
         self.update_stop_after_action()
+        self.update_gapless_next()
         self.party.changed()
         QTimer.singleShot(0, self.auto_dj_check)  # the queue may have run dry
         if self.queue_model.rowCount() > 0:
@@ -3645,6 +3748,7 @@ class MusicHive:
     def set_repeat_mode(self, mode: str) -> None:
         self.play_order.set_repeat(mode)
         self.settings.setValue("repeat", mode)
+        self.update_gapless_next()
         self.update_repeat_button()
         self.show_status(tr(REPEAT_STATUS[mode]))
         self.update_mpris()
@@ -3984,13 +4088,9 @@ class MusicHive:
                 enabled=not locked, tip=lock_tip,
             )
         add(
-            menu, tr("Delete file"), "delete_file", lambda: self.delete_file(row),
-            enabled=not scanning and not several,
-            tip=(
-                tr("Wait for the scan to finish") if scanning
-                else tr("Select a single song to delete its file") if several
-                else ""
-            ),
+            menu, tr("Delete %n file(s)…", "", len(rows)), "delete_file", lambda: self.delete_files(rows),
+            enabled=not scanning,
+            tip=tr("Wait for the scan to finish") if scanning else "",
         )
 
         chosen = menu.exec(view.viewport().mapToGlobal(pos))
@@ -4118,26 +4218,40 @@ class MusicHive:
         library_view.setFocus()
 
     def delete_file(self, row: int) -> None:
-        """Move a track's file to the Trash (after asking) and drop it from the library."""
-        library = self.loaded_library
-        if library is None or not 0 <= row < len(self.tracks):
-            return
-        path = self.tracks[row]
-        title = self.library_model.info(row).title
+        self.delete_files([row])
 
+    def delete_files(self, rows: list[int]) -> None:
+        """Move songs' files to the Trash (after one question) and drop them from the library."""
+        library = self.loaded_library
+        rows = list(dict.fromkeys(row for row in rows if 0 <= row < len(self.tracks)))
+        if library is None or not rows:
+            return
+        paths = [self.tracks[row] for row in rows]
+        if len(paths) == 1:
+            question = tr("Move this file to the Trash?\n\n{path}").format(path=paths[0])
+        else:
+            shown = "\n".join(f"• {path.name}" for path in paths[:10])
+            if len(paths) > 10:
+                shown += "\n" + tr("…and {count} more").format(count=len(paths) - 10)
+            question = tr("Move these %n file(s) to the Trash?\n\n{names}", "", len(paths)).format(names=shown)
         answer = QMessageBox.question(
             self.window,
-            tr("Delete file"),
-            tr("Move this file to the Trash?\n\n{path}").format(path=path),
+            tr("Delete files") if len(paths) > 1 else tr("Delete file"),
+            question,
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
         if answer != QMessageBox.StandardButton.Yes:
             return
-        if not self.trash_files([path]):
+        what = self.describe_songs(rows)
+        gone = self.trash_files(paths)
+        if not gone:
             return
-        self.forget_songs([path])
-        self.show_status(tr("Deleted '{title}'").format(title=title))
+        self.forget_songs(gone)
+        if len(gone) == len(paths):
+            self.show_status(tr("Deleted {songs}").format(songs=what))
+        else:
+            self.show_status(tr("Deleted %n of the songs", "", len(gone)))
 
     def trash_files(self, paths: list[Path]) -> list[Path]:
         """Move files to the Trash; where that cannot be done, offer to delete them
@@ -4203,6 +4317,10 @@ class MusicHive:
             except OSError:
                 pass
 
+        self.drop_rows_of(paths)
+
+    def drop_rows_of(self, paths: list[Path]) -> None:
+        """Take these songs out of the library table and the play order."""
         row_of = {path: row for row, path in enumerate(self.tracks)}
         rows = sorted({row_of[path] for path in paths if path in row_of}, reverse=True)
         if not rows:
@@ -4211,18 +4329,31 @@ class MusicHive:
         table_bar = self.window.libraryList.verticalScrollBar()
         table_scroll = table_bar.value()
 
-        for row in rows:  # from the last, so the rows still to go keep their numbers
-            del self.tracks[row]
-            self.library_model.remove_row(row)  # resets the table
-            if not was_playing:
+        self.library_change_burst = True
+        try:
+            for row in rows:  # from the last, so the rows still to go keep their numbers
+                del self.tracks[row]
+                self.library_model.remove_row(row)  # resets the table
                 self.play_order.library_row_removed(row)
-                if self.current_index > row:
+                if not was_playing and self.current_index > row:
                     self.current_index -= 1
+        finally:
+            self.library_change_burst = False
         self.refresh_playlist_list(select=self.current_playlist)
         if was_playing:
+            # The song after it in Upcoming takes its place; the rest of Upcoming stays.
+            playing = self.playback_state == "playing"
             self.player.unload()
-            self.show_nothing_playing()
-            self.reset_play_order()
+            following = self.play_order.current_row
+            if 0 <= following < len(self.tracks):
+                if playing:
+                    self.play_index(following)
+                else:
+                    self.load_track_paused(following)
+            else:
+                self.current_index = -1
+                self.show_nothing_playing()
+                self.refresh_upcoming()
         else:
             if self.current_index >= 0:
                 self.select_in_table(self.current_index)
@@ -4516,9 +4647,11 @@ class MusicHive:
         return []
 
     def on_auto_tag_clicked(self) -> None:
-        """Tools menu: start auto-tagging the selected songs, or stop if it is running."""
-        if self.auto_tag_library is not None:
+        """Tools menu: auto-tag the selected songs, or stop if it is running."""
+        if self.auto_tag_library is not None or self.auto_lyrics_library is not None:
+            self.auto_tag_lyrics = None
             self.online_search.stop_auto_tag()
+            self.online_search.stop_auto_lyrics()
             return
         library = self.loaded_library
         rows = self.selected_song_rows()
@@ -4528,19 +4661,52 @@ class MusicHive:
         if self.scan_task is not None:
             self.show_status(tr("Wait for the scan to finish"))
             return
-        limit = ask_auto_tag_count(AUTO_TAG_UI_FILE, self.window, len(rows))
-        if limit == AUTO_TAG_CANCELLED:
+        options = ask_auto_tag(
+            AUTO_TAG_UI_FILE, self.window, len(rows), self.settings, self.online_search.can_find_tempo
+        )
+        if options is None:
+            return
+        self.start_auto_tag(rows, options)
+
+    def start_auto_tag(self, rows: list[int], options) -> None:
+        """Auto-tag these library rows as `options` (an AutoTagOptions) asks."""
+        library = self.loaded_library
+        if library is None or not rows or self.auto_tag_library is not None or self.auto_lyrics_library is not None:
             return
         songs = []
+        lyrics_songs = []
+        # The genres the songs have now, to add the found ones to; None: replace them.
+        self.auto_tag_current = None if options.replace_genres else {}
         for row in rows:
             info = self.library_model.info(row)
             artist = info.artist or info.album_artist
-            songs.append(AutoTagSong(
-                self.tracks[row], artist, info.title, info.album, self.latin_also(row)
+            also = self.latin_also(row)
+            songs.append(AutoTagSong(self.tracks[row], artist, info.title, info.album, also, info.album_artist))
+            lyrics_songs.append(AutoLyricsSong(
+                self.tracks[row], artist, info.title, info.album, (info.duration_ms or 0) / 1000, also
             ))
-        self.auto_tag_library = library
-        self.window.actionAutoTagGenres.setText(tr("Stop Auto-Tagging Genres"))
-        self.online_search.auto_tag(songs, limit)
+            if self.auto_tag_current is not None:
+                self.auto_tag_current[self.tracks[row]] = info.genre
+        self.window.actionAutoTag.setText(tr("Stop Auto-Tagging"))
+        # Lyrics come after the other tags, so the two never save at the same time.
+        self.auto_tag_lyrics = (lyrics_songs, options.lyrics) if options.lyrics else None
+        if options.tags:
+            self.auto_tag_library = library
+            self.online_search.auto_tag(songs, options)
+        else:
+            self.start_auto_lyrics(library)
+
+    def start_auto_lyrics(self, library) -> None:
+        """Look up the lyrics Auto-Tag was asked for, if any."""
+        pending, self.auto_tag_lyrics = self.auto_tag_lyrics, None
+        if pending is None or library is None:
+            self.window.actionAutoTag.setText(self.auto_tag_text)
+            return
+        songs, lyrics = pending
+        self.auto_lyrics_save_to = lyrics.save_to
+        self.auto_lyrics_library = library
+        self.window.actionAutoTag.setText(tr("Stop Auto-Tagging"))
+        self.online_search.auto_lyrics(songs, lyrics.preference, lyrics.skip_existing, lyrics.upgrade_plain)
 
     def on_auto_tag_progress(self, done: int, total: int) -> None:
         self.show_status(tr("Looking up genres: {done} of {total}…").format(done=done, total=total))
@@ -4548,61 +4714,47 @@ class MusicHive:
     def on_auto_tag_finished(self, results: list, not_found: int, error: str, stopped: bool) -> None:
         library = self.auto_tag_library
         self.auto_tag_library = None
-        self.window.actionAutoTagGenres.setText(self.auto_tag_text)
+        current, self.auto_tag_current = self.auto_tag_current, None
+        self.window.actionAutoTag.setText(self.auto_tag_text)
         if stopped:
+            self.auto_tag_lyrics = None
             self.show_status(tr("Stopped auto-tagging. No files were changed."))
             return
         if error:
-            QMessageBox.warning(self.window, tr("Auto-tag genres"), tr("The lookup stopped early: {error}").format(
-                error=error,
-            ))
+            QMessageBox.warning(
+                self.window, tr("Auto-Tag"),
+                tr("Not everything could be looked up.\n\n{error}").format(error=error),
+            )
         if not results:
-            self.show_status(tr("No genres were found for the selected songs"))
+            self.show_status(tr("Nothing new was found for the selected songs"))
+            self.start_auto_lyrics(library)
             return
         self.tags_saved_note = tr(" (no genres found for {not_found})").format(
             not_found=not_found,
         ) if not_found else ""
-        jobs = [
-            TagJob(path, TagChanges({"genre": "; ".join(genres)})) for path, genres in results
-        ]
-        self.show_status(tr("Saving the genres of %n song(s)…", "", len(jobs)))
+        jobs = []
+        for path, genres, extra in results:
+            changes = dict(extra)  # mood, BPM, key, year, publisher, Latin names: only where the song has none
+            if genres and current is not None:  # keep the songs' own genres
+                had = current.get(path, "")
+                genres = add_genres(had, genres)
+                if "; ".join(genres) == had:
+                    genres = []  # it has all of them already
+            if genres:
+                changes["genre"] = "; ".join(genres)
+            if changes:
+                jobs.append(TagJob(path, TagChanges(changes)))
+        if not jobs:
+            self.show_status(tr("The selected songs have everything that was found already"))
+            self.start_auto_lyrics(library)
+            return
+        self.show_status(tr("Saving the tags of %n song(s)…", "", len(jobs)))
         self.tag_writer.save_tags(
-            jobs, library.root, library.db_path, tr("Auto-tag genres: %n song(s)", "", len(jobs))
+            jobs, library.root, library.db_path, tr("Auto-Tag: %n song(s)", "", len(jobs))
         )
+        self.start_auto_lyrics(library)  # the tag writer saves one batch after the other
 
     # ----- finding lyrics for many songs -----
-
-    def on_auto_lyrics_clicked(self) -> None:
-        """Tools menu: look up the lyrics of the selected songs, or stop if it is running."""
-        if self.auto_lyrics_library is not None:
-            self.online_search.stop_auto_lyrics()
-            return
-        library = self.loaded_library
-        rows = self.selected_song_rows()
-        if library is None or not rows:
-            self.show_status(tr("Select the songs to find lyrics for in a table first"))
-            return
-        if self.scan_task is not None:
-            self.show_status(tr("Wait for the scan to finish"))
-            return
-        answer = ask_auto_lyrics(AUTO_LYRICS_UI_FILE, self.window, len(rows), self.settings)
-        if answer is None:
-            return
-        preference, self.auto_lyrics_save_to, skip_existing, upgrade_plain = answer
-        songs = []
-        for row in rows:
-            info = self.library_model.info(row)
-            songs.append(AutoLyricsSong(
-                self.tracks[row],
-                info.artist or info.album_artist,
-                info.title,
-                info.album,
-                (info.duration_ms or 0) / 1000,
-                self.latin_also(row),
-            ))
-        self.auto_lyrics_library = library
-        self.window.actionAutoLyrics.setText(tr("Stop Finding Lyrics"))
-        self.online_search.auto_lyrics(songs, preference, skip_existing, upgrade_plain)
 
     def on_auto_lyrics_progress(self, done: int, total: int) -> None:
         self.show_status(tr("Looking up lyrics: {done} of {total}…").format(done=done, total=total))
@@ -4612,12 +4764,12 @@ class MusicHive:
     ) -> None:
         library = self.auto_lyrics_library
         self.auto_lyrics_library = None
-        self.window.actionAutoLyrics.setText(self.auto_lyrics_text)
+        self.window.actionAutoTag.setText(self.auto_tag_text)
         if stopped:
             self.show_status(tr("Stopped finding lyrics. No files were changed."))
             return
         if error:
-            QMessageBox.warning(self.window, tr("Find lyrics"), tr("The lookup stopped early: {error}").format(
+            QMessageBox.warning(self.window, tr("Auto-Tag"), tr("The lyrics lookup stopped early: {error}").format(
                 error=error,
             ))
         instrumentals = sum(1 for _path, text, _where in results if text is None)
@@ -4685,7 +4837,15 @@ class MusicHive:
             ))
             return
         self.organise_error = ""
-        result = OrganiseDialog(
+        self.organising = True
+        try:
+            result = self.run_organise_dialog(library, titled)
+        finally:
+            self.organising = False
+        self.show_organise_result(result)
+
+    def run_organise_dialog(self, library, titled):
+        return OrganiseDialog(
             ORGANISE_UI_FILE,
             self.window,
             self.settings,
@@ -4695,7 +4855,6 @@ class MusicHive:
             titled,
             self.apply_file_moves,
         ).run()
-        self.show_organise_result(result)
 
     def library_songs(self) -> list[ConvertSong] | None:
         """Every song of the open library, for sending elsewhere. None if there is no library."""
@@ -4987,8 +5146,7 @@ class MusicHive:
                 info.rating = old.rating
             self.library_model.update_track(row, info, result.covers)
 
-        self.refresh_filter_bars()
-        self.refresh_playlist_list(select=self.current_playlist)
+        self.schedule_library_refresh()
         self.refresh_upcoming(keep_scroll=True)
         if 0 <= self.current_index < len(self.tracks):
             edited = {job.path for job in result.jobs}
@@ -5015,8 +5173,30 @@ class MusicHive:
         )
         return page
 
+    def on_library_model_reset(self) -> None:
+        if self.library_change_burst:
+            self.schedule_library_refresh()
+        else:
+            self.refresh_filter_bars()
+
+    def schedule_library_refresh(self) -> None:
+        """The library changed (tags saved, songs imported or followed from the folder):
+        what goes by the library's contents is forgotten at once, and the tabs and
+        playlists are rebuilt once, a moment after the last of a burst of changes
+        (levelling and Auto-Tag save in batches)."""
+        self.auto_playlist_cache.clear()
+        self.song_search_index = None
+        self.forget_latin_names()
+        self.library_refresh_timer.start()
+
+    def run_library_refresh(self) -> None:
+        self.refresh_filter_bars()
+        self.refresh_playlist_list(select=self.current_playlist)
+
     def refresh_filter_bars(self) -> None:
         """The library changed: rebuild the filter bars of every tab."""
+        if hasattr(self, "library_refresh_timer"):  # (made after the first refresh, at startup)
+            self.library_refresh_timer.stop()  # done now
         self.auto_playlist_cache.clear()  # library rows and tags may be different now
         self.song_search_index = None
         self.forget_latin_names()
@@ -5412,6 +5592,10 @@ class MusicHive:
     def fill_playlist_menu(self, menu: QMenu, add, kind: str | None, value: str | None) -> None:
         """The menu entries for the Playlists section, a folder or a playlist."""
         name = value if kind == PLAYLIST else None
+        chosen = self.selected_playlist_names()
+        if name is not None and name in chosen and len(chosen) > 1:
+            self.fill_several_playlists_menu(menu, add, chosen)
+            return
         if name is not None and name != self.current_playlist:
             self.select_playlist(name)
 
@@ -5428,6 +5612,66 @@ class MusicHive:
             menu.addSeparator()
             add(tr("Rename folder…"), "rename_folder", lambda: self.rename_playlist_folder(value))
             add(tr("Delete folder"), "delete_folder", lambda: self.delete_playlist_folder(value))
+
+    def selected_playlist_names(self) -> list[str]:
+        """The playlists selected in the side list, in its order."""
+        model = self.side_model
+        indexes = sorted(self.window.sideList.selectionModel().selectedRows(), key=lambda i: i.row())
+        return [model.value(index) for index in indexes if model.kind(index) == PLAYLIST]
+
+    def fill_several_playlists_menu(self, menu: QMenu, add, names: list[str]) -> None:
+        """The entries for several selected playlists at once."""
+        store = self.playlist_store
+        move_menu = menu.addMenu(
+            self.menu_icons["move_to_folder"], tr("Move %n playlist(s) to folder", "", len(names))
+        )
+        add(tr("No folder"), None, lambda: self.move_playlists_to_folder(names, ""), target=move_menu)
+        for target in store.folders():
+            add(
+                target.replace("&", "&&"), None,
+                lambda t=target: self.move_playlists_to_folder(names, t), target=move_menu,
+            )
+        menu.addSeparator()
+        add(tr("Delete %n playlist(s)…", "", len(names)), "delete_playlist", lambda: self.delete_playlists(names))
+
+    def move_playlists_to_folder(self, names: list[str], folder: str) -> None:
+        for name in names:
+            self.move_to_folder(name, folder)
+
+    def delete_playlists(self, names: list[str]) -> None:
+        """Delete several playlists after one question."""
+        store = self.playlist_store
+        if store is None or not names:
+            return
+        shown = "\n".join(f"• {name}" for name in names[:10])
+        if len(names) > 10:
+            shown += "\n" + tr("…and {count} more").format(count=len(names) - 10)
+        answer = QMessageBox.question(
+            self.window,
+            tr("Delete playlists"),
+            tr("Delete these %n playlist(s)?\n\n{names}\n\nThe songs themselves are not deleted.", "", len(names)).format(
+                names=shown,
+            ),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        failed = []
+        for name in names:
+            try:
+                store.delete(name)
+            except OSError as error:
+                failed.append(f"{name}: {error}")
+                continue
+            if self.play_source == name:
+                self.play_source = None
+            if self.saved_last_playlist() == name:
+                self.settings.remove(self.last_playlist_key(self.loaded_library))
+        self.refresh_playlist_list()
+        if failed:
+            QMessageBox.warning(self.window, tr("Cannot delete playlist"), "\n".join(failed))
+        self.show_status(tr("Deleted %n playlist(s)", "", len(names) - len(failed)))
 
     def fill_single_playlist_menu(self, menu: QMenu, add, name: str) -> None:
         """The entries about one playlist: playing it, its songs, and managing it."""
@@ -6607,6 +6851,7 @@ class MusicHive:
         self.update_controls()
         self.update_library_stats()
 
+        self.watch_library()
         if info.scanned_at is None:
             self.start_scan(info)
         elif not (restore and self.restore_session(info)):
@@ -6648,6 +6893,7 @@ class MusicHive:
             self.current_index = -1
         self.refresh_upcoming()
         self.update_library_stats()
+        self.watch_library()  # folders may have come or gone
 
     def add_library(self) -> None:
         start_dir = QStandardPaths.writableLocation(QStandardPaths.MusicLocation)
@@ -6699,6 +6945,7 @@ class MusicHive:
         self.player.unload()
         self.show_nothing_playing()
         self.loaded_library = None  # its database is gone; nothing to save at quit
+        self.library_watcher.watch(None)
         self.tracks = []
         self.library_model.clear()
         self.reset_play_order()
@@ -6812,6 +7059,245 @@ class MusicHive:
         self.scan_task = None
         self.scan_library = None
         self.update_controls()
+
+    # ----- watching the library folder -----
+
+    def watch_library(self) -> None:
+        """Watch the open library's folder, if that setting is on."""
+        library = self.loaded_library
+        wanted = self.settings.value(WATCH_LIBRARY_KEY, True, type=bool)
+        self.library_watcher.watch(library.root if library is not None and wanted else None)
+
+    def on_watch_library_toggled(self, enabled: bool) -> None:
+        self.settings.setValue(WATCH_LIBRARY_KEY, enabled)
+        self.watch_library()
+
+    def on_library_folders_changed(self, folders: set) -> None:
+        self.watched_changes |= folders
+        self.look_at_watched_changes()
+
+    def look_at_watched_changes(self) -> None:
+        """Look at the folders that changed, unless MusicHive itself is busy with the
+        library (then a little later: its own work may be what changed them)."""
+        library = self.loaded_library
+        if not self.watched_changes or library is None:
+            return
+        if (
+            self.folder_scan is not None
+            or self.scan_task is not None
+            or self.organising
+            or self.import_task is not None
+            or self.tag_writer.is_busy()
+        ):
+            QTimer.singleShot(WATCH_RETRY_MS, self.look_at_watched_changes)
+            return
+        folders, self.watched_changes = self.watched_changes, set()
+        self.folder_scan = FolderScanTask(library, folders, self.folder_scan_signals.found.emit)
+        self.scan_pool.start(self.folder_scan)
+
+    def on_folder_changes(self, changes) -> None:
+        """Bring the library up to date with what changed in its folder."""
+        self.folder_scan = None
+        library = self.loaded_library
+        if library is None or library.db_path != changes.library.db_path or changes.empty:
+            self.look_at_watched_changes()  # more may have come meanwhile
+            return
+        root = library.root
+        rows = self.rows_by_relative_path()
+        try:
+            # Moved or renamed: the songs keep their plays, rating and playlists.
+            moves = [
+                FileMove(rows[old], old, new) for old, new in changes.moved.items() if old in rows
+            ]
+            if moves and not self.apply_file_moves(moves):
+                raise sqlite3.Error(self.organise_error)
+            # Changed: read again, keeping what only the library knows.
+            if changes.changed:
+                library_db.update_tracks(library.db_path, changes.changed, changes.covers)
+                shown_tags = self.shown_tag_names()
+                rows = self.rows_by_relative_path()
+                for track in changes.changed:
+                    row = rows.get(track.rel_path, -1)
+                    old = self.library_model.info(row)
+                    if old is None:
+                        continue
+                    info = track.info
+                    info.tags = {name: info.tags[name] for name in shown_tags if name in info.tags}
+                    info.play_count, info.added_at, info.last_played = (
+                        old.play_count, old.added_at, old.last_played,
+                    )
+                    info.file_size = track.file_size
+                    info.rating = info.rating or old.rating
+                    self.library_model.update_track(row, info, changes.covers)
+            # Gone: out of the table. Plays, ratings and playlists stay, as after a
+            # rescan, in case the file comes back.
+            if changes.removed:
+                library_db.drop_tracks(library.db_path, changes.removed)
+                self.drop_rows_of([root / rel for rel in changes.removed])
+            # New: added at the end, as imported songs are.
+            if changes.added:
+                self.add_imported_songs(root, [(track, changes.covers) for track in changes.added])
+        except sqlite3.Error as error:
+            self.show_status(tr("The library could not follow the changes in its folder: {error}").format(
+                error=error,
+            ))
+            self.look_at_watched_changes()
+            return
+        self.album_gains.clear()
+        self.schedule_library_refresh()
+        self.refresh_upcoming(keep_scroll=True)
+        self.update_library_stats()
+        if 0 <= self.current_index < len(self.tracks):
+            touched = {root / rel for rel in changes.moved.values()} | {
+                root / track.rel_path for track in changes.changed
+            }
+            if self.tracks[self.current_index] in touched:
+                self.update_track_info(self.tracks[self.current_index])
+                self.update_mpris()
+                self.discord.request_update()
+        parts = []
+        if changes.added:
+            parts.append(tr("%n added", "", len(changes.added)))
+        if changes.changed:
+            parts.append(tr("%n changed", "", len(changes.changed)))
+        if changes.moved:
+            parts.append(tr("%n moved", "", len(changes.moved)))
+        if changes.removed:
+            parts.append(tr("%n removed", "", len(changes.removed)))
+        self.show_status(tr("The library followed its folder: {changes}").format(changes=", ".join(parts)))
+        self.look_at_watched_changes()
+
+    # ----- importing songs -----
+
+    def choose_songs_to_import(self) -> None:
+        start = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
+        patterns = " ".join(f"*{suffix}" for suffix in sorted(SUPPORTED_EXTENSIONS))
+        files, _filter = QFileDialog.getOpenFileNames(
+            self.window, tr("Import songs"), start, tr("Songs ({patterns})").format(patterns=patterns)
+        )
+        if files:
+            self.import_paths([Path(file) for file in files])
+
+    def choose_folder_to_import(self) -> None:
+        start = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
+        folder = QFileDialog.getExistingDirectory(self.window, tr("Import a folder of songs"), start)
+        if folder:
+            self.import_paths([Path(folder)])
+
+    def import_paths(self, paths: list) -> None:
+        """Files and folders to import: ask how, then copy or move them in."""
+        if self.import_task is not None:
+            self.show_status(tr("Wait for the songs being imported"))
+            return
+        if not self.libraries:
+            self.show_status(tr("Add a library first (File → Add Library…)"))
+            return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)  # a big folder takes a moment
+        try:
+            sources = collect(paths)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if not sources:
+            self.show_status(tr("There are no songs MusicHive can play in what was dropped"))
+            return
+        playlists = []
+        if self.playlist_store is not None:
+            for name in self.playlist_store.names():
+                try:
+                    playlist = self.playlist_store.load(name)
+                except (OSError, ValueError):
+                    continue
+                if playlist.rules is None and not playlist.locked:
+                    playlists.append(name)
+        options = ask_import(
+            IMPORT_UI_FILE,
+            self.window,
+            self.settings,
+            sources,
+            self.libraries,
+            self.loaded_library,
+            playlists,
+            lambda count: ask_auto_tag(
+                AUTO_TAG_UI_FILE, self.window, count, self.settings, self.online_search.can_find_tempo
+            ),
+        )
+        if options is None:
+            return
+        self.import_task = ImportTask(sources, options, self.import_signals)
+        self.show_status(tr("Importing songs…"))
+        self.scan_pool.start(self.import_task)
+
+    def on_import_finished(self, result) -> None:
+        """The songs are in the library folder: add them, then do what was asked."""
+        self.import_task = None
+        options = result.options
+        library = options.library
+        loaded = self.loaded_library
+        is_open = loaded is not None and loaded.id == library.id
+        rows: list[int] = []
+        if result.tracks:
+            if is_open:
+                rows = self.add_imported_songs(library.root, [(t, result.covers) for t in result.tracks])
+            else:
+                try:
+                    library_db.add_tracks(library.db_path, result.tracks, result.covers)
+                except sqlite3.Error as error:
+                    result.failures.append((library.name, str(error)))
+            self.refresh_libraries(select_id=self.current_library.id if self.current_library else None)
+        self.look_at_watched_changes()  # (its own copies changed the folder: nothing new)
+
+        message = tr("Imported %n song(s) into '{library}'", "", len(result.tracks)).format(
+            library=library.name
+        )
+        if result.already:
+            message += " · " + tr("%n were in the library already", "", result.already)
+        if result.stopped:
+            message += " · " + tr("stopped")
+        self.show_status(message)
+        if result.failures:
+            lines = [f"{name}: {reason}" for name, reason in result.failures[:10]]
+            if len(result.failures) > len(lines):
+                lines.append(tr("…and {count} more").format(count=len(result.failures) - len(lines)))
+            QMessageBox.warning(self.window, tr("Some songs could not be imported"), "\n".join(lines))
+        if not result.tracks:
+            return
+
+        # Afterwards, as the Import window asked.
+        if is_open and options.playlist and self.playlist_store is not None:
+            store = self.playlist_store
+            try:
+                if options.new_playlist and options.playlist not in store.names():
+                    problem = store.check_name(options.playlist)
+                    if problem:
+                        raise OSError(problem)
+                    store.save(Playlist(options.playlist))
+                store.add_tracks(options.playlist, [track.rel_path for track in result.tracks])
+                self.refresh_playlist_list(select=self.current_playlist)
+            except (OSError, ValueError) as error:
+                self.show_status(tr("Cannot add the songs to '{playlist}': {error}").format(
+                    playlist=options.playlist, error=error,
+                ))
+        if options.level:
+            # Before Auto-Tag: levelling does not start while it runs.
+            if self.level_tool is None:
+                self.level_tool = LevelVolumeTool(
+                    LEVEL_VOLUME_UI_FILE,
+                    self.window,
+                    self.tag_writer,
+                    self.level_volume_busy_reason,
+                    self.on_level_volume_finished,
+                    self.show_status,
+                )
+            self.level_tool.level_new(
+                library, [track.rel_path for track in result.tracks] if options.relevel else None
+            )
+        if is_open and options.auto_tag and rows:
+            if self.auto_tag_library is not None or self.auto_lyrics_library is not None:
+                self.show_status(tr("Auto-Tag is busy: tag the imported songs once it is done"))
+            else:
+                self.start_auto_tag(
+                    rows, remembered_options(self.settings, self.online_search.can_find_tempo)
+                )
 
     # ----- choosing what to play -----
 
@@ -7197,6 +7683,8 @@ class MusicHive:
         artist, song = split_title(title)
         if self.radio_scrobbling() and artist and song:
             self.lastfm.now_playing({"artist": artist, "title": song, "album": "", "duration": 0})
+        if self.radio.settings.scrobble and artist and song:
+            self.listenbrainz.now_playing({"artist": artist, "title": song, "album": "", "duration": 0})
         if ended and self.sleep_at_end:  # "at the end of this song": the song changed
             self.sleep_now()
 
@@ -7205,19 +7693,22 @@ class MusicHive:
 
     def finish_radio_song(self) -> None:
         """The song heard on the radio ended: scrobble it if it was heard long enough."""
-        if not self.radio_title or not self.radio_scrobbling():
+        if not self.radio_title or not self.radio.settings.scrobble:
             return
         artist, song = split_title(self.radio_title)
         heard_ms = self.position_ms - self._radio_song_position
         if artist and song and heard_ms >= self.radio.settings.scrobble_after_seconds * 1000:
-            self.lastfm.enqueue_scrobble({
+            play = {
                 "artist": artist,
                 "title": song,
                 "album": "",
                 "album_artist": "",
                 "duration": 0,
                 "timestamp": self._radio_song_started_at,
-            })
+            }
+            if self.radio_scrobbling():
+                self.lastfm.enqueue_scrobble(dict(play))
+            self.listenbrainz.enqueue(play)
 
     def play_favourite_beside(self, step: int) -> None:
         """Next/Previous on the radio: the next or previous favourite station."""
@@ -7978,7 +8469,7 @@ class MusicHive:
         # already. Replaced whole when the library changes, so the party's server
         # threads can read it while the main thread makes a new one.
         self.library_match: dict[str, int] = {}
-        self.library_model.modelReset.connect(self.refresh_library_match)
+        # (A new library or changed songs: refresh_filter_bars works it out again.)
         self.refresh_library_match()
         self.subsonic_tab = SubsonicTab(
             self.window,
@@ -8276,14 +8767,29 @@ class MusicHive:
             self.show_status(tr("Cannot add the songs to the library: {error}").format(error=error))
             return []
         paths = [root / track.rel_path for track in tracks]
+        # What the library recorded, which auto-playlists such as Recently Added go by:
+        # when each song joined it, and its file size.
+        try:
+            added = library_db.added_times(library.db_path, [track.rel_path for track in tracks])
+        except sqlite3.Error:
+            added = {}
+        now = time.time()
+        for track in tracks:
+            track.info.added_at = added.get(track.rel_path, now)
+            track.info.file_size = track.file_size
         first = len(self.tracks)
         table_bar = self.window.libraryList.verticalScrollBar()
         table_scroll = table_bar.value()
         self.tracks.extend(paths)
-        self.library_model.add_rows(paths, [track.info for track in tracks], covers)
+        self.library_change_burst = True
+        try:
+            self.library_model.add_rows(paths, [track.info for track in tracks], covers)
+        finally:
+            self.library_change_burst = False
         self.play_order.library_rows_added(len(paths))
-        self.auto_playlist_cache.clear()
-        self.refresh_playlist_list(select=self.current_playlist)
+        # Everything a rescan would bring up to date: the tabs' filter bars (artists,
+        # albums, genres…), the search, auto-playlists such as Recently Added.
+        self.schedule_library_refresh()
         if self.current_index >= 0:
             self.select_in_table(self.current_index)
         self.refresh_upcoming(keep_scroll=True)
@@ -8897,6 +9403,7 @@ class MusicHive:
     def set_sleep_timer(self, minutes: int) -> None:
         """0: off. -1: at the end of the song, episode or (on the radio) the song heard."""
         self.sleep_at_end = minutes == -1  # first: cancelling updates the status bar
+        self.update_gapless_next()  # "at the end of this song": nothing follows by itself
         self.sleep_timer.cancel()
         if minutes > 0:
             fade = self.settings.value(FADE_KEY, DEFAULT_FADE_SECONDS, type=int)
@@ -8964,6 +9471,24 @@ class MusicHive:
     def play_upcoming_item(self, model_index: QModelIndex) -> None:
         """Called when the user double-clicks a song in the Upcoming list."""
         self.play_now(-1, upcoming_offset=model_index.row())
+
+    def on_media_key(self, key: str) -> None:
+        """A media key was pressed (Windows, MusicHive not in front)."""
+        if key == PLAY_PAUSE:
+            self.on_play_pause()
+        elif key == NEXT:
+            self.play_next()
+        elif key == PREVIOUS:
+            self.play_previous()
+        elif key == STOP:
+            self.player.stop()
+
+    def on_media_keys_toggled(self, enabled: bool) -> None:
+        self.settings.setValue(MEDIA_KEYS_KEY, enabled)
+        if enabled:
+            self.media_keys.start(int(self.window.winId()))
+        else:
+            self.media_keys.stop()
 
     def on_play_pause(self) -> None:
         """One button for both: pause while playing, resume while paused,
@@ -9088,6 +9613,7 @@ class MusicHive:
         self.update_mpris()
         self.send_cast_details()
         self.prepare_next_bars()
+        self.update_gapless_next()
         if (
             self.episode_id is None
             and self.station_id is None
@@ -9126,6 +9652,29 @@ class MusicHive:
         if presets.visualiser != old.visualiser:
             style = load_visualiser_presets(self.settings).get(presets.visualiser)
             self.set_visualiser_style(style or load_visualiser_settings(self.settings))
+
+    def gapless_next_track(self) -> Path | None:
+        """The song that follows the playing one by itself, for gapless playback; None
+        when nothing simply follows (the end, stop after this song, the sleep timer,
+        a crossfade, an episode, a station or a server song)."""
+        if self.away_from_music or self.server_song is not None or self.sleep_at_end:
+            return None
+        order = self.play_order
+        if order.ends_after_current():
+            return None
+        row = order.current_row if order.repeat == "one" else order.next_row
+        if not 0 <= row < len(self.tracks) or not 0 <= self.current_index < len(self.tracks):
+            return None  # (also the end of the list with Repeat all: the order is redrawn)
+        sound = load_sound_settings(self.settings)
+        if sound.crossfade and not (
+            sound.no_crossfade_in_album and self.follows_in_album(self.current_index, row)
+        ):
+            return None  # a crossfade takes this song over
+        return self.tracks[row]
+
+    def update_gapless_next(self) -> None:
+        """Tell the player what follows the playing song, for gapless playback."""
+        self.player.set_next_track(self.gapless_next_track())
 
     def on_track_ending(self) -> None:
         """A crossfade is due. If nothing comes next, the track just plays to its end."""

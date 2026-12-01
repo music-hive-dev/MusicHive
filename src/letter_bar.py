@@ -9,6 +9,7 @@ Which letter a name goes under (letter_of):
   - Every other script (Japanese, Chinese, Korean, Arabic…) under 歌.
 """
 
+import functools
 import unicodedata
 from collections.abc import Callable
 
@@ -59,6 +60,7 @@ def letter_of(text: str) -> str:
     return "#"
 
 
+@functools.lru_cache(maxsize=65536)  # the same names are sorted again and again
 def sort_text(text: str) -> str:
     """Text to sort by, so that names sort where letter_of puts them: case and
     accents don't count, and Greek and Cyrillic letters count as their Latin letter

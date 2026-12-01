@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>autoTagDialog</class>
+ <widget class="QDialog" name="autoTagDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>480</width>
+    <height>560</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Auto-Tag</string>
+  </property>
+  <layout class="QVBoxLayout" name="autoTagLayout">
+   <item>
+    <widget class="QLabel" name="autoTagCountLabel">
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="autoTagGenres">
+     <property name="title">
+      <string>Genres</string>
+     </property>
+     <property name="checkable">
+      <bool>true</bool>
+     </property>
+     <layout class="QFormLayout" name="autoTagGenresForm">
+      <item row="0" column="0">
+       <widget class="QLabel" name="autoTagGenreLabel">
+        <property name="text">
+         <string>Genres per song:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QComboBox" name="autoTagGenreCount">
+        <property name="currentIndex">
+         <number>2</number>
+        </property>
+        <item><property name="text"><string>1</string></property></item>
+        <item><property name="text"><string>2</string></property></item>
+        <item><property name="text"><string>3</string></property></item>
+        <item><property name="text"><string>4</string></property></item>
+        <item><property name="text"><string>5</string></property></item>
+        <item><property name="text"><string>All</string></property></item>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="autoTagModeLabel">
+        <property name="text">
+         <string>Found genres:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QComboBox" name="autoTagMode">
+        <property name="toolTip">
+         <string>Adding keeps the genres the songs have, such as ones you made up yourself</string>
+        </property>
+        <item><property name="text"><string>Add to current</string></property></item>
+        <item><property name="text"><string>Replace current</string></property></item>
+       </widget>
+      </item>
+      <item row="2" column="0" colspan="2">
+       <widget class="QLabel" name="autoTagGenresNote">
+        <property name="text">
+         <string>From MusicBrainz, Discogs, TheAudioDB and Last.fm. The songs of one album share its genres.</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="autoTagMoreGroup">
+     <property name="title">
+      <string>Only where a song has none yet</string>
+     </property>
+     <layout class="QVBoxLayout" name="autoTagMoreLayout">
+      <item>
+       <widget class="QCheckBox" name="autoTagMood">
+        <property name="text">
+         <string>Mood (from TheAudioDB)</string>
+        </property>
+        <property name="toolTip">
+         <string>The song's own mood, or else its album's</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QCheckBox" name="autoTagTempo">
+        <property name="text">
+         <string>BPM and key (from GetSongBPM)</string>
+        </property>
+        <property name="toolTip">
+         <string>Needs a GetSongBPM API key (Settings, Online, Online Services)</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QCheckBox" name="autoTagYear">
+        <property name="text">
+         <string>Year (from MusicBrainz)</string>
+        </property>
+        <property name="toolTip">
+         <string>The year the album first came out</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QCheckBox" name="autoTagPublisher">
+        <property name="text">
+         <string>Publisher (from MusicBrainz or Discogs)</string>
+        </property>
+        <property name="toolTip">
+         <string>The record label that put the album out</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QCheckBox" name="autoTagLatin">
+        <property name="text">
+         <string>Names in Latin letters (from MusicBrainz)</string>
+        </property>
+        <property name="toolTip">
+         <string>For names written in other scripts, such as Japanese or Cyrillic: fills in the Localised tab</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="autoTagLyrics">
+     <property name="title">
+      <string>Lyrics (from LRCLIB)</string>
+     </property>
+     <property name="checkable">
+      <bool>true</bool>
+     </property>
+     <layout class="QFormLayout" name="autoTagLyricsForm">
+      <item row="0" column="0">
+       <widget class="QLabel" name="autoTagLyricsPreferenceLabel">
+        <property name="text">
+         <string>Look for:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QComboBox" name="autoTagLyricsPreference">
+        <property name="toolTip">
+         <string>Timed lyrics follow the song in Now Playing.</string>
+        </property>
+        <item><property name="text"><string>Prefer timed lyrics</string></property></item>
+        <item><property name="text"><string>Only timed lyrics</string></property></item>
+        <item><property name="text"><string>Prefer plain lyrics</string></property></item>
+        <item><property name="text"><string>Only plain lyrics</string></property></item>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="autoTagLyricsSaveToLabel">
+        <property name="text">
+         <string>Save them:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QComboBox" name="autoTagLyricsSaveTo">
+        <item><property name="text"><string>In a .lrc file next to each song</string></property></item>
+        <item><property name="text"><string>Inside each song (embedded)</string></property></item>
+       </widget>
+      </item>
+      <item row="2" column="0" colspan="2">
+       <widget class="QCheckBox" name="autoTagLyricsSkipExisting">
+        <property name="toolTip">
+         <string>Songs with a .lrc file or lyrics inside are left alone.</string>
+        </property>
+        <property name="text">
+         <string>Skip songs that already have lyrics</string>
+        </property>
+        <property name="checked">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="0" colspan="2">
+       <widget class="QCheckBox" name="autoTagLyricsUpgrade">
+        <property name="toolTip">
+         <string>Songs with plain lyrics are looked up again, for timed lyrics only. Found ones replace the plain lyrics where those are (the .lrc file or inside the song); otherwise the song is left alone.</string>
+        </property>
+        <property name="text">
+         <string>But replace plain lyrics with timed ones when found</string>
+        </property>
+        <property name="checked">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <spacer name="autoTagSpacer">
+     <property name="orientation">
+      <enum>Qt::Orientation::Vertical</enum>
+     </property>
+     <property name="sizeHint" stdset="0">
+      <size>
+       <width>20</width>
+       <height>0</height>
+      </size>
+     </property>
+    </spacer>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="autoTagButtonBox">
+     <property name="standardButtons">
+      <set>QDialogButtonBox::StandardButton::Cancel|QDialogButtonBox::StandardButton::Ok</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

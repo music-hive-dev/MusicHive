@@ -15,6 +15,7 @@ FADE_ON_PAUSE_KEY = "sound/fadeOnPause"
 SKIP_SILENCE_KEY = "sound/skipSilence"
 ALBUM_VOLUME_KEY = "sound/albumVolume"
 NO_CROSSFADE_IN_ALBUM_KEY = "sound/noCrossfadeInAlbum"
+GAPLESS_KEY = "sound/gapless"
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,7 @@ class SoundSettings:
     skip_silence: bool = False
     album_volume: bool = False  # one volume for an album that plays in order
     no_crossfade_in_album: bool = False  # tracks of an album in order follow without one
+    gapless: bool = True  # songs that follow without a crossfade do so without a pause
 
 
 def load_sound_settings(settings: QSettings) -> SoundSettings:
@@ -40,6 +42,7 @@ def load_sound_settings(settings: QSettings) -> SoundSettings:
         no_crossfade_in_album=settings.value(
             NO_CROSSFADE_IN_ALBUM_KEY, defaults.no_crossfade_in_album, type=bool
         ),
+        gapless=settings.value(GAPLESS_KEY, defaults.gapless, type=bool),
     )
 
 
@@ -65,6 +68,7 @@ class SoundSettingsTab:
         d.soundSkipSilence.setChecked(current.skip_silence)
         d.soundAlbumVolume.setChecked(current.album_volume)
         d.soundNoCrossfadeInAlbum.setChecked(current.no_crossfade_in_album)
+        d.soundGapless.setChecked(current.gapless)
         self._show_crossfade_options()
 
         for checkbox in (
@@ -74,6 +78,7 @@ class SoundSettingsTab:
             d.soundSkipSilence,
             d.soundAlbumVolume,
             d.soundNoCrossfadeInAlbum,
+            d.soundGapless,
         ):
             checkbox.toggled.connect(lambda _on: self._changed())
         self._crossfade_seconds.valueChanged.connect(lambda _value: self._changed())
@@ -97,6 +102,7 @@ class SoundSettingsTab:
             skip_silence=d.soundSkipSilence.isChecked(),
             album_volume=d.soundAlbumVolume.isChecked(),
             no_crossfade_in_album=d.soundNoCrossfadeInAlbum.isChecked(),
+            gapless=d.soundGapless.isChecked(),
         )
         settings = self._settings
         settings.setValue(CROSSFADE_KEY, current.crossfade)
@@ -106,4 +112,5 @@ class SoundSettingsTab:
         settings.setValue(SKIP_SILENCE_KEY, current.skip_silence)
         settings.setValue(ALBUM_VOLUME_KEY, current.album_volume)
         settings.setValue(NO_CROSSFADE_IN_ALBUM_KEY, current.no_crossfade_in_album)
+        settings.setValue(GAPLESS_KEY, current.gapless)
         self._on_change(current)
