@@ -12,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QLocale, QObject, QPointF, QRectF, QSettings, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QMenu, QSizePolicy, QToolTip, QWidget
 
 from src import library_db, stats, theme
@@ -196,6 +196,8 @@ class StatsRanking(_Hovered):
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.round_covers = False  # artists have round pictures
+        self.first_number = 1  # the first row's place
+        self.most = 0  # the plays a full bar stands for; 0: the first row's
         self._entries: list[tuple[Ranked, QImage | None]] = []
         self._hovered = -1
         self.setMinimumHeight(self.ROW * stats.TOP)
@@ -203,10 +205,23 @@ class StatsRanking(_Hovered):
     def sizeHint(self) -> QSize:
         return QSize(260, self.ROW * stats.TOP)
 
+    def set_limit(self, rows: int) -> None:
+        """Make room for this many rows."""
+        self.setFixedHeight(self.ROW * rows)
+
     def set_entries(self, entries: list[tuple[Ranked, QImage | None]]) -> None:
         self._entries = entries
         self._hovered = -1
         self.update()
+
+    @staticmethod
+    def _change_text(ranked: Ranked) -> str:
+        """↑3, ↓2 or NEW since the previous period; "" if the place is the same."""
+        if ranked.is_new:
+            return tr("NEW")
+        if not ranked.change:
+            return ""
+        return f"↑{ranked.change}" if ranked.change > 0 else f"↓{-ranked.change}"
 
     def _row_at(self, y: float) -> int:
         index = int(y // self.ROW)
@@ -217,8 +232,16 @@ class StatsRanking(_Hovered):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         metrics = self.fontMetrics()
-        most = max((ranked.count for ranked, _c in self._entries), default=1)
+        most = self.most or max((ranked.count for ranked, _c in self._entries), default=1)
         number_width = metrics.horizontalAdvance("10") + 8
+        small = QFont(self.font())
+        small.setPointSizeF(max(6.0, self.font().pointSizeF() * 0.8))
+        small.setWeight(QFont.Weight.DemiBold)
+        compared = any(ranked.is_new or ranked.change is not None for ranked, _c in self._entries)
+        if compared:
+            number_width = max(number_width, max(
+                QFontMetrics(small).horizontalAdvance(self._change_text(ranked)) for ranked, _c in self._entries
+            ) + 8)
         bold = QFont(self.font())
         bold.setWeight(QFont.Weight.DemiBold)
         for index, (ranked, cover) in enumerate(self._entries):
@@ -228,11 +251,17 @@ class StatsRanking(_Hovered):
                 painter.setBrush(QColor(theme.colour(SURFACE)))
                 painter.drawRoundedRect(row.adjusted(0, 2, 0, -2), 12, 12)
             painter.setPen(_dimmed())
-            painter.drawText(
-                QRectF(row.left(), row.top(), number_width, row.height()),
-                Qt.AlignmentFlag.AlignCenter,
-                str(index + 1),
-            )
+            change = self._change_text(ranked)
+            number = QRectF(row.left(), row.top(), number_width, row.height())
+            if change:
+                line = metrics.height()
+                number = QRectF(row.left(), row.top() + row.height() / 2 - line, number_width, line)
+            painter.drawText(number, Qt.AlignmentFlag.AlignCenter, str(index + self.first_number))
+            if change:
+                painter.setFont(small)
+                painter.setPen(_dimmed() if (ranked.change or 0) < 0 else _text())
+                painter.drawText(number.translated(0, line), Qt.AlignmentFlag.AlignCenter, change)
+                painter.setFont(self.font())
             # The cover, or the name's first letter.
             box = QRectF(number_width, row.top() + (self.ROW - self.COVER) / 2, self.COVER, self.COVER)
             shape = QPainterPath()
@@ -292,6 +321,10 @@ class StatsRanking(_Hovered):
             return ""
         ranked = self._entries[index][0]
         text = tr("%n play(s)", "", ranked.count)
+        if ranked.is_new:
+            text += "\n" + tr("Not played in the period before")
+        elif ranked.change is not None:
+            text += "\n" + tr("Number {place} in the period before").format(place=ranked.before)
         if not ranked.rows:
             return text + "\n" + tr("Not in this library. Double-click to link the plays to a song.")
         return text + "\n" + tr("Double-click to play")
@@ -419,6 +452,7 @@ class StatsTab(QObject):
     """Fills the Statistics page from the open library's play log."""
 
     play_rows = Signal(list)  # library rows to play, in order
+    plays_changed = Signal()  # the plays, or the songs' rows, are out of date
     link_requested = Signal(str, str)  # artist and title of plays to link ("" title: all of the artist's)
 
     def __init__(
@@ -467,6 +501,7 @@ class StatsTab(QObject):
         """New plays: shown soon if the tab is open, otherwise when it opens."""
         self.stale = True
         self._covers.clear()
+        self.plays_changed.emit()
         if self.is_shown():
             self._soon.start()
 
@@ -482,6 +517,12 @@ class StatsTab(QObject):
             self.settings.setValue(PERIOD_KEY, stats.PERIODS[index])
         self.show_summary()
 
+    def plays(self) -> list[Play]:
+        """Every play of the open library, oldest first."""
+        if self.stale:
+            self.refresh()
+        return self._plays
+
     # ----- reading -----
 
     def _read_plays(self) -> list[Play]:
@@ -489,23 +530,28 @@ class StatsTab(QObject):
             return []
         try:
             with library_db.connect(self.db_path) as conn:
-                logged = conn.execute("SELECT rel_path, played_at FROM play_log").fetchall()
-                others = conn.execute("SELECT artist, title, album, played_at FROM other_plays").fetchall()
+                logged = conn.execute("SELECT rel_path, played_at, time_known FROM play_log").fetchall()
+                others = conn.execute(
+                    "SELECT artist, title, album, played_at, time_known FROM other_plays"
+                ).fetchall()
         except sqlite3.Error as error:
             print(f"MusicHive: cannot read the play log: {error}", file=sys.stderr)
             return []
         rows = self.rows_by_path()
         plays = []
-        for rel_path, played_at in logged:
+        for rel_path, played_at, time_known in logged:
             row = rows.get(rel_path, -1)
             info = self.model.info(row)
             if info is None:
                 continue  # its file is gone from the library
             plays.append(Play(
                 played_at, info.artist, info.album_artist, info.album, info.title,
-                row, (info.duration_ms or 0) / 1000,
+                row, (info.duration_ms or 0) / 1000, bool(time_known),
             ))
-        plays.extend(Play(played_at, artist, "", album, title) for artist, title, album, played_at in others)
+        plays.extend(
+            Play(played_at, artist, "", album, title, time_known=bool(time_known))
+            for artist, title, album, played_at, time_known in others
+        )
         plays.sort(key=lambda play: play.when)
         return plays
 
@@ -522,6 +568,12 @@ class StatsTab(QObject):
         first = datetime.fromtimestamp(self._plays[0].when) if self._plays else None
         start, end, bucket = stats.period_range(period, datetime.now(), first)
         summary = stats.summarise(self._plays, start, end, bucket)
+        earlier = stats.previous_range(period, start, end, first)
+        if earlier is not None:
+            before = stats.summarise(self._plays, *earlier, bucket)
+            stats.compare(summary.top_artists, before.artist_counts)
+            stats.compare(summary.top_albums, before.album_counts)
+            stats.compare(summary.top_songs, before.song_counts)
         locale = QLocale()
 
         w.statsPlaysValue.setText(f"{summary.plays:,}")
@@ -529,11 +581,12 @@ class StatsTab(QObject):
         w.statsHoursValue.setText(f"{hours:,.0f}" if hours >= 10 else f"{hours:,.1f}")
         w.statsArtistsValue.setText(f"{summary.artists:,}")
         w.statsSongsValue.setText(f"{summary.songs:,}")
+        w.statsYearReview.setEnabled(first is not None)
         if first is None:
             w.statsNote.setText(tr("No plays yet. Past plays can be brought in with File > Import Play History."))
         else:
             w.statsNote.setText(tr("Your play history goes back to {date}.").format(
-                date=locale.toString(first.date(), "d MMMM yyyy"),
+                date=locale.toString(first.date(), tr("d MMMM yyyy", "date format")),
             ))
 
         years = len({moment.year for moment, _plays in summary.timeline}) > 1
@@ -543,8 +596,8 @@ class StatsTab(QObject):
         w.statsClock.set_clock(summary.clock)
         self._top_artists = summary.top_artists
         self._show_artists()
-        w.statsTopAlbums.set_entries([(r, self._cover(r)) for r in summary.top_albums])
-        w.statsTopSongs.set_entries([(r, self._cover(r)) for r in summary.top_songs])
+        w.statsTopAlbums.set_entries([(r, self.cover(r)) for r in summary.top_albums])
+        w.statsTopSongs.set_entries([(r, self.cover(r)) for r in summary.top_songs])
         empty = summary.plays == 0
         for label in (w.statsTopArtistsEmpty, w.statsTopAlbumsEmpty, w.statsTopSongsEmpty):
             label.setVisible(empty)
@@ -565,7 +618,7 @@ class StatsTab(QObject):
 
     def _show_artists(self) -> None:
         self.w.statsTopArtists.set_entries([
-            (ranked, self.artist_picture(ranked.name) or self._cover(ranked)) for ranked in self._top_artists
+            (ranked, self.artist_cover(ranked)) for ranked in self._top_artists
         ])
 
     def artist_updated(self, name: str) -> None:
@@ -574,7 +627,10 @@ class StatsTab(QObject):
         if any(ranked.name.casefold() == key for ranked in self._top_artists):
             self._show_artists()
 
-    def _cover(self, ranked: Ranked) -> QImage | None:
+    def artist_cover(self, ranked: Ranked) -> QImage | None:
+        return self.artist_picture(ranked.name) or self.cover(ranked)
+
+    def cover(self, ranked: Ranked) -> QImage | None:
         """The cover of the entry's most played song in the library."""
         if not ranked.rows:
             return None
@@ -589,8 +645,11 @@ class StatsTab(QObject):
         return self._covers[key]
 
     def _on_activated(self, ranked: Ranked) -> None:
+        self.play(ranked, self.sender() is self.w.statsTopAlbums)
+
+    def play(self, ranked: Ranked, whole_album: bool = False) -> None:
         rows = list(ranked.rows)
-        if self.sender() is self.w.statsTopAlbums:
+        if rows and whole_album:
             def place(row: int):
                 info = self.model.info(row)
                 return (info.disc_number or 0, info.track_number or 0) if info else (0, 0)

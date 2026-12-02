@@ -187,3 +187,29 @@ def test_links_follow_moved_and_removed_songs(db):
     assert rows(db, "SELECT rel_path FROM song_links") == [("new.flac",)]
     library_db.remove_track(db, "new.flac")
     assert rows(db, "SELECT * FROM song_links") == []
+
+
+def test_re_dated_plays_get_their_time_back(db):
+    from src.play_history import restore_times
+
+    add_track(db, 0, "a.flac", "Artist", "Song")
+    library_db.add_plays(db, [("a.flac", 300.0)])  # counted when the log was imported
+    sent = [
+        {"artist": "Artist", "title": "Song", "sent": 9000, "played": 300},
+        {"artist": "Artist", "title": "Song", "sent": 9500, "played": 0},
+    ]
+    downloaded = [HistoryPlay(9000, "Artist", "Song"), HistoryPlay(9500, "Artist", "Song"),
+                  HistoryPlay(20000, "Artist", "Song"), HistoryPlay(9000, "Other", "Song")]
+    plays = restore_times(downloaded, sent)
+    assert [(p.played_at, p.time_known) for p in plays] == [(300, True), (9500, False), (20000, True), (9000, True)]
+    apply_to_library(db, plays)
+    assert sorted(rows(db, "SELECT played_at, time_known FROM play_log")) == [(300.0, 1), (9500.0, 0), (20000.0, 1)]
+    again = apply_to_library(db, plays)
+    assert again.added == 0
+
+
+def test_unknown_time_stays_marked_when_the_song_arrives(db):
+    apply_to_library(db, [HistoryPlay(500, "Artist", "Song", time_known=False)])
+    add_track(db, 0, "a.flac", "Artist", "Song")
+    apply_to_library(db, [])
+    assert rows(db, "SELECT played_at, time_known FROM play_log") == [(500.0, 0)]

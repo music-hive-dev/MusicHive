@@ -32,6 +32,10 @@ Plasma. Yes, this project is heavily inspired by [MusicBee](https://getmusicbee.
   a clock of when you listen. File → Import Play History brings in your whole
   history from ListenBrainz, Last.fm or an export file, so it goes back as far as
   you've been scrobbling.
+- Year in Review, in the Statistics tab, looks back at a year: its top artist, album
+  and song, the artist of each month, your busiest day, longest streak and new artists.
+  It can be saved as an upright picture for a phone.
+- The top charts in Statistics show how places changed since the period before.
 - Tools → Re-link Files gives plays back to a song whose tags you've corrected since,
   suggesting the closest songs.
 - Artist pictures and descriptions are fetched from the internet and kept on disk.

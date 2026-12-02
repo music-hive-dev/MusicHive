@@ -3,7 +3,8 @@
 The check works from the library's database, which holds every tag of every
 song, so it does not read the files and takes no time at all. It lists:
 
-- songs without a title, artist, album, year, genre or track number;
+- songs without a title, artist, album, year, genre or track number (and, if
+  wanted, album artist, publisher or MusicBrainz ID);
 - albums with two songs of the same number, numbers above the track total, or
   numbers missing between 1 and the highest one;
 - albums whose songs disagree on the year, the album artist or how the album
@@ -12,7 +13,8 @@ song, so it does not read the files and takes no time at all. It lists:
 
 The songs of the chosen entry are shown with the tags that need a look marked.
 A tag can be given one value in all of them, an album's tracks can be numbered
-again, or the songs opened in the tag editor. Once tags are saved, the check
+again, the songs without a year, genre or publisher handed to Auto-Tag, or the
+songs opened in the tag editor. Once tags are saved, the check
 runs again, so what is fixed leaves the list.
 
 Songs whose tags are fine as they are can be marked to skip: a tag in the file
@@ -51,6 +53,8 @@ from src.track_metadata import LATIN_TAGS, TagChanges, TrackInfo
 SKIP_TAG = "musichiveskiptags"  # "true": leave this song's tags alone
 SETTINGS_PREFIX = "checkTags/"
 TEXT_FIELDS = ("title", "artist", "albumartist", "album", "date", "genre")
+OTHER_FIELDS = ("publisher", "musicbrainztrackid")  # only checked for being there
+AUTO_TAGS = ("date", "genre", "publisher")  # what Auto-Tag can fill in
 NUMBER_TAGS = ("tracknumber", "tracktotal", "discnumber", "disctotal")
 LABELS = {
     "title": QT_TR_NOOP("title"),
@@ -61,6 +65,8 @@ LABELS = {
     "genre": QT_TR_NOOP("genre"),
     "tracknumber": QT_TR_NOOP("track number"),
     "discnumber": QT_TR_NOOP("disc number"),
+    "publisher": QT_TR_NOOP("publisher"),
+    "musicbrainztrackid": QT_TR_NOOP("MusicBrainz ID"),
 }
 # The columns of checkTagsSongs: the tag each one shows (None: the file name).
 SONG_COLUMNS = (
@@ -121,7 +127,7 @@ def _numbers(numbers: list[int]) -> str:
 @dataclass
 class Song:
     path: Path
-    values: dict[str, str]  # each of TEXT_FIELDS, "" if missing; "date" is only the year
+    values: dict[str, str]  # each of TEXT_FIELDS and OTHER_FIELDS, "" if missing; "date" is only the year
     track: int | None
     disc: int | None
     track_total: int | None
@@ -202,7 +208,7 @@ def make_songs(
 ) -> list[Song]:
     """The library's songs with the tags the check needs, read from its database."""
     tags = library_db.load_tag_values(
-        library.db_path, [*TEXT_FIELDS, *NUMBER_TAGS, SKIP_TAG, *LATIN_TAGS.values(), *ID_TAGS]
+        library.db_path, [*TEXT_FIELDS, *OTHER_FIELDS, *NUMBER_TAGS, SKIP_TAG, *LATIN_TAGS.values(), *ID_TAGS]
     )
     made = []
     for path, info in songs:
@@ -211,7 +217,7 @@ def make_songs(
         except ValueError:
             rel_path = str(path)
         found = tags.get(rel_path, {})
-        values = {name: found.get(name, "").strip() for name in TEXT_FIELDS}
+        values = {name: found.get(name, "").strip() for name in (*TEXT_FIELDS, *OTHER_FIELDS)}
         values["date"] = _year(values["date"])
         track_text, disc_text = found.get("tracknumber", ""), found.get("discnumber", "")
         track = info.track_number if info is not None else _number(track_text)
@@ -365,7 +371,7 @@ def check_album(key: tuple, songs: list[Song], limits: Limits) -> Issue:
         artist = tr("Various artists") if artists else ""
     issue = Issue(key, kind, title, artist, songs, fields=list(ALBUM_FIELDS))
 
-    for tag in ("title", "artist", "album", "date", "genre", "tracknumber"):
+    for tag in ("title", "artist", "albumartist", "album", "date", "genre", "tracknumber", *OTHER_FIELDS):
         if tag not in limits.missing or (tag == "album" and kind == "album"):
             continue
         if tag == "tracknumber":
@@ -373,7 +379,7 @@ def check_album(key: tuple, songs: list[Song], limits: Limits) -> Issue:
                 continue
             without = [song for song in songs if song.track is None]
         else:
-            without = [song for song in songs if not song.values[tag]]
+            without = [song for song in songs if not song.values.get(tag)]
         if without:
             issue.problems.append(tr("{songs} without {tag}").format(
                 songs=_songs(len(without)),
@@ -454,6 +460,16 @@ def find_issues(songs: list[Song], limits: Limits) -> list[Issue]:
     return issues
 
 
+def auto_tag_songs(issues: list[Issue]) -> list[Path]:
+    """The songs marked for not having a tag Auto-Tag can fill in, each once."""
+    return list(dict.fromkeys(
+        song.path
+        for issue in issues
+        for song in issue.songs
+        if any(not song.values.get(tag) for tag in AUTO_TAGS if tag in issue.marks.get(song.path, {}))
+    ))
+
+
 def numbered_again(songs: list[Song]) -> list[tuple[Song, int]]:
     """New track numbers for an album, disc by disc: the numbers the file names
     start with, if every song of the disc has a different one; otherwise the
@@ -487,10 +503,12 @@ class CheckTagsTool(QObject):
         edit_songs: Callable[[list[Path], bool], None],
         save_tags: Callable[[list[TagJob], str], None],
         show_status: Callable[[str], None],
+        auto_tag: Callable[[list[Path], QWidget], None],
     ) -> None:
         """`library_songs` gives the open library and its songs (None if there is
         none); `edit_songs(paths, find_cover)` opens the tag editor for songs, and
-        `save_tags` writes tag changes to songs of the open library."""
+        `save_tags` writes tag changes to songs of the open library;
+        `auto_tag(paths, parent)` asks what to look up for songs and does."""
         super().__init__(parent)
         self.dialog = d = load_dialog(ui_path, parent)
         self._musicbrainz_ui_path = musicbrainz_ui_path
@@ -498,6 +516,7 @@ class CheckTagsTool(QObject):
         self._edit_songs = edit_songs
         self._save_tags = save_tags
         self._show_status = show_status
+        self._auto_tag = auto_tag
         self._settings = QSettings("MusicHive", "MusicHive")
         self._library_id: str | None = None
         self._issues: list[Issue] = []
@@ -511,6 +530,9 @@ class CheckTagsTool(QObject):
             "date": d.checkTagsMissingYear,
             "genre": d.checkTagsMissingGenre,
             "tracknumber": d.checkTagsMissingTrack,
+            "albumartist": d.checkTagsMissingAlbumArtist,
+            "publisher": d.checkTagsMissingPublisher,
+            "musicbrainztrackid": d.checkTagsMissingId,
         }
         options = {f"missing_{tag}": box for tag, box in self._missing_boxes.items()}
         options.update(
@@ -548,6 +570,8 @@ class CheckTagsTool(QObject):
         d.checkTagsNumberButton.clicked.connect(lambda _checked=False: self._number_tracks())
         d.checkTagsLookUpButton.clicked.connect(lambda _checked=False: self._look_up(every=False))
         d.checkTagsLookUpAllButton.clicked.connect(lambda _checked=False: self._look_up(every=True))
+        d.checkTagsAutoTagButton.clicked.connect(lambda _checked=False: self._start_auto_tag(every=False))
+        d.checkTagsAutoTagAllButton.clicked.connect(lambda _checked=False: self._start_auto_tag(every=True))
         d.checkTagsStartButton.clicked.connect(lambda _checked=False: self._check())
         d.checkTagsEditButton.clicked.connect(lambda _checked=False: self._edit_all())
         d.checkTagsOpenFolderButton.clicked.connect(lambda _checked=False: self._open_folder())
@@ -687,7 +711,12 @@ class CheckTagsTool(QObject):
                     else:
                         text = song.values[tag]
                     item = QTableWidgetItem(text)
-                    if tag in marks:
+                    # Tags without a column of their own are marked at the title.
+                    shown = [mark for mark in marks if mark in (tag, *OTHER_FIELDS)] if tag == "title" else []
+                    if shown:
+                        item.setBackground(mark_colour)
+                        item.setToolTip("\n".join(marks[mark] for mark in shown if marks[mark]))
+                    elif tag in marks:
                         item.setBackground(mark_colour)
                         item.setToolTip(marks[tag] or tr("Check the {tag}").format(
                             tag=tr(LABELS[tag]),
@@ -726,6 +755,8 @@ class CheckTagsTool(QObject):
         d.checkTagsLookUpButton.setEnabled(chosen and issue.kind == "album")
         has_rows = d.checkTagsList.rowCount() > 0
         d.checkTagsLookUpAllButton.setEnabled(any(i.kind == "album" for i in self._issues))
+        d.checkTagsAutoTagButton.setEnabled(chosen and bool(auto_tag_songs([issue])))
+        d.checkTagsAutoTagAllButton.setEnabled(bool(auto_tag_songs(self._issues)))
         d.checkTagsCopyButton.setEnabled(has_rows)
         d.checkTagsSaveButton.setEnabled(has_rows)
 
@@ -859,6 +890,13 @@ class CheckTagsTool(QObject):
                 tr("Saving tags from MusicBrainz in {songs} of %n album(s)…", "", lookup.saved_albums)
                 .format(songs=_songs(lookup.saved_songs))
             )
+
+    def _start_auto_tag(self, every: bool) -> None:
+        issue = self._selected_issue()
+        issues = self._issues if every else [issue] if issue is not None else []
+        paths = auto_tag_songs(issues)
+        if paths:
+            self._auto_tag(paths, self.dialog)
 
     def _set_skipped(self) -> None:
         """Write or remove the skip mark in every song of the chosen entry."""

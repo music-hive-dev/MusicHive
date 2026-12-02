@@ -402,6 +402,11 @@ class LastFmClient(QObject):
         """Plays from an imported log that are still waiting their turn."""
         return self._backlog.count
 
+    @property
+    def re_dated_plays(self) -> list[dict]:
+        """Plays of imported logs that were sent with another time (ScrobbleBacklog.re_dated)."""
+        return list(self._backlog.re_dated)
+
     def set_backlog_per_day(self, per_day: int) -> None:
         self.backlog_per_day = per_day
         self._settings.setValue("lastfm/backlogPerDay", per_day)

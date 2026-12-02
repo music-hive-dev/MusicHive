@@ -19,12 +19,14 @@ from src.lastfm import LastFmClient
 from src.listenbrainz import ListenBrainzClient
 
 
-def load_dialog(path: Path, parent: QWidget):
+def load_dialog(path: Path, parent: QWidget, custom_widgets: tuple[type[QWidget], ...] = ()):
     ui_file = QFile(str(path))
     if not ui_file.open(QIODevice.ReadOnly):
         raise RuntimeError(f"Cannot open {path}: {ui_file.errorString()}")
     try:
         loader = QUiLoader()
+        for widget_class in custom_widgets:
+            loader.registerCustomWidget(widget_class)
         loader.setWorkingDirectory(QDir(str(theme.ui_dir(path.parent))))
         dialog = loader.load(ui_file, parent)
     finally:

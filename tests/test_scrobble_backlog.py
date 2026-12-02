@@ -122,3 +122,21 @@ def test_prepare_re_dates_old_plays_and_finish_removes_sent_ones(tmp_path, backl
     batch, _cursor = backlog.prepare(1, NOW, per_day=100)
     assert batch[0]["title"] == "Old2"
     assert batch[0]["timestamp"] == cursor  # re-dated plays never go back in time
+
+
+def test_re_dated_plays_are_remembered(tmp_path, backlog):
+    recent = NOW - SECONDS_PER_DAY
+    backlog.add(write_log(tmp_path, [
+        "A\t\tOld\t1\t200\tL\t1700000000",
+        f"A\t\tRecent\t1\t200\tL\t{recent}",
+        "A\t\tNo time\t1\t200\tL\t0",
+    ]))
+    batch, cursor = backlog.prepare(3, NOW, 100)
+    position = [entry["title"] for entry in batch].index("Old")
+    backlog.finish([position], cursor)  # Old waits: not sent yet
+    assert [entry["title"] for entry in backlog.re_dated] == ["No time"]
+    batch, cursor = backlog.prepare(1, NOW, 100)
+    backlog.finish([], cursor)
+    again = ScrobbleBacklog(tmp_path / "data" / "backlog.json")
+    assert [(e["title"], e["played"]) for e in again.re_dated] == [("No time", 0), ("Old", 1_700_000_000)]
+    assert again.re_dated[1]["sent"] == batch[0]["timestamp"]

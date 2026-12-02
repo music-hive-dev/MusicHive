@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>yearReviewDialog</class>
+ <widget class="QDialog" name="yearReviewDialog">
+<property name="geometry"><rect><x>0</x><y>0</y><width>940</width><height>780</height></rect></property>
+<property name="windowTitle"><string>Year in Review</string></property>
+<property name="styleSheet"><string notr="true">QFrame[statTile="true"] {
+    background-color: #312d34;
+    border-radius: 14px;
+    padding: 8px 12px;
+}
+QLabel[statValue="true"] {
+    font-size: 20pt;
+    font-weight: 600;
+    background: transparent;
+}
+QLabel[factValue="true"] {
+    font-size: 12pt;
+    font-weight: 600;
+    background: transparent;
+}
+QLabel[statCaption="true"] {
+    color: rgba(255, 255, 255, 170);
+    background: transparent;
+}
+QLabel[statHeading="true"] {
+    font-size: 12pt;
+    font-weight: 600;
+}
+QLabel#yearTitle {
+    font-size: 24pt;
+    font-weight: 600;
+}</string></property>
+<layout class="QVBoxLayout" name="yearLayout"><property name="spacing"><number>12</number></property>
+<item><layout class="QHBoxLayout" name="yearTop"><property name="spacing"><number>12</number></property>
+<item><widget class="QLabel" name="yearTitle"><property name="text"><string notr="true"></string></property></widget></item>
+<item><spacer name="yearTopSpacer"><property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>0</width><height>20</height></size></property></spacer></item>
+<item><widget class="QPushButton" name="yearSaveImage"><property name="text"><string>Save as Image…</string></property><property name="toolTip"><string>Save the year as an upright picture, the shape of a phone screen</string></property><property name="icon"><iconset><normaloff>../assets/image.svg</normaloff>../assets/image.svg</iconset></property><property name="autoDefault"><bool>false</bool></property><property name="styleSheet"><string notr="true">QPushButton { padding: 9px 16px; }</string></property></widget></item>
+<item><widget class="QComboBox" name="yearChoice"><property name="toolTip"><string>The year to look back at</string></property></widget></item>
+</layout></item>
+<item><widget class="QLabel" name="yearNote"><property name="text"><string notr="true"></string></property><property name="statCaption" stdset="0"><bool>true</bool></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+<item><widget class="QScrollArea" name="yearScroll"><property name="frameShape"><enum>QFrame::Shape::NoFrame</enum></property><property name="widgetResizable"><bool>true</bool></property><property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum></property>
+<widget class="QWidget" name="yearContents">
+<layout class="QVBoxLayout" name="yearContentsLayout"><property name="spacing"><number>14</number></property>
+<item><layout class="QHBoxLayout" name="yearTiles"><property name="spacing"><number>12</number></property>
+<item><widget class="QFrame" name="yearPlaysTile"><property name="statTile" stdset="0"><bool>true</bool></property>
+<property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Preferred"><horstretch>1</horstretch><verstretch>0</verstretch></sizepolicy></property>
+<layout class="QVBoxLayout" name="yearPlaysLayout"><property name="spacing"><number>0</number></property>
+<item><widget class="QLabel" name="yearPlaysValue"><property name="text"><string notr="true">0</string></property><property name="statValue" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearPlaysCaption"><property name="text"><string>Plays</string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearPlaysDetail"><property name="text"><string notr="true"></string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+</layout></widget></item>
+<item><widget class="QFrame" name="yearHoursTile"><property name="statTile" stdset="0"><bool>true</bool></property>
+<property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Preferred"><horstretch>1</horstretch><verstretch>0</verstretch></sizepolicy></property>
+<layout class="QVBoxLayout" name="yearHoursLayout"><property name="spacing"><number>0</number></property>
+<item><widget class="QLabel" name="yearHoursValue"><property name="text"><string notr="true">0</string></property><property name="statValue" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearHoursCaption"><property name="text"><string>Hours of music</string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearHoursDetail"><property name="text"><string notr="true"></string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+</layout></widget></item>
+<item><widget class="QFrame" name="yearArtistsTile"><property name="statTile" stdset="0"><bool>true</bool></property>
+<property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Preferred"><horstretch>1</horstretch><verstretch>0</verstretch></sizepolicy></property>
+<layout class="QVBoxLayout" name="yearArtistsLayout"><property name="spacing"><number>0</number></property>
+<item><widget class="QLabel" name="yearArtistsValue"><property name="text"><string notr="true">0</string></property><property name="statValue" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearArtistsCaption"><property name="text"><string>Artists</string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearArtistsDetail"><property name="text"><string notr="true"></string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+</layout></widget></item>
+<item><widget class="QFrame" name="yearSongsTile"><property name="statTile" stdset="0"><bool>true</bool></property>
+<property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Preferred"><horstretch>1</horstretch><verstretch>0</verstretch></sizepolicy></property>
+<layout class="QVBoxLayout" name="yearSongsLayout"><property name="spacing"><number>0</number></property>
+<item><widget class="QLabel" name="yearSongsValue"><property name="text"><string notr="true">0</string></property><property name="statValue" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearSongsCaption"><property name="text"><string>Songs</string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearSongsDetail"><property name="text"><string notr="true"></string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+</layout></widget></item>
+</layout></item>
+<item><layout class="QHBoxLayout" name="yearTops"><property name="spacing"><number>12</number></property>
+<item><layout class="QVBoxLayout" name="yearArtistColumn"><property name="spacing"><number>6</number></property>
+<item><widget class="QLabel" name="yearArtistHeading"><property name="text"><string>Artist of the year</string></property><property name="statHeading" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="YearHero" name="yearArtistHero" native="true"/></item>
+<item><widget class="StatsRanking" name="yearArtistRanking" native="true"/></item>
+</layout></item>
+<item><layout class="QVBoxLayout" name="yearAlbumColumn"><property name="spacing"><number>6</number></property>
+<item><widget class="QLabel" name="yearAlbumHeading"><property name="text"><string>Album of the year</string></property><property name="statHeading" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="YearHero" name="yearAlbumHero" native="true"/></item>
+<item><widget class="StatsRanking" name="yearAlbumRanking" native="true"/></item>
+</layout></item>
+<item><layout class="QVBoxLayout" name="yearSongColumn"><property name="spacing"><number>6</number></property>
+<item><widget class="QLabel" name="yearSongHeading"><property name="text"><string>Song of the year</string></property><property name="statHeading" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="YearHero" name="yearSongHero" native="true"/></item>
+<item><widget class="StatsRanking" name="yearSongRanking" native="true"/></item>
+</layout></item>
+</layout></item>
+<item><widget class="QLabel" name="yearMonthsHeading"><property name="text"><string>Artist of each month</string></property><property name="statHeading" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="YearMonths" name="yearMonths" native="true"/></item>
+<item><widget class="QLabel" name="yearTimelineHeading"><property name="text"><string>Plays by month</string></property><property name="statHeading" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="StatsTimeline" name="yearTimeline" native="true"/></item>
+<item><widget class="QLabel" name="yearFactsHeading"><property name="text"><string>Moments</string></property><property name="statHeading" stdset="0"><bool>true</bool></property></widget></item>
+<item><layout class="QHBoxLayout" name="yearFacts1"><property name="spacing"><number>12</number></property>
+<item><widget class="QFrame" name="yearBusiestTile"><property name="statTile" stdset="0"><bool>true</bool></property>
+<property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Preferred"><horstretch>1</horstretch><verstretch>0</verstretch></sizepolicy></property>
+<layout class="QVBoxLayout" name="yearBusiestLayout"><property name="spacing"><number>0</number></property>
+<item><widget class="QLabel" name="yearBusiestValue"><property name="text"><string notr="true"></string></property><property name="factValue" stdset="0"><bool>true</bool></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearBusiestCaption"><property name="text"><string>Busiest day</string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearBusiestDetail"><property name="text"><string notr="true"></string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+</layout></widget></item>
+<item><widget class="QFrame" name="yearStreakTile"><property name="statTile" stdset="0"><bool>true</bool></property>
+<property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Preferred"><horstretch>1</horstretch><verstretch>0</verstretch></sizepolicy></property>
+<layout class="QVBoxLayout" name="yearStreakLayout"><property name="spacing"><number>0</number></property>
+<item><widget class="QLabel" name="yearStreakValue"><property name="text"><string notr="true"></string></property><property name="factValue" stdset="0"><bool>true</bool></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearStreakCaption"><property name="text"><string>Longest streak</string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearStreakDetail"><property name="text"><string notr="true"></string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+</layout></widget></item>
+</layout></item>
+<item><layout class="QHBoxLayout" name="yearFacts2"><property name="spacing"><number>12</number></property>
+<item><widget class="QFrame" name="yearHourTile"><property name="statTile" stdset="0"><bool>true</bool></property>
+<property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Preferred"><horstretch>1</horstretch><verstretch>0</verstretch></sizepolicy></property>
+<layout class="QVBoxLayout" name="yearHourLayout"><property name="spacing"><number>0</number></property>
+<item><widget class="QLabel" name="yearHourValue"><property name="text"><string notr="true"></string></property><property name="factValue" stdset="0"><bool>true</bool></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearHourCaption"><property name="text"><string>Favourite hour</string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearHourDetail"><property name="text"><string notr="true"></string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+</layout></widget></item>
+<item><widget class="QFrame" name="yearRepeatTile"><property name="statTile" stdset="0"><bool>true</bool></property>
+<property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Preferred"><horstretch>1</horstretch><verstretch>0</verstretch></sizepolicy></property>
+<layout class="QVBoxLayout" name="yearRepeatLayout"><property name="spacing"><number>0</number></property>
+<item><widget class="QLabel" name="yearRepeatValue"><property name="text"><string notr="true"></string></property><property name="factValue" stdset="0"><bool>true</bool></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearRepeatCaption"><property name="text"><string>On repeat</string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearRepeatDetail"><property name="text"><string notr="true"></string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+</layout></widget></item>
+</layout></item>
+<item><widget class="QWidget" name="yearNew"><layout class="QVBoxLayout" name="yearNewLayout"><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+<item><widget class="QLabel" name="yearNewHeading"><property name="text"><string>New artists this year</string></property><property name="statHeading" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="yearNewCount"><property name="text"><string notr="true"></string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="StatsRanking" name="yearNewRanking" native="true"/></item>
+</layout></widget></item>
+<item><spacer name="yearBottomSpacer"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>0</height></size></property></spacer></item>
+</layout></widget></widget></item>
+</layout>
+ </widget>
+ <customwidgets>
+  <customwidget><class>StatsTimeline</class><extends>QWidget</extends><header>src/stats_view.h</header><container>0</container></customwidget>
+  <customwidget><class>StatsRanking</class><extends>QWidget</extends><header>src/stats_view.h</header><container>0</container></customwidget>
+  <customwidget><class>YearHero</class><extends>QWidget</extends><header>src/year_review.h</header><container>0</container></customwidget>
+  <customwidget><class>YearMonths</class><extends>QWidget</extends><header>src/year_review.h</header><container>0</container></customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>

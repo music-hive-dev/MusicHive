@@ -3,7 +3,9 @@
 Rockbox writes every play to a .scrobbler.log file. Last.fm caps how many
 scrobbles it takes per day and refuses plays dated more than about two weeks
 ago, so a big log is sent slowly: a play still inside that window keeps its real
-time, and an older one is given a recent time, in the original order.
+time, and an older one is given a recent time, in the original order. Which plays
+were given which time is kept, so that importing the play history from Last.fm
+gives them their own times back (play_history.restore_times).
 """
 
 import hashlib
@@ -109,6 +111,9 @@ class ScrobbleBacklog:
         self._backlog_sent_in_period = 0  # those that came from an imported log
         self._re_date_cursor = 0
         self._in_flight: list[dict] = []  # the plays of the batch being sent
+        self._batch: list[dict] = []  # the same, as dated for Last.fm
+        # Every re-dated play sent: {artist, title, sent (its new time), played (its own; 0: unknown)}.
+        self.re_dated: list[dict] = []
         self._load()
 
     @property
@@ -184,6 +189,7 @@ class ScrobbleBacklog:
                 length = entry.get("duration") or UNKNOWN_PLAY_SECONDS
                 cursor += min(max(length, MIN_PLAY_SECONDS), longest_gap)
             batch.append(entry)
+        self._batch = batch
         return batch, cursor
 
     def finish(self, keep: list[int], cursor: int) -> None:
@@ -195,7 +201,14 @@ class ScrobbleBacklog:
         waiting = {id(self._in_flight[position]) for position in keep}
         sent = {id(entry) for entry in self._in_flight} - waiting
         self._entries = [entry for entry in self._entries if id(entry) not in sent]
+        for entry, dated in zip(self._in_flight, self._batch):
+            if id(entry) in sent and dated["timestamp"] != entry["timestamp"]:
+                self.re_dated.append({
+                    "artist": entry["artist"], "title": entry["title"],
+                    "sent": dated["timestamp"], "played": entry["timestamp"],
+                })
         self._in_flight = []
+        self._batch = []
         self._re_date_cursor = cursor
         self._save()
 
@@ -213,6 +226,7 @@ class ScrobbleBacklog:
             self._sent_in_period = int(data.get("sent_in_period", 0))
             self._backlog_sent_in_period = int(data.get("backlog_sent_in_period", 0))
             self._re_date_cursor = int(data.get("re_date_cursor", 0))
+            self.re_dated = data.get("re_dated", [])
 
     def _save(self) -> None:
         data = {
@@ -222,6 +236,7 @@ class ScrobbleBacklog:
             "sent_in_period": self._sent_in_period,
             "backlog_sent_in_period": self._backlog_sent_in_period,
             "re_date_cursor": self._re_date_cursor,
+            "re_dated": self.re_dated,
         }
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)

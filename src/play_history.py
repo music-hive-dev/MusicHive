@@ -19,7 +19,7 @@ import sqlite3
 import sys
 import zipfile
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -45,6 +45,7 @@ class HistoryPlay:
     title: str
     album: str = ""
     recording_id: str = ""  # MusicBrainz recording ID, lower case, or ""
+    time_known: bool = True  # False: played_at was made up
 
 
 class HistoryError(Exception):
@@ -244,6 +245,27 @@ def download_lastfm(api_key: str, user: str, progress: Callable[[int, int], None
         raise HistoryError(str(error)) from error
 
 
+def restore_times(plays: list[HistoryPlay], re_dated: list[dict]) -> list[HistoryPlay]:
+    """Give plays of a player's log that Last.fm was sent with a made-up time
+    (ScrobbleBacklog.re_dated) their own time back, or mark it as not known."""
+    sent: dict[str, list[dict]] = {}
+    for entry in re_dated:
+        sent.setdefault(match_key(entry["artist"], entry["title"]), []).append(entry)
+    if not sent:
+        return plays
+    restored = []
+    for play in plays:
+        for entry in sent.get(match_key(play.artist, play.title), ()):
+            if abs(entry["sent"] - play.played_at) <= 1:
+                if entry["played"] > 0:
+                    play = replace(play, played_at=entry["played"])
+                else:
+                    play = replace(play, time_known=False)
+                break
+        restored.append(play)
+    return restored
+
+
 # ----- putting them into a library -----
 
 
@@ -289,9 +311,9 @@ def apply_to_library(db_path: Path, plays: list[HistoryPlay]) -> LibraryResult:
             times.sort()
         # Plays kept earlier for songs the library lacked: their song may be here now.
         kept = [
-            HistoryPlay(int(played_at), artist, title, album, recording_id)
-            for artist, title, album, recording_id, played_at in conn.execute(
-                "SELECT artist, title, album, recording_id, played_at FROM other_plays"
+            HistoryPlay(int(played_at), artist, title, album, recording_id, bool(time_known))
+            for artist, title, album, recording_id, played_at, time_known in conn.execute(
+                "SELECT artist, title, album, recording_id, played_at, time_known FROM other_plays"
             )
         ]
 
@@ -301,7 +323,7 @@ def apply_to_library(db_path: Path, plays: list[HistoryPlay]) -> LibraryResult:
             key = match_key(play.artist, play.title)
             return by_id.get(play.recording_id) or links.get(key) or by_key.get(key)
 
-        new_rows: dict[tuple[str, int], None] = {}  # in order, without repeats
+        new_rows: dict[tuple[str, int], bool] = {}  # whether the time is known; in order, without repeats
         known = 0
         matched: set[int] = set()
         others = []
@@ -318,7 +340,7 @@ def apply_to_library(db_path: Path, plays: list[HistoryPlay]) -> LibraryResult:
             elif (rel_path, play.played_at) in new_rows:
                 known += 1  # the same play twice in the file
             else:
-                new_rows[(rel_path, play.played_at)] = None
+                new_rows[(rel_path, play.played_at)] = play.time_known
         found_again = []
         for play in kept:
             rel_path = song_of(play)
@@ -328,21 +350,24 @@ def apply_to_library(db_path: Path, plays: list[HistoryPlay]) -> LibraryResult:
             times = logged.get(rel_path, [])
             near = bisect.bisect_left(times, play.played_at - SAME_PLAY_SECONDS)
             if not (near < len(times) and times[near] <= play.played_at + SAME_PLAY_SECONDS):
-                new_rows.setdefault((rel_path, play.played_at), None)
+                new_rows.setdefault((rel_path, play.played_at), play.time_known)
 
         with conn:
             conn.executemany(
-                "INSERT INTO play_log (rel_path, played_at) VALUES (?, ?)",
-                [(rel_path, float(when)) for rel_path, when in new_rows],
+                "INSERT INTO play_log (rel_path, played_at, time_known) VALUES (?, ?, ?)",
+                [(rel_path, float(when), int(known_time)) for (rel_path, when), known_time in new_rows.items()],
             )
             conn.executemany(
                 "DELETE FROM other_plays WHERE artist = ? AND title = ? AND played_at = ?",
                 [(p.artist, p.title, float(p.played_at)) for p in found_again],
             )
             conn.executemany(
-                "INSERT OR IGNORE INTO other_plays (artist, title, album, recording_id, played_at) "
-                "VALUES (?, ?, ?, ?, ?)",
-                [(p.artist, p.title, p.album, p.recording_id, float(p.played_at)) for p in others],
+                "INSERT OR IGNORE INTO other_plays (artist, title, album, recording_id, played_at, time_known) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                [
+                    (p.artist, p.title, p.album, p.recording_id, float(p.played_at), int(p.time_known))
+                    for p in others
+                ],
             )
             # Counts only go up, to at least the number of plays in the log.
             touched = list(dict.fromkeys(rel_path for rel_path, _when in new_rows))
@@ -587,9 +612,11 @@ class PlayHistoryDialog:
             def fetch() -> list[HistoryPlay]:
                 return read_file(path)
 
+        re_dated = self.lastfm.re_dated_plays
+
         def work(progress: Callable[[str], None]) -> ImportResult:
             progress(tr("Reading the play history…"))
-            plays = fetch()
+            plays = restore_times(fetch(), re_dated)
             progress(tr("Matching %n play(s) with your songs…", "", len(plays)))
             return apply_everywhere(plays, libraries)
 

@@ -99,6 +99,33 @@
         </widget>
        </item>
        <item>
+        <widget class="QCheckBox" name="checkTagsMissingAlbumArtist">
+         <property name="text">
+          <string>Album artist</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QCheckBox" name="checkTagsMissingPublisher">
+         <property name="text">
+          <string>Publisher</string>
+         </property>
+         <property name="toolTip">
+          <string>The record label that put the album out</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QCheckBox" name="checkTagsMissingId">
+         <property name="text">
+          <string>MusicBrainz ID</string>
+         </property>
+         <property name="toolTip">
+          <string>Songs that do not say which recording on MusicBrainz they are</string>
+         </property>
+        </widget>
+       </item>
+       <item>
         <spacer name="checkTagsMissingSpacer">
          <property name="orientation">
           <enum>Qt::Orientation::Horizontal</enum>
@@ -413,6 +440,19 @@
           </widget>
          </item>
          <item>
+          <widget class="QPushButton" name="checkTagsAutoTagButton">
+           <property name="text">
+            <string>Auto-Tag…</string>
+           </property>
+           <property name="toolTip">
+            <string>Look up tags for the songs of this entry that have no year, genre or publisher (those ticked above)</string>
+           </property>
+           <property name="autoDefault">
+            <bool>false</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
           <widget class="QPushButton" name="checkTagsNumberButton">
            <property name="text">
             <string>Number Tracks…</string>
@@ -479,6 +519,19 @@
        </property>
        <property name="toolTip">
         <string>Go through every album in the list on MusicBrainz, one after another; nothing is written until you save an album</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="checkTagsAutoTagAllButton">
+       <property name="text">
+        <string>Auto-Tag All…</string>
+       </property>
+       <property name="toolTip">
+        <string>Look up tags for every song in the list that has no year, genre or publisher (those ticked above)</string>
        </property>
        <property name="autoDefault">
         <bool>false</bool>

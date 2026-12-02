@@ -210,6 +210,7 @@ from src.fix_listens import FixListensDialog
 from src.link_plays import LinkPlaysDialog
 from src.play_history import ImportResult, PlayHistoryDialog
 from src.stats_view import CUSTOM_WIDGETS as STATS_WIDGETS, StatsTab
+from src.year_review import YearReviewDialog
 from src.settings_transfer import export_settings, import_settings
 from src.sound_settings import CROSSFADE_KEY, SoundSettingsTab, load_sound_settings
 from src.organise_files import FileMove, OrganiseDialog, OrganiseResult
@@ -374,6 +375,7 @@ TAG_HISTORY_UI_FILE = UI_DIR / "tag_history.ui"
 COVER_WINDOW_UI_FILE = UI_DIR / "cover_window.ui"
 CAST_WINDOW_UI_FILE = UI_DIR / "cast_window.ui"
 PARTY_WINDOW_UI_FILE = UI_DIR / "party.ui"
+YEAR_REVIEW_UI_FILE = UI_DIR / "year_review.ui"
 PARTY_RECAP_UI_FILE = UI_DIR / "party_recap.ui"
 REMOTE_WINDOW_UI_FILE = UI_DIR / "remote.ui"
 PARTY_CODE_KEY = "partyAddressCode"  # + "/party" or "/remote": the code in the address
@@ -1682,6 +1684,8 @@ class MusicHive:
         )
         self.stats_tab.play_rows.connect(self.play_rows)
         self.stats_tab.link_requested.connect(self.show_link_plays)
+        self._year_review: YearReviewDialog | None = None  # made when first opened
+        w.statsYearReview.clicked.connect(self.show_year_review)
         self._link_dialog: LinkPlaysDialog | None = None  # made when first opened
         if self.loaded_library is not None:
             self.stats_tab.set_library(self.loaded_library.db_path)
@@ -3286,6 +3290,15 @@ class MusicHive:
             )
         self._fix_listens_dialog.open_dialog()
 
+    def show_year_review(self) -> None:
+        if self._year_review is None:
+            self._year_review = YearReviewDialog(
+                YEAR_REVIEW_UI_FILE, self.window, self.stats_tab,
+                lambda row: decode_cover(read_track_details(self.tracks[row]).cover),
+                self.artist_info.image,
+            )
+        self._year_review.open_dialog()
+
     def show_link_plays(self, artist: str = "", title: str = "") -> None:
         if self._link_dialog is None:
             self._link_dialog = LinkPlaysDialog(
@@ -4783,16 +4796,29 @@ class MusicHive:
             self.online_search.stop_auto_tag()
             self.online_search.stop_auto_lyrics()
             return
-        library = self.loaded_library
         rows = self.selected_song_rows()
-        if library is None or not rows:
+        if self.loaded_library is None or not rows:
             self.show_status(tr("Select the songs to tag in a table first"))
             return
+        self.ask_and_auto_tag(rows, self.window)
+
+    def auto_tag_paths(self, paths: list[Path], parent: QWidget) -> None:
+        """Check Tags: auto-tag these songs of the open library."""
+        if self.auto_tag_library is not None or self.auto_lyrics_library is not None:
+            QMessageBox.information(parent, tr("Auto-Tag"), tr("Auto-Tag is already running."))
+            return
+        wanted = set(paths)
+        rows = [row for row, path in enumerate(self.tracks) if path in wanted]
+        if rows:
+            self.ask_and_auto_tag(rows, parent)
+
+    def ask_and_auto_tag(self, rows: list[int], parent: QWidget) -> None:
+        """Ask what to look up for these library rows, and start."""
         if self.scan_task is not None:
             self.show_status(tr("Wait for the scan to finish"))
             return
         options = ask_auto_tag(
-            AUTO_TAG_UI_FILE, self.window, len(rows), self.settings, self.online_search.can_find_tempo
+            AUTO_TAG_UI_FILE, parent, len(rows), self.settings, self.online_search.can_find_tempo
         )
         if options is None:
             return
@@ -5061,6 +5087,7 @@ class MusicHive:
                 self.edit_song_paths,
                 self.save_tag_jobs,
                 self.show_status,
+                self.auto_tag_paths,
             )
         self.check_tags_tool.show(library)
 
@@ -5530,6 +5557,8 @@ class MusicHive:
         for bar in self.filter_bars():
             bar.refresh(key)
         self.stats_tab.artist_updated(name)
+        if self._year_review is not None:
+            self._year_review.artist_updated()
         page = self.group_pages["artist"]
         if page.current is not None and page.current.key == key:
             self.show_artist_header(page)

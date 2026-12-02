@@ -138,3 +138,18 @@ def test_track_tag_values(db):
         "musicbrainztrackid": "id-1"
     }
     assert library_db.track_tag_values(db, "a.mp3", []) == {}
+
+
+def test_upgrade_adds_time_known(tmp_path):
+    path = tmp_path / library_db.DB_NAME
+    conn = sqlite3.connect(path)
+    conn.executescript(library_db._SCHEMA.replace("    time_known INTEGER NOT NULL DEFAULT 1\n", "")
+                       .replace("played_at  REAL NOT NULL,\n", "played_at  REAL NOT NULL\n")
+                       .replace("    time_known   INTEGER NOT NULL DEFAULT 1,\n", ""))
+    conn.execute("INSERT INTO play_log VALUES ('a.mp3', 5)")
+    conn.execute("PRAGMA user_version = 12")
+    conn.commit()
+    conn.close()
+    with library_db.connect(path) as upgraded:
+        assert upgraded.execute("SELECT * FROM play_log").fetchall() == [("a.mp3", 5.0, 1)]
+        upgraded.execute("SELECT time_known FROM other_plays")

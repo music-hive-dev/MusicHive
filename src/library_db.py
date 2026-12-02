@@ -21,7 +21,7 @@ from PySide6.QtCore import QSettings
 from src.i18n import tr
 from src.track_metadata import TrackInfo
 
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 DB_NAME = "musichive.db"
 DATA_DIR_NAME = ".musichive"
 DATA_FOLDER_KEY = "dataFolder"  # empty means the default folder inside Music
@@ -67,11 +67,13 @@ CREATE TABLE IF NOT EXISTS track_settings (
 
 # Every play with the time it started, one row each: the plays table only keeps
 # the count and the last one. Kept apart from the tracks table so that rescans
-# leave it alone, and it follows a song when its file moves.
+# leave it alone, and it follows a song when its file moves. time_known is 0 for a
+# play whose time was made up (an old Rockbox play re-dated for Last.fm).
 _PLAY_LOG_TABLE = """
 CREATE TABLE IF NOT EXISTS play_log (
-    rel_path  TEXT NOT NULL,
-    played_at REAL NOT NULL
+    rel_path   TEXT NOT NULL,
+    played_at  REAL NOT NULL,
+    time_known INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS play_log_by_path ON play_log (rel_path);
 """
@@ -86,6 +88,7 @@ CREATE TABLE IF NOT EXISTS other_plays (
     album        TEXT NOT NULL DEFAULT '',
     recording_id TEXT NOT NULL DEFAULT '',
     played_at    REAL NOT NULL,
+    time_known   INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (artist, title, played_at)
 ) WITHOUT ROWID;
 """
@@ -360,6 +363,9 @@ def _upgrade_schema(conn: sqlite3.Connection) -> None:
         conn.executescript(_PLAY_LOG_TABLE)
         conn.execute(_OTHER_PLAYS_TABLE)
         conn.execute(_SONG_LINKS_TABLE)
+        for table in ("play_log", "other_plays"):
+            if "time_known" not in {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN time_known INTEGER NOT NULL DEFAULT 1")
         # Nobody noted when existing songs arrived: their file date is the best guess.
         conn.execute(
             "INSERT OR IGNORE INTO track_added (rel_path, added_at) "

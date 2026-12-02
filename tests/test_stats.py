@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from src.stats import DAY, MONTH, WEEK, Play, buckets, period_range, summarise
+from src.stats import DAY, MONTH, WEEK, Play, buckets, period_range, summarise, year_review, years, previous_range, compare
 
 
 def at(*parts) -> float:
@@ -47,3 +47,79 @@ def test_summary():
 def test_empty_period():
     summary = summarise([], datetime(2026, 11, 26), datetime(2026, 12, 3), DAY)
     assert summary.plays == 0 and summary.seconds == 0 and summary.top_songs == []
+
+
+def song(when: float, artist: str, title: str = "Song") -> Play:
+    return Play(when, artist, artist, "", title)
+
+
+def test_year_review():
+    plays = [
+        song(at(2025, 1, 2, 12), "Old"),
+        song(at(2025, 12, 31, 23, 59), "Old"),
+        song(at(2026, 1, 1, 0, 0), "Old"),
+        song(at(2026, 1, 2, 9), "New"),
+        song(at(2026, 1, 2, 10), "New"),
+        song(at(2026, 1, 3, 9), "New", "Other"),
+        song(at(2026, 5, 3, 9), "Old"),
+    ]
+    review = year_review(plays, 2026, datetime(2026, 12, 2))
+    assert review.so_far and review.summary.plays == 5 and len(review.summary.timeline) == 12
+    assert review.before.plays == 1  # only as far into 2025
+    assert [entry and entry.name for entry in review.month_artists[:5]] == ["New", None, None, None, "Old"]
+    assert [entry.name for entry in review.new_artists] == ["New"] and review.new_artist_count == 1
+    assert review.busiest_day == (datetime(2026, 1, 2), 2)
+    assert review.streak == (datetime(2026, 1, 1), 3)
+    assert review.favourite_hour == (9, 3)
+    assert review.on_repeat[0].name == "Song" and review.on_repeat[0].count == 2
+    over = year_review(plays, 2026, datetime(2027, 2, 1))
+    assert not over.so_far and over.before.plays == 2
+    first = year_review(plays, 2025, datetime(2026, 12, 2))
+    assert first.before is None and first.new_artists is None
+    short = year_review(plays[1:], 2026, datetime(2026, 12, 2))  # a day of history before
+    assert short.before is None and short.new_artists is None
+    assert years(plays) == [2026, 2025]
+
+
+def test_year_review_edges():
+    empty = year_review([], 2026, datetime(2026, 12, 2))
+    assert empty.busiest_day is None and empty.streak is None and empty.on_repeat is None
+    leap = year_review([song(at(2027, 1, 1, 1), "A")], 2028, datetime(2028, 2, 29, 12))
+    assert leap.before.plays == 1
+
+
+def test_plays_of_unknown_time():
+    plays = [
+        song(at(2026, 3, 2, 9), "Timed"),
+        *(Play(at(2026, 11, 17, hour), "Made Up", "", "", "Song", time_known=False) for hour in range(5)),
+    ]
+    review = year_review(plays, 2026, datetime(2026, 12, 2))
+    assert (review.summary.plays, review.summary.untimed) == (6, 5)
+    assert review.summary.top_artists[0].name == "Made Up"
+    assert sum(count for _m, count in review.summary.timeline) == 1
+    assert review.month_artists[10] is None
+    assert review.busiest_day == (datetime(2026, 3, 2), 1)
+    assert review.favourite_hour == (9, 1) and review.on_repeat is None
+    assert summarise(plays, datetime(2026, 11, 1), datetime(2026, 12, 1), DAY).left_out == 5
+
+
+def test_previous_range():
+    first = datetime(2025, 1, 1, 9)
+    start, end = datetime(2026, 11, 3), datetime(2026, 12, 3)
+    assert previous_range("30d", start, end, first) == (datetime(2026, 10, 4), start)
+    assert previous_range("year", datetime(2026, 1, 1), end, first) == (datetime(2025, 1, 1), datetime(2025, 12, 3))
+    assert previous_range("30d", start, end, datetime(2026, 10, 20)) is None  # history too short
+    assert previous_range("all", start, end, first) is None
+
+
+def test_rank_changes():
+    earlier = [song(at(2026, 10, 1, n), name) for n, name in enumerate("AAABBCD")]
+    now = [song(at(2026, 11, 1, n), name) for n, name in enumerate("BBBBBAAAADDDCCE")]
+    before = summarise(earlier, datetime(2026, 10, 1), datetime(2026, 10, 31), DAY)
+    top = summarise(now, datetime(2026, 11, 1), datetime(2026, 11, 30), DAY).top_artists
+    compare(top, before.artist_counts)
+    assert [(e.name, e.change, e.is_new) for e in top] == [
+        ("B", 1, False), ("A", -1, False),
+        ("D", 0, False), ("C", 0, False),  # level before: neither moved
+        ("E", None, True),
+    ]

@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.15.0
+Version:        1.16.0
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,13 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Wed Dec 02 2026 MusicHive - 1.16.0-1
+- Year in Review (the Statistics tab): look back at a year of music, with its artist, album and song, the artist of each month, plays by month, your busiest day, longest streak, favourite hour and the song you had on repeat. With enough history it also compares with the year before and lists the artists you played for the first time
+- Save as Image makes an upright picture of the whole year in the shape of a phone screen, ready to share
+- The top charts in Statistics show how places changed since the period before: up, down or new
+- Last.fm takes no plays older than two weeks, so old plays from an imported player log are sent to it with made-up times. MusicHive now remembers the real ones, and importing your play history no longer brings the made-up ones in.
+- Check Tags can hand songs without a year, genre or publisher to Auto-Tag, one album or the whole list, and looks for songs without an album artist, publisher or MusicBrainz ID if you want
+- German texts for everything new here and in 1.15.0
 * Wed Dec 02 2026 MusicHive - 1.15.0-1
 - A Statistics tab (New Tab, Statistics): your plays, hours of music, artists and songs for the last week, month, 90 days, 12 months, this year, last year or all time, plays over time, your top 10 artists, albums and songs with their pictures (double-click one to play it), and a clock of when you listen. Everything Last.fm shows you, without asking for a subscription
 - File, Import Play History brings in every play you ever made, with its time, from your ListenBrainz account, your Last.fm account (Pro only, sadly) or an export file, so the statistics go back as far as your history does. Plays already there are recognised, so it can be run again any time, and play counts only ever go up
