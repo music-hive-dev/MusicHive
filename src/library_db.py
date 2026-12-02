@@ -21,7 +21,7 @@ from PySide6.QtCore import QSettings
 from src.i18n import tr
 from src.track_metadata import TrackInfo
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 12
 DB_NAME = "musichive.db"
 DATA_DIR_NAME = ".musichive"
 DATA_FOLDER_KEY = "dataFolder"  # empty means the default folder inside Music
@@ -76,6 +76,30 @@ CREATE TABLE IF NOT EXISTS play_log (
 CREATE INDEX IF NOT EXISTS play_log_by_path ON play_log (rel_path);
 """
 
+# Imported plays (play_history.py) of songs this library does not have, kept for
+# statistics by artist and album. Importing again moves those whose song has
+# arrived since into the play log.
+_OTHER_PLAYS_TABLE = """
+CREATE TABLE IF NOT EXISTS other_plays (
+    artist       TEXT NOT NULL,
+    title        TEXT NOT NULL,
+    album        TEXT NOT NULL DEFAULT '',
+    recording_id TEXT NOT NULL DEFAULT '',
+    played_at    REAL NOT NULL,
+    PRIMARY KEY (artist, title, played_at)
+) WITHOUT ROWID;
+"""
+
+# Imported plays the user linked to a song by hand (its tags changed since, say):
+# subsonic.match_key(artist, title) as the plays name it, and the song they belong
+# to. Importing again goes by these before artist and title.
+_SONG_LINKS_TABLE = """
+CREATE TABLE IF NOT EXISTS song_links (
+    play_key TEXT PRIMARY KEY,
+    rel_path TEXT NOT NULL
+);
+"""
+
 _SCHEMA = """
 CREATE TABLE meta (
     key   TEXT PRIMARY KEY,
@@ -107,7 +131,7 @@ CREATE TABLE plays (
     count       INTEGER NOT NULL,
     last_played REAL
 );
-""" + _TRACK_TAGS_TABLE + _TRACK_ADDED_TABLE + _RATINGS_TABLE + _TRACK_SETTINGS_TABLE + _PLAY_LOG_TABLE
+""" + _TRACK_TAGS_TABLE + _TRACK_ADDED_TABLE + _RATINGS_TABLE + _TRACK_SETTINGS_TABLE + _PLAY_LOG_TABLE + _OTHER_PLAYS_TABLE + _SONG_LINKS_TABLE
 
 
 @dataclass(frozen=True)
@@ -334,6 +358,8 @@ def _upgrade_schema(conn: sqlite3.Connection) -> None:
         conn.execute(_RATINGS_TABLE)
         conn.execute(_TRACK_SETTINGS_TABLE)
         conn.executescript(_PLAY_LOG_TABLE)
+        conn.execute(_OTHER_PLAYS_TABLE)
+        conn.execute(_SONG_LINKS_TABLE)
         # Nobody noted when existing songs arrived: their file date is the best guess.
         conn.execute(
             "INSERT OR IGNORE INTO track_added (rel_path, added_at) "
@@ -904,6 +930,7 @@ def move_tracks(db_path: Path, moves: dict[str, str]) -> None:
                     f"UPDATE OR REPLACE {table} SET rel_path = ? WHERE rel_path = ?", pairs
                 )
             conn.executemany("UPDATE play_log SET rel_path = ? WHERE rel_path = ?", pairs)
+            conn.executemany("UPDATE song_links SET rel_path = ? WHERE rel_path = ?", pairs)
 
 
 def added_times(db_path: Path, rel_paths: list[str]) -> dict[str, float]:
@@ -993,6 +1020,10 @@ def merge_plays(db_path: Path, keep: str, merged: list[str]) -> tuple[int, float
                 "UPDATE play_log SET rel_path = ? WHERE rel_path = ?",
                 ((keep, rel_path) for rel_path in merged),
             )
+            conn.executemany(
+                "UPDATE song_links SET rel_path = ? WHERE rel_path = ?",
+                ((keep, rel_path) for rel_path in merged),
+            )
     return count, last_played, added_at
 
 
@@ -1016,6 +1047,7 @@ def remove_track(db_path: Path, rel_path: str) -> None:
             conn.execute("DELETE FROM tracks WHERE rel_path = ?", (rel_path,))
             conn.execute("DELETE FROM plays WHERE rel_path = ?", (rel_path,))
             conn.execute("DELETE FROM play_log WHERE rel_path = ?", (rel_path,))
+            conn.execute("DELETE FROM song_links WHERE rel_path = ?", (rel_path,))
             conn.execute("DELETE FROM ratings WHERE rel_path = ?", (rel_path,))
             conn.execute("DELETE FROM track_tags WHERE rel_path = ?", (rel_path,))
             conn.execute("DELETE FROM track_added WHERE rel_path = ?", (rel_path,))

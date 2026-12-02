@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>fixListensDialog</class>
+ <widget class="QDialog" name="fixListensDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>820</width>
+    <height>540</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Fix Listens on ListenBrainz</string>
+  </property>
+  <layout class="QVBoxLayout" name="fixLayout">
+   <property name="spacing">
+    <number>10</number>
+   </property>
+   <item>
+    <widget class="QLabel" name="fixIntro">
+     <property name="text">
+      <string>Finds listens on ListenBrainz that name a song differently from your library now, because its tags were corrected or its plays were re-linked, and replaces them with listens under the right names. Only plays of the open library are looked at.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="fixWarning">
+     <property name="styleSheet">
+      <string notr="true">color: rgba(255, 255, 255, 170);</string>
+     </property>
+     <property name="text">
+      <string>Removing a listen cannot be undone. ListenBrainz removes the old listens within about an hour. Last.fm cannot be fixed this way: it lets no program remove scrobbles or send ones older than two weeks.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QTreeWidget" name="fixList">
+     <property name="rootIsDecorated">
+      <bool>false</bool>
+     </property>
+     <property name="alternatingRowColors">
+      <bool>true</bool>
+     </property>
+     <property name="selectionMode">
+      <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
+     </property>
+     <property name="uniformRowHeights">
+      <bool>true</bool>
+     </property>
+     <column>
+      <property name="text">
+       <string>Listens</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>On ListenBrainz now</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>Becomes</string>
+      </property>
+     </column>
+    </widget>
+   </item>
+   <item>
+    <widget class="QProgressBar" name="fixProgress">
+     <property name="visible">
+      <bool>false</bool>
+     </property>
+     <property name="textVisible">
+      <bool>false</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="fixStatus">
+     <property name="text">
+      <string notr="true"/>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="fixButtonRow">
+     <item>
+      <widget class="QPushButton" name="fixSearchButton">
+       <property name="text">
+        <string>Look for Outdated Listens</string>
+       </property>
+       <property name="toolTip">
+        <string>Read your listens from ListenBrainz and compare them with the library; nothing is changed yet</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="fixApplyButton">
+       <property name="text">
+        <string>Replace Ticked Listens</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="fixStopButton">
+       <property name="text">
+        <string>Stop</string>
+       </property>
+       <property name="toolTip">
+        <string>Stop after the listen being replaced now</string>
+       </property>
+       <property name="visible">
+        <bool>false</bool>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QDialogButtonBox" name="fixButtonBox">
+       <property name="standardButtons">
+        <set>QDialogButtonBox::StandardButton::Close</set>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

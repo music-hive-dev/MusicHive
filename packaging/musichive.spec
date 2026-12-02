@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.14.0
+Version:        1.15.0
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,12 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Wed Dec 02 2026 MusicHive - 1.15.0-1
+- A Statistics tab (New Tab, Statistics): your plays, hours of music, artists and songs for the last week, month, 90 days, 12 months, this year, last year or all time, plays over time, your top 10 artists, albums and songs with their pictures (double-click one to play it), and a clock of when you listen. Everything Last.fm shows you, without asking for a subscription
+- File, Import Play History brings in every play you ever made, with its time, from your ListenBrainz account, your Last.fm account (Pro only, sadly) or an export file, so the statistics go back as far as your history does. Plays already there are recognised, so it can be run again any time, and play counts only ever go up
+- Tools, Re-link Files: plays that no longer match a song, because you corrected its tags since, can be given back to it. MusicHive suggests the three closest songs, Localised names included, and moves on to the next one after each link. Grey entries in the statistics open it too
+- Tools, Fix Listens on ListenBrainz replaces listens that still carry a song's old names with ones under the names your library has now. You see the list first and choose what changes. Last.fm can't do this: it lets no program remove scrobbles or send ones older than two weeks
+- Radio buttons and the tick boxes in lists look like the rest of MusicHive
 * Wed Dec 02 2026 MusicHive - 1.14.0-1
 - Scrobbling has one window now: Tools, Scrobbling (Settings, Online too) holds Last.fm and ListenBrainz side by side, each with its own switch, its state and how to set it up. Importing an iPod's scrobble log works with either of them, no longer only with Last.fm
 - Download your play counts from ListenBrainz, as you could from Last.fm: every listen is counted, and songs with MusicBrainz IDs are matched exactly, even where the title is written another way

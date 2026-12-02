@@ -27,6 +27,13 @@ Plasma. Yes, this project is heavily inspired by [MusicBee](https://getmusicbee.
 - Choose which tags the tables show, in what order, including any custom tag found in your files.
 - Rate songs with stars. Ratings are written to the files, so they aren't locked inside the app.
 - A History tab shows what you've been listening to.
+- A Statistics tab shows your plays, hours, artists and songs for a week, a month, a
+  year or all time, with plays over time, your top 10 artists, albums and songs, and
+  a clock of when you listen. File → Import Play History brings in your whole
+  history from ListenBrainz, Last.fm or an export file, so it goes back as far as
+  you've been scrobbling.
+- Tools → Re-link Files gives plays back to a song whose tags you've corrected since,
+  suggesting the closest songs.
 - Artist pictures and descriptions are fetched from the internet and kept on disk.
 - Start typing in any list or table to jump to a matching song, searching the sorted column first.
 - Sorting by Date Added keeps each album in one piece and in track order, at the time its first song was added.
@@ -312,6 +319,7 @@ writes about itself.
 ### Connected to your desktop
 
 - Scrobbling to Last.fm and ListenBrainz (Tools → Scrobbling), now playing updates, and downloading your play counts from either. Songs with MusicBrainz IDs tell ListenBrainz exactly which recording you played.
+- Tools → Fix Listens on ListenBrainz replaces listens that still carry a song's old names with the names your library has now, after showing you the list.
 - Discord Rich Presence with the album cover.
 - MPRIS support, so desktop widgets and media keys can see and control it (Linux only).
 - A tray icon, minimizing to the tray and starting hidden in the tray.

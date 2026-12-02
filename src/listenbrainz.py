@@ -148,6 +148,12 @@ def submit(token: str, entries: list[dict], kind: str) -> None:
     _request(token, "submit-listens", {"listen_type": kind, "payload": payload})
 
 
+def delete_listen(token: str, listened_at: int, recording_msid: str) -> None:
+    """Remove one listen from the user's history. ListenBrainz does it later (about
+    once an hour); it cannot be undone. Raises ListenBrainzError."""
+    _request(token, "delete-listen", {"listened_at": int(listened_at), "recording_msid": recording_msid})
+
+
 @dataclass(frozen=True)
 class ListenCount:
     """How often one song was listened to, as ListenBrainz knows it."""
@@ -158,15 +164,11 @@ class ListenCount:
     count: int
 
 
-def fetch_listen_counts(
-    token: str, user: str, progress: Callable[[int, int], None]
-) -> list[ListenCount]:
-    """Every song the user listened to, with how often: all their listens are read
-    and counted (ListenBrainz's own statistics are only worked out once a day).
-    Raises ListenBrainzError."""
+def iter_listens(token: str, user: str, progress: Callable[[int, int], None]):
+    """Every listen in the user's history, newest first, as ListenBrainz gives them
+    (dicts with "listened_at" and "track_metadata"). Raises ListenBrainzError."""
     total = int((_request(token, f"user/{user}/listen-count").get("payload") or {}).get("count") or 0)
     pages = max(1, -(-total // LISTENS_PAGE))
-    counts: dict[tuple, int] = {}
     seen: set[tuple] = set()
     max_ts = None
     page = 0
@@ -174,9 +176,9 @@ def fetch_listen_counts(
         params = {"count": str(LISTENS_PAGE)}
         if max_ts is not None:
             # Up to and including the oldest listen so far: others from the same
-            # second are not lost; the ones already counted are recognised.
+            # second are not lost; the ones already given are recognised.
             params["max_ts"] = str(max_ts + 1)
-        answer = _with_rate_limit(
+        answer = with_rate_limit(
             lambda: _request(token, f"user/{user}/listens?" + urllib.parse.urlencode(params))
         )
         listens = (answer.get("payload") or {}).get("listens") or []
@@ -188,30 +190,53 @@ def fetch_listen_counts(
                 continue
             seen.add(identity)
             new += 1
-            info = metadata.get("additional_info") or {}
-            mapping = metadata.get("mbid_mapping") or {}
-            ids = tuple(dict.fromkeys(
-                i.lower() for i in (info.get("recording_mbid"), mapping.get("recording_mbid")) if i
-            ))
-            key = (str(metadata.get("artist_name") or ""), str(metadata.get("track_name") or ""), ids)
-            counts[key] = counts.get(key, 0) + 1
+            yield listen
         page += 1
         progress(min(page, pages), pages)
         if not new:
             break
         max_ts = min(int(listen.get("listened_at") or 0) for listen in listens)
+
+
+def recording_ids(metadata: dict) -> tuple[str, ...]:
+    """The MusicBrainz recording(s) a listen names or was matched to."""
+    info = metadata.get("additional_info") or {}
+    mapping = metadata.get("mbid_mapping") or {}
+    return tuple(dict.fromkeys(
+        str(i).lower() for i in (info.get("recording_mbid"), mapping.get("recording_mbid")) if i
+    ))
+
+
+def fetch_listen_counts(
+    token: str, user: str, progress: Callable[[int, int], None]
+) -> list[ListenCount]:
+    """Every song the user listened to, with how often: all their listens are read
+    and counted (ListenBrainz's own statistics are only worked out once a day).
+    Raises ListenBrainzError."""
+    counts: dict[tuple, int] = {}
+    for listen in iter_listens(token, user, progress):
+        metadata = listen.get("track_metadata") or {}
+        key = (
+            str(metadata.get("artist_name") or ""),
+            str(metadata.get("track_name") or ""),
+            recording_ids(metadata),
+        )
+        counts[key] = counts.get(key, 0) + 1
     return [ListenCount(artist, title, ids, count) for (artist, title, ids), count in counts.items()]
 
 
-def _with_rate_limit(call: Callable[[], dict]) -> dict:
-    """Make a request, waiting as long as ListenBrainz asks when it says to slow down."""
+def with_rate_limit(call: Callable[[], dict | None]) -> dict | None:
+    """Make a request, waiting as long as ListenBrainz asks when it says to slow down,
+    and trying again a few times when the answer does not come or is garbled."""
     for attempt in range(RATE_LIMIT_TRIES):
         try:
             return call()
         except ListenBrainzError as error:
-            if error.status != 429 or attempt == RATE_LIMIT_TRIES - 1:
+            # 0: no answer, or a garbled one, which happens now and then: try again.
+            # Sending or removing the same listen twice does no harm.
+            if error.status not in (0, 429) or attempt == RATE_LIMIT_TRIES - 1:
                 raise
-            time.sleep(max(error.wait, 1))
+            time.sleep(max(error.wait, 1) if error.status == 429 else 2 * (attempt + 1))
     return {}
 
 
@@ -277,6 +302,10 @@ class ListenBrainzClient(QObject):
     @property
     def has_token(self) -> bool:
         return bool(self._token)
+
+    @property
+    def token(self) -> str:
+        return self._token
 
     @property
     def enabled(self) -> bool:

@@ -808,17 +808,30 @@ QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
     height: 10px;
 }
 
-QCheckBox::indicator {
+QCheckBox::indicator, QAbstractItemView::indicator {
     width: 16px;
     height: 16px;
 }
 
-QCheckBox::indicator:unchecked {
+QCheckBox::indicator:unchecked, QAbstractItemView::indicator:unchecked {
     image: url(assets:square.svg);
 }
 
-QCheckBox::indicator:checked {
+QCheckBox::indicator:checked, QAbstractItemView::indicator:checked {
     image: url(assets:square-check-big.svg);
+}
+
+QRadioButton::indicator {
+    width: 16px;
+    height: 16px;
+}
+
+QRadioButton::indicator:unchecked {
+    image: url(assets:circle.svg);
+}
+
+QRadioButton::indicator:checked {
+    image: url(assets:circle-dot.svg);
 }
 
 QHeaderView::up-arrow {
@@ -5010,6 +5023,88 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
         </item>
        </layout>
       </widget>
+      <widget class="QWidget" name="statsTab">
+       <property name="styleSheet"><string notr="true">/* The Statistics page: number tiles, headings and dimmed notes. */
+QFrame[statTile="true"] {
+    background-color: #312d34;
+    border-radius: 14px;
+    padding: 8px 12px;
+}
+QLabel[statValue="true"] {
+    font-size: 20pt;
+    font-weight: 600;
+    background: transparent;
+}
+QLabel[statCaption="true"] {
+    color: rgba(255, 255, 255, 170);
+    background: transparent;
+}
+QLabel[statHeading="true"] {
+    font-size: 12pt;
+    font-weight: 600;
+}</string></property>
+       <attribute name="icon"><iconset><normalon>../assets/chart-column.svg</normalon></iconset></attribute>
+       <attribute name="title"><string>Statistics</string></attribute>
+       <layout class="QVBoxLayout" name="statsLayout">
+        <item><layout class="QHBoxLayout" name="statsTop">
+         <item><widget class="QComboBox" name="statsPeriod"><property name="toolTip"><string>Which plays the statistics count</string></property><item><property name="text"><string>Last 7 Days</string></property></item><item><property name="text"><string>Last 30 Days</string></property></item><item><property name="text"><string>Last 90 Days</string></property></item><item><property name="text"><string>Last 12 Months</string></property></item><item><property name="text"><string>This Year</string></property></item><item><property name="text"><string>Last Year</string></property></item><item><property name="text"><string>All Time</string></property></item></widget></item>
+         <item><widget class="QLabel" name="statsNote"><property name="text"><string notr="true"></string></property><property name="statCaption" stdset="0"><bool>true</bool></property><property name="wordWrap"><bool>true</bool></property><property name="sizePolicy"><sizepolicy hsizetype="Expanding" vsizetype="Preferred"><horstretch>1</horstretch><verstretch>0</verstretch></sizepolicy></property></widget></item>
+        </layout></item>
+        <item><widget class="QScrollArea" name="statsScroll"><property name="frameShape"><enum>QFrame::Shape::NoFrame</enum></property><property name="widgetResizable"><bool>true</bool></property><property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum></property>
+         <widget class="QWidget" name="statsContents">
+          <layout class="QVBoxLayout" name="statsContentsLayout"><property name="spacing"><number>14</number></property>
+           <item><layout class="QHBoxLayout" name="statsTiles"><property name="spacing"><number>10</number></property>
+<item><widget class="QFrame" name="statsPlaysTile"><property name="statTile" stdset="0"><bool>true</bool></property><property name="toolTip"><string>How many songs were played</string></property>
+<layout class="QVBoxLayout" name="statsPlaysTileLayout"><property name="spacing"><number>0</number></property>
+<item><widget class="QLabel" name="statsPlaysValue"><property name="text"><string notr="true">0</string></property><property name="statValue" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="statsPlaysCaption"><property name="text"><string>Plays</string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+</layout></widget></item>
+<item><widget class="QFrame" name="statsHoursTile"><property name="statTile" stdset="0"><bool>true</bool></property><property name="toolTip"><string>How long you listened. Songs that are not in the library count as long as the average song.</string></property>
+<layout class="QVBoxLayout" name="statsHoursTileLayout"><property name="spacing"><number>0</number></property>
+<item><widget class="QLabel" name="statsHoursValue"><property name="text"><string notr="true">0</string></property><property name="statValue" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="statsHoursCaption"><property name="text"><string>Hours of music</string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+</layout></widget></item>
+<item><widget class="QFrame" name="statsArtistsTile"><property name="statTile" stdset="0"><bool>true</bool></property><property name="toolTip"><string>How many different artists were played</string></property>
+<layout class="QVBoxLayout" name="statsArtistsTileLayout"><property name="spacing"><number>0</number></property>
+<item><widget class="QLabel" name="statsArtistsValue"><property name="text"><string notr="true">0</string></property><property name="statValue" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="statsArtistsCaption"><property name="text"><string>Artists</string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+</layout></widget></item>
+<item><widget class="QFrame" name="statsSongsTile"><property name="statTile" stdset="0"><bool>true</bool></property><property name="toolTip"><string>How many different songs were played</string></property>
+<layout class="QVBoxLayout" name="statsSongsTileLayout"><property name="spacing"><number>0</number></property>
+<item><widget class="QLabel" name="statsSongsValue"><property name="text"><string notr="true">0</string></property><property name="statValue" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="QLabel" name="statsSongsCaption"><property name="text"><string>Songs</string></property><property name="statCaption" stdset="0"><bool>true</bool></property></widget></item>
+</layout></widget></item>
+           </layout></item>
+           <item><widget class="QLabel" name="statsTimelineHeading"><property name="text"><string>Plays over time</string></property><property name="statHeading" stdset="0"><bool>true</bool></property></widget></item>
+           <item><widget class="StatsTimeline" name="statsTimeline" native="true"/></item>
+           <item><layout class="QHBoxLayout" name="statsTops"><property name="spacing"><number>18</number></property>
+<item><layout class="QVBoxLayout" name="statsTopArtistsColumn"><property name="spacing"><number>6</number></property>
+<item><widget class="QLabel" name="statsTopArtistsHeading"><property name="text"><string>Top artists</string></property><property name="statHeading" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="StatsRanking" name="statsTopArtists" native="true"/></item>
+<item><widget class="QLabel" name="statsTopArtistsEmpty"><property name="text"><string>No plays in this period.</string></property><property name="statCaption" stdset="0"><bool>true</bool></property><property name="visible"><bool>false</bool></property></widget></item>
+<item><spacer name="statsTopArtistsSpacer"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>0</height></size></property></spacer></item>
+</layout></item>
+<item><layout class="QVBoxLayout" name="statsTopAlbumsColumn"><property name="spacing"><number>6</number></property>
+<item><widget class="QLabel" name="statsTopAlbumsHeading"><property name="text"><string>Top albums</string></property><property name="statHeading" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="StatsRanking" name="statsTopAlbums" native="true"/></item>
+<item><widget class="QLabel" name="statsTopAlbumsEmpty"><property name="text"><string>No plays in this period.</string></property><property name="statCaption" stdset="0"><bool>true</bool></property><property name="visible"><bool>false</bool></property></widget></item>
+<item><spacer name="statsTopAlbumsSpacer"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>0</height></size></property></spacer></item>
+</layout></item>
+<item><layout class="QVBoxLayout" name="statsTopSongsColumn"><property name="spacing"><number>6</number></property>
+<item><widget class="QLabel" name="statsTopSongsHeading"><property name="text"><string>Top songs</string></property><property name="statHeading" stdset="0"><bool>true</bool></property></widget></item>
+<item><widget class="StatsRanking" name="statsTopSongs" native="true"/></item>
+<item><widget class="QLabel" name="statsTopSongsEmpty"><property name="text"><string>No plays in this period.</string></property><property name="statCaption" stdset="0"><bool>true</bool></property><property name="visible"><bool>false</bool></property></widget></item>
+<item><spacer name="statsTopSongsSpacer"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>0</height></size></property></spacer></item>
+</layout></item>
+           </layout></item>
+           <item><widget class="QLabel" name="statsClockHeading"><property name="text"><string>When you listen</string></property><property name="statHeading" stdset="0"><bool>true</bool></property></widget></item>
+           <item><widget class="StatsClock" name="statsClock" native="true"/></item>
+           <item><spacer name="statsBottomSpacer"><property name="orientation"><enum>Qt::Orientation::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>0</height></size></property></spacer></item>
+          </layout>
+         </widget>
+        </widget></item>
+       </layout>
+      </widget>
       <widget class="QWidget" name="newTabPage">
        <property name="styleSheet">
         <string notr="true">/* The choices of a new tab: rounded cards with the icon above the name. */
@@ -5370,6 +5465,27 @@ QLabel#newTabHint {
              </property>
             </widget>
            </item>
+           <item row="2" column="3">
+            <widget class="QToolButton" name="newTabStatsTab">
+             <property name="toolTip">
+              <string>Show your listening statistics in this tab</string>
+             </property>
+             <property name="text">
+              <string>Statistics</string>
+             </property>
+             <property name="icon">
+              <iconset>
+               <normalon>../assets/chart-column.svg</normalon>
+              </iconset>
+             </property>
+             <property name="toolButtonStyle">
+              <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+             </property>
+             <property name="tabPage" stdset="0">
+              <string notr="true">statsTab</string>
+             </property>
+            </widget>
+           </item>
           </layout>
          </widget>
         </item>
@@ -5424,6 +5540,7 @@ QLabel#newTabHint {
     <addaction name="separator"/>
     <addaction name="actionImportSongs"/>
     <addaction name="actionImportFolder"/>
+    <addaction name="actionImportPlayHistory"/>
     <addaction name="separator"/>
     <addaction name="actionImportPlaylist"/>
     <addaction name="actionExportPlaylist"/>
@@ -5507,6 +5624,8 @@ QLabel#newTabHint {
     <addaction name="actionCheckCovers"/>
     <addaction name="actionCheckTags"/>
     <addaction name="actionFindDuplicates"/>
+    <addaction name="actionRelinkFiles"/>
+    <addaction name="actionFixListens"/>
     <addaction name="actionOrganiseFiles"/>
     <addaction name="actionLevelVolume"/>
     <addaction name="actionConvertFiles"/>
@@ -6742,6 +6861,51 @@ QWidget {
     <enum>QAction::MenuRole::NoRole</enum>
    </property>
   </action>
+  <action name="actionImportPlayHistory">
+   <property name="icon">
+    <iconset>
+     <normaloff>../assets/clock.svg</normaloff>../assets/clock.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Import Play History…</string>
+   </property>
+   <property name="toolTip">
+    <string>Bring in every past play with its time, from ListenBrainz, Last.fm or an export file</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="actionRelinkFiles">
+   <property name="icon">
+    <iconset>
+     <normaloff>../assets/link.svg</normaloff>../assets/link.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Re-link Files…</string>
+   </property>
+   <property name="toolTip">
+    <string>Count imported plays that matched no song (because its tags were changed since, say) for the right song in the library</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="actionFixListens">
+   <property name="icon">
+    <iconset>
+     <normaloff>../assets/refresh-cw.svg</normaloff>../assets/refresh-cw.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Fix Listens on ListenBrainz…</string>
+   </property>
+   <property name="toolTip">
+    <string>Replace listens that name a song differently from your library now (its tags were corrected, or its plays re-linked)</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
   <action name="actionAutoTag">
    <property name="icon">
     <iconset>
@@ -7313,6 +7477,24 @@ QWidget {
    <class>TabStrip</class>
    <extends>QWidget</extends>
    <header>src/tab_strip.h</header>
+  </customwidget>
+  <customwidget>
+   <class>StatsTimeline</class>
+   <extends>QWidget</extends>
+   <header>src/stats_view.h</header>
+   <container>0</container>
+  </customwidget>
+  <customwidget>
+   <class>StatsRanking</class>
+   <extends>QWidget</extends>
+   <header>src/stats_view.h</header>
+   <container>0</container>
+  </customwidget>
+  <customwidget>
+   <class>StatsClock</class>
+   <extends>QWidget</extends>
+   <header>src/stats_view.h</header>
+   <container>0</container>
   </customwidget>
  </customwidgets>
  <resources/>

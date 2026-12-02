@@ -55,7 +55,7 @@ def test_a_rate_limit_is_waited_out(monkeypatch):
         return {"ok": True}
 
     monkeypatch.setattr(listenbrainz.time, "sleep", lambda seconds: None)
-    assert listenbrainz._with_rate_limit(call) == {"ok": True}
+    assert listenbrainz.with_rate_limit(call) == {"ok": True}
     assert len(calls) == 3
 
 

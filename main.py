@@ -206,6 +206,10 @@ from src.equaliser import (
     load_equaliser,
 )
 from src.level_volume import ALL_GAIN_TAGS, LevelVolumeTool, album_gain
+from src.fix_listens import FixListensDialog
+from src.link_plays import LinkPlaysDialog
+from src.play_history import ImportResult, PlayHistoryDialog
+from src.stats_view import CUSTOM_WIDGETS as STATS_WIDGETS, StatsTab
 from src.settings_transfer import export_settings, import_settings
 from src.sound_settings import CROSSFADE_KEY, SoundSettingsTab, load_sound_settings
 from src.organise_files import FileMove, OrganiseDialog, OrganiseResult
@@ -343,6 +347,9 @@ ONLINE_KEYS = OnlineKeys(
     getsongbpm=str(_SECRETS.get("getsongbpm_api_key", "")).strip(),
 )
 SCROBBLING_UI_FILE = UI_DIR / "scrobbling.ui"
+IMPORT_HISTORY_UI_FILE = UI_DIR / "import_history.ui"
+LINK_PLAYS_UI_FILE = UI_DIR / "link_plays.ui"
+FIX_LISTENS_UI_FILE = UI_DIR / "fix_listens.ui"
 PLAYLIST_EDIT_UI_FILE = UI_DIR / "playlist_edit.ui"
 AUTO_PLAYLIST_EDIT_UI_FILE = UI_DIR / "auto_playlist_edit.ui"
 AUTO_PLAYLIST_RULE_UI_FILE = UI_DIR / "auto_playlist_rule.ui"
@@ -621,6 +628,8 @@ def load_ui(path: Path):
     try:
         loader = LabelDragUiLoader()  # its views drag a short label, not the rows
         loader.registerCustomWidget(TabStrip)
+        for widget_class in STATS_WIDGETS:
+            loader.registerCustomWidget(widget_class)
         loader.setWorkingDirectory(QDir(str(theme.ui_dir(path.parent))))
         window = loader.load(ui_file)
     finally:
@@ -1146,6 +1155,7 @@ class MusicHive:
         w.actionListenBrainz.setChecked(self.listenbrainz.enabled)
         w.actionListenBrainz.toggled.connect(self.listenbrainz.set_enabled)
         self._scrobbling_dialog: ScrobblingDialog | None = None
+        self._history_dialog: PlayHistoryDialog | None = None  # made when first opened
         w.actionScrobbling.triggered.connect(self.show_scrobbling_dialog)
 
         # Saving the session and play counts happens on a thread of its own, so a
@@ -1592,6 +1602,10 @@ class MusicHive:
         # Importing songs: File menu, or files and folders dropped on the window.
         w.actionImportSongs.triggered.connect(lambda _checked=False: self.choose_songs_to_import())
         w.actionImportFolder.triggered.connect(lambda _checked=False: self.choose_folder_to_import())
+        w.actionImportPlayHistory.triggered.connect(lambda _checked=False: self.show_play_history_import())
+        w.actionRelinkFiles.triggered.connect(lambda _checked=False: self.show_link_plays())
+        self._fix_listens_dialog: FixListensDialog | None = None  # made when first opened
+        w.actionFixListens.triggered.connect(lambda _checked=False: self.show_fix_listens())
         w.setAcceptDrops(True)
         self.file_drop_filter = FileDropFilter(w, w)
         self.file_drop_filter.dropped.connect(self.import_paths)
@@ -1662,6 +1676,15 @@ class MusicHive:
         self.setup_radio()
         self.setup_subsonic()
         self.setup_suggestions()
+        self.stats_tab = StatsTab(
+            self.window, self.library_model, self.settings, self.rows_by_relative_path,
+            self.artist_info.thumbnail, self.window,
+        )
+        self.stats_tab.play_rows.connect(self.play_rows)
+        self.stats_tab.link_requested.connect(self.show_link_plays)
+        self._link_dialog: LinkPlaysDialog | None = None  # made when first opened
+        if self.loaded_library is not None:
+            self.stats_tab.set_library(self.loaded_library.db_path)
         self.setup_tab_search()
         self.setup_letter_bars()
         self.setup_pinned_media()
@@ -2608,6 +2631,10 @@ class MusicHive:
         self.discord_covers.shutdown()
         self.lastfm.shutdown()
         self.listenbrainz.shutdown()
+        if self._history_dialog is not None:
+            self._history_dialog.shutdown()
+        if self._fix_listens_dialog is not None:
+            self._fix_listens_dialog.shutdown()
         if self.import_task is not None:
             self.import_task.cancel.set()
         self.media_keys.stop()
@@ -3174,6 +3201,7 @@ class MusicHive:
         self.library_model.set_last_played(row, played_at)
         self.refresh_history()
         self.update_playlists_using(PLAYS_TAG)
+        self.stats_tab.mark_stale()
 
     def on_player_log_imported(self, plays: list[dict]) -> None:
         """A portable player's .scrobbler.log (Rockbox) was imported for Last.fm: its
@@ -3206,6 +3234,7 @@ class MusicHive:
         if totals:
             self.refresh_history()
             self.update_playlists_using(PLAYS_TAG)
+        self.stats_tab.mark_stale()
         message = tr("Player log: %n play(s) counted in your library", "", len(counted))
         if missing:
             message += " · " + tr("%n not in your library", "", missing)
@@ -3233,6 +3262,63 @@ class MusicHive:
                 w.actionListenBrainz,
             )
         self._scrobbling_dialog.open_dialog()
+
+    def show_play_history_import(self) -> None:
+        if self._history_dialog is None:
+            self._history_dialog = PlayHistoryDialog(
+                IMPORT_HISTORY_UI_FILE,
+                self.lastfm,
+                self.listenbrainz,
+                self.window,
+                self.on_play_history_imported,
+            )
+        self._history_dialog.open_dialog()
+
+    def show_fix_listens(self) -> None:
+        if self._fix_listens_dialog is None:
+            self._fix_listens_dialog = FixListensDialog(
+                FIX_LISTENS_UI_FILE,
+                self.window,
+                self.listenbrainz,
+                self.library_model,
+                lambda: self.loaded_library.db_path if self.loaded_library is not None else None,
+                lambda row: self.relative_path(self.tracks[row]),
+            )
+        self._fix_listens_dialog.open_dialog()
+
+    def show_link_plays(self, artist: str = "", title: str = "") -> None:
+        if self._link_dialog is None:
+            self._link_dialog = LinkPlaysDialog(
+                LINK_PLAYS_UI_FILE,
+                self.window,
+                self.library_model,
+                lambda: self.loaded_library.db_path if self.loaded_library is not None else None,
+                lambda row: self.relative_path(self.tracks[row]),
+                self.search_index,
+                self.show_new_play_counts,
+            )
+        self._link_dialog.open_dialog(artist, title)
+
+    def on_play_history_imported(self, result: ImportResult) -> None:
+        """Show the new play counts and last plays of the open library's songs."""
+        library = self.loaded_library
+        if library is not None:
+            self.show_new_play_counts(library.db_path, result.songs.get(library.db_path, {}))
+
+    def show_new_play_counts(self, db_path: Path, changed: dict[str, tuple[int, float]]) -> None:
+        """Plays were added to a library's log: show its songs' counts and last plays."""
+        self.stats_tab.mark_stale()
+        library = self.loaded_library
+        if library is None or library.db_path != db_path or not changed:
+            return
+        rows = self.rows_by_relative_path()
+        for rel_path, (count, last_played) in changed.items():
+            row = rows.get(rel_path, -1)
+            if row >= 0:
+                self.library_model.set_play_count(row, count)
+                self.library_model.set_last_played(row, last_played)
+        self.refresh_history()
+        self.update_playlists_using(PLAYS_TAG)
 
     def apply_lastfm_counts(self, counts: dict) -> tuple[int, int]:
         """Put Last.fm's play counts into every library. Returns (songs, libraries)."""
@@ -5443,6 +5529,7 @@ class MusicHive:
         key = name.casefold()
         for bar in self.filter_bars():
             bar.refresh(key)
+        self.stats_tab.artist_updated(name)
         page = self.group_pages["artist"]
         if page.current is not None and page.current.key == key:
             self.show_artist_header(page)
@@ -7003,6 +7090,8 @@ class MusicHive:
         """Show the library's file count, size and length at the right of the status bar."""
         label = self.stats_label
         library = self.loaded_library
+        if hasattr(self, "stats_tab"):
+            self.stats_tab.set_library(library.db_path if library is not None else None)
         if library is None or library.scanned_at is None:
             label.clear()
             label.setToolTip("")
@@ -8192,6 +8281,8 @@ class MusicHive:
         field.setEnabled(kind is not None)
         w.pushButton.setEnabled(kind is not None)
         self.update_search_placeholder()
+        if hasattr(self, "stats_tab") and self.stats_tab.is_shown():
+            self.stats_tab.shown()
         # The Suggestions tab looks again when it opens after new songs played.
         if w.podcastsTab.currentWidget() is w.suggestionsTab and self.suggestions_stale:
             self.refresh_suggestions()

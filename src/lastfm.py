@@ -40,6 +40,7 @@ CAP_RETRY_SECONDS = 3600  # when to try again after reaching that cap
 BACKLOG_PAUSE_SECONDS = 10  # between batches of an imported log
 BACKLOG_CHECK_SECONDS = 600  # how often to see whether the next day's sending can start
 PAGE_PAUSE_SECONDS = 0.4  # pause between pages when downloading play counts
+RECENT_PAGE = 200  # scrobbles per page of the play history, the most Last.fm gives
 
 
 class LastFmError(Exception):
@@ -200,6 +201,32 @@ def fetch_play_counts(
     return counts
 
 
+def iter_recent_tracks(api_key: str, user: str, progress: Callable[[int, int], None]):
+    """Every scrobble in the user's history, newest first, as Last.fm gives them
+    (user.getRecentTracks; "playing now" is left out). Raises LastFmError."""
+    page, total_pages = 1, 1
+    while page <= total_pages:
+        payload = _call(
+            api_key,
+            "",
+            "user.getRecentTracks",
+            {"user": user, "limit": str(RECENT_PAGE), "page": str(page)},
+        )
+        recent = payload.get("recenttracks", {})
+        total_pages = int(recent.get("@attr", {}).get("totalPages", 1) or 1)
+        tracks = recent.get("track", [])
+        if isinstance(tracks, dict):  # a single track is not wrapped in a list
+            tracks = [tracks]
+        for track in tracks:
+            if (track.get("@attr") or {}).get("nowplaying") or not track.get("date"):
+                continue
+            yield track
+        progress(page, total_pages)
+        page += 1
+        if page <= total_pages:
+            time.sleep(PAGE_PAUSE_SECONDS)
+
+
 def fetch_artist_bio(api_key: str, artist: str) -> str:
     """The short biography of an artist as plain text, "" if Last.fm has none."""
     try:
@@ -352,6 +379,10 @@ class LastFmClient(QObject):
             QTimer.singleShot(5000, self.flush)
 
     # ----- state -----
+
+    @property
+    def api_key(self) -> str:
+        return self._api_key
 
     @property
     def is_configured(self) -> bool:
