@@ -25,7 +25,7 @@ from PySide6.QtWidgets import QMessageBox, QWidget  # noqa: E402
 
 from src import library_db  # noqa: E402
 from src.i18n import tr  # noqa: E402
-from src.lastfm_dialog import load_dialog  # noqa: E402
+from src.scrobbling_dialog import load_dialog  # noqa: E402
 from src.library_db import LibraryInfo  # noqa: E402
 from src.tag_writer import TagJob, TagWriter  # noqa: E402
 from src.track_metadata import TagChanges, parse_gain_text  # noqa: E402

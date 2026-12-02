@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 
 from src.i18n import QT_TR_NOOP, tr
 from src.getsongbpm import Tempo
-from src.lastfm_dialog import load_dialog
+from src.scrobbling_dialog import load_dialog
 from src.library_groups import add_genres
 from src.lyrics import is_sung_line, is_timed, line_time, shift_lyrics, untimed_lines
 from src.online_search import (

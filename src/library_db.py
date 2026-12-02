@@ -21,7 +21,7 @@ from PySide6.QtCore import QSettings
 from src.i18n import tr
 from src.track_metadata import TrackInfo
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 DB_NAME = "musichive.db"
 DATA_DIR_NAME = ".musichive"
 DATA_FOLDER_KEY = "dataFolder"  # empty means the default folder inside Music
@@ -65,6 +65,17 @@ CREATE TABLE IF NOT EXISTS track_settings (
 );
 """
 
+# Every play with the time it started, one row each: the plays table only keeps
+# the count and the last one. Kept apart from the tracks table so that rescans
+# leave it alone, and it follows a song when its file moves.
+_PLAY_LOG_TABLE = """
+CREATE TABLE IF NOT EXISTS play_log (
+    rel_path  TEXT NOT NULL,
+    played_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS play_log_by_path ON play_log (rel_path);
+"""
+
 _SCHEMA = """
 CREATE TABLE meta (
     key   TEXT PRIMARY KEY,
@@ -96,7 +107,7 @@ CREATE TABLE plays (
     count       INTEGER NOT NULL,
     last_played REAL
 );
-""" + _TRACK_TAGS_TABLE + _TRACK_ADDED_TABLE + _RATINGS_TABLE + _TRACK_SETTINGS_TABLE
+""" + _TRACK_TAGS_TABLE + _TRACK_ADDED_TABLE + _RATINGS_TABLE + _TRACK_SETTINGS_TABLE + _PLAY_LOG_TABLE
 
 
 @dataclass(frozen=True)
@@ -322,6 +333,7 @@ def _upgrade_schema(conn: sqlite3.Connection) -> None:
         conn.execute(_TRACK_ADDED_TABLE)
         conn.execute(_RATINGS_TABLE)
         conn.execute(_TRACK_SETTINGS_TABLE)
+        conn.executescript(_PLAY_LOG_TABLE)
         # Nobody noted when existing songs arrived: their file date is the best guess.
         conn.execute(
             "INSERT OR IGNORE INTO track_added (rel_path, added_at) "
@@ -494,6 +506,18 @@ def load_tag_values(db_path: Path, names: list[str]) -> dict[str, dict[str, str]
     return values
 
 
+def track_tag_values(db_path: Path, rel_path: str, names: list[str]) -> dict[str, str]:
+    """The values of these tags for one song: {tag name: value}."""
+    if not names:
+        return {}
+    marks = ", ".join("?" * len(names))
+    with connect(db_path) as conn:
+        return dict(conn.execute(
+            f"SELECT name, value FROM track_tags WHERE rel_path = ? AND name IN ({marks})",
+            [rel_path, *names],
+        ))
+
+
 def load_library(info: LibraryInfo, tag_names: list[str] | None = None) -> LoadedLibrary:
     """Read every saved track and cover thumbnail of a library, with these tags."""
     tag_values = load_tag_values(info.db_path, tag_names or [])
@@ -564,8 +588,11 @@ def library_stats(db_path: Path) -> LibraryStats:
         ).fetchone()
     return LibraryStats(count, size, duration)
 
-def increment_play_count(db_path: Path, rel_path: str, played_at: float) -> int:
-    """Add one play to a track, note when, and return its new play count."""
+def increment_play_count(
+    db_path: Path, rel_path: str, played_at: float, started_at: float | None = None
+) -> int:
+    """Add one play to a track, note when, and return its new play count. The play
+    log keeps when it started (`started_at`, else `played_at`)."""
     with connect(db_path) as conn:
         with conn:
             conn.execute(
@@ -573,6 +600,10 @@ def increment_play_count(db_path: Path, rel_path: str, played_at: float) -> int:
                 "ON CONFLICT(rel_path) DO UPDATE SET "
                 "count = count + 1, last_played = excluded.last_played",
                 (rel_path, played_at),
+            )
+            conn.execute(
+                "INSERT INTO play_log (rel_path, played_at) VALUES (?, ?)",
+                (rel_path, started_at or played_at),
             )
             return conn.execute(
                 "SELECT count FROM plays WHERE rel_path = ?", (rel_path,)
@@ -592,6 +623,11 @@ def add_plays(db_path: Path, plays: list[tuple[str, float]]) -> dict[str, tuple[
                 "ON CONFLICT(rel_path) DO UPDATE SET count = count + 1, "
                 "last_played = MAX(COALESCE(last_played, 0), excluded.last_played)",
                 plays,
+            )
+            # Only plays with a time go in the log (the player may not have known it).
+            conn.executemany(
+                "INSERT INTO play_log (rel_path, played_at) VALUES (?, ?)",
+                [(rel_path, when) for rel_path, when in plays if when > 0],
             )
             paths = list(dict.fromkeys(rel_path for rel_path, _when in plays))
             marks = ", ".join("?" * len(paths))
@@ -673,6 +709,43 @@ def apply_lastfm_counts(db_path: Path, counts: dict[str, int]) -> int:
                 changes,
             )
     return len(changes)
+
+def apply_listen_counts(db_path: Path, listens: list) -> int:
+    """Replace play counts with ListenBrainz's. Returns how many tracks changed.
+
+    `listens` are listenbrainz.ListenCount: a song's artist and title, the
+    MusicBrainz recordings it was matched to, and how often it was listened to.
+    A song whose recording ID one of the tracks has counts for that track;
+    otherwise artist and title decide, as with Last.fm. A track that ListenBrainz
+    has no listens for keeps its local count.
+    """
+    with connect(db_path) as conn:
+        rows = conn.execute("SELECT rel_path, artist, title FROM tracks ORDER BY position").fetchall()
+        by_key: dict[str, str] = {}
+        for rel_path, artist, title in rows:
+            by_key.setdefault(track_key(artist, title), rel_path)
+        by_recording: dict[str, str] = {}
+        for rel_path, value in conn.execute(
+            "SELECT rel_path, value FROM track_tags WHERE name = 'musicbrainztrackid'"
+        ):
+            for recording in value.split(";"):
+                if recording.strip():
+                    by_recording.setdefault(recording.strip().lower(), rel_path)
+        counts: dict[str, int] = {}
+        for listen in listens:
+            rel_path = next(
+                (by_recording[i] for i in listen.recording_ids if i in by_recording), None
+            ) or by_key.get(track_key(listen.artist, listen.title))
+            if rel_path is not None:
+                counts[rel_path] = counts.get(rel_path, 0) + listen.count
+        with conn:
+            conn.executemany(
+                "INSERT INTO plays (rel_path, count) VALUES (?, ?) "
+                "ON CONFLICT(rel_path) DO UPDATE SET count = excluded.count",
+                counts.items(),
+            )
+    return len(counts)
+
 
 def save_scan(
     db_path: Path, tracks: list[ScannedTrack], covers: dict[str, bytes]
@@ -830,6 +903,7 @@ def move_tracks(db_path: Path, moves: dict[str, str]) -> None:
                 conn.executemany(
                     f"UPDATE OR REPLACE {table} SET rel_path = ? WHERE rel_path = ?", pairs
                 )
+            conn.executemany("UPDATE play_log SET rel_path = ? WHERE rel_path = ?", pairs)
 
 
 def added_times(db_path: Path, rel_paths: list[str]) -> dict[str, float]:
@@ -915,6 +989,10 @@ def merge_plays(db_path: Path, keep: str, merged: list[str]) -> tuple[int, float
                     "INSERT OR REPLACE INTO track_added (rel_path, added_at) VALUES (?, ?)",
                     (keep, added_at),
                 )
+            conn.executemany(
+                "UPDATE play_log SET rel_path = ? WHERE rel_path = ?",
+                ((keep, rel_path) for rel_path in merged),
+            )
     return count, last_played, added_at
 
 
@@ -937,6 +1015,7 @@ def remove_track(db_path: Path, rel_path: str) -> None:
         with conn:
             conn.execute("DELETE FROM tracks WHERE rel_path = ?", (rel_path,))
             conn.execute("DELETE FROM plays WHERE rel_path = ?", (rel_path,))
+            conn.execute("DELETE FROM play_log WHERE rel_path = ?", (rel_path,))
             conn.execute("DELETE FROM ratings WHERE rel_path = ?", (rel_path,))
             conn.execute("DELETE FROM track_tags WHERE rel_path = ?", (rel_path,))
             conn.execute("DELETE FROM track_added WHERE rel_path = ?", (rel_path,))

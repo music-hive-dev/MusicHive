@@ -11,7 +11,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QDialogButtonBox, QInputDialog, QMessageBox, QWidget
 
 from src.i18n import tr
-from src.lastfm_dialog import load_dialog
+from src.scrobbling_dialog import load_dialog
 
 BAND_FREQUENCIES = {
     10: (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000),

@@ -278,7 +278,7 @@ can bookmark it.
 - Auto-Tag Genres does the same for a whole set of songs, and lyrics can be found for many songs at once. Instrumentals get tagged `haslyrics=false` so they aren't searched again.
 - Check Covers lists albums whose cover is missing, unreadable, not square, too small, a very big file, or not the same for every song. It shows an album's different covers side by side, can stretch one to a square or give it to the whole album, and opens the tag editor with the cover search already running.
 - Check Tags lists songs with missing tags, albums with duplicate or missing track numbers or songs that disagree on the year or album artist, and artists written more than one way ("The Beatles" and "Beatles"). It can make a tag the same for a whole album and number an album's tracks again.
-- From Check Tags, albums can be looked up on [MusicBrainz](https://musicbrainz.org), one at a time or the whole list in a row. You see every tag it would change next to what the songs have now and tick the ones you want, and dates can be written as just the year. No account is needed.
+- From Check Tags, albums can be looked up on [MusicBrainz](https://musicbrainz.org), one at a time or the whole list in a row. You see every tag it would change next to what the songs have now and tick the ones you want, and dates can be written as just the year. The MusicBrainz IDs are saved into the files the way Picard does it, so the next lookup goes straight to the right release. No account is needed.
 - Find Duplicates finds songs that are in the library more than once, with their format, size, plays and rating side by side, so you can listen to each and keep the best. The others go to the Trash, and their plays, rating and places in playlists pass to the one you keep.
 - Albums, songs or artists that are fine as they are can be marked to skip in each of these checks. The mark is a tag in the files, so it stays with them.
 - Edit → Tag Change History lists the last 50 times tags were saved, from the tag editor, these tools, MusicBrainz or the genre and lyrics searches, and can undo any of them. An undo can be undone again.
@@ -298,9 +298,9 @@ artwork and copy your playlists across. Before it deletes anything from the
 device, it shows you exactly which files would go.
 
 Rockbox players get some extra attention: the device details show up in the
-Devices tab, and the plays in a `.scrobbler.log` can be sent to Last.fm. Last.fm
-limits how many scrobbles it accepts in a day, so a big log goes out a day's worth
-at a time. The same plays count in your library too: songs you have get their
+Devices tab, and the plays in a `.scrobbler.log` can be sent to Last.fm and
+ListenBrainz. Last.fm limits how many scrobbles it accepts in a day, so a big log
+goes out a day's worth at a time. The same plays count in your library too: songs you have get their
 play count and "last played" from the player (other spellings included), and a
 log imported twice never counts a play twice.
 
@@ -311,7 +311,7 @@ writes about itself.
 
 ### Connected to your desktop
 
-- Last.fm scrobbling, now playing updates, and downloading your play counts.
+- Scrobbling to Last.fm and ListenBrainz (Tools → Scrobbling), now playing updates, and downloading your play counts from either. Songs with MusicBrainz IDs tell ListenBrainz exactly which recording you played.
 - Discord Rich Presence with the album cover.
 - MPRIS support, so desktop widgets and media keys can see and control it (Linux only).
 - A tray icon, minimizing to the tray and starting hidden in the tray.
@@ -500,7 +500,7 @@ pictures and album searches go to Deezer and iTunes, artist descriptions come
 from Last.fm, lyrics come from
 [LRCLIB](https://lrclib.net), album details for Check Tags from
 [MusicBrainz](https://musicbrainz.org), podcasts from Apple Podcasts and radio stations from
-Radio Browser, and Last.fm gets your plays if you've turned scrobbling on.
+Radio Browser, and Last.fm and ListenBrainz get your plays if you've turned scrobbling on.
 The Subsonic tab only talks to the server you set up; with octo-fiesta, that
 server in turn fetches songs from the streaming services it's set up for.
 Party Mode's page is only offered on your own network, while a party is on.
@@ -522,6 +522,7 @@ of the current song is uploaded to a file host:
 - Emoji from [Twemoji](https://github.com/twitter/twemoji), CC BY 4.0, in the Twemoji Mozilla font
 - Album data from [MusicBrainz](https://musicbrainz.org), CC0 (public domain)
 - The [Inter](https://rsms.me/inter/) font, SIL Open Font License 1.1, included in the Windows version
+- The [Pretendard JP](https://github.com/orioncactus/pretendard) font for Japanese and Korean, SIL Open Font License 1.1
 
 ## Licence
 

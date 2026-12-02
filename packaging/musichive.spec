@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.13.0
+Version:        1.14.0
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,15 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Wed Dec 02 2026 MusicHive - 1.14.0-1
+- Scrobbling has one window now: Tools, Scrobbling (Settings, Online too) holds Last.fm and ListenBrainz side by side, each with its own switch, its state and how to set it up. Importing an iPod's scrobble log works with either of them, no longer only with Last.fm
+- Download your play counts from ListenBrainz, as you could from Last.fm: every listen is counted, and songs with MusicBrainz IDs are matched exactly, even where the title is written another way
+- A word about Last.fm: it now wants a paid Pro subscription before it hands you your own listening history. To get mine out I had to pay them for a month. Bloodsuckers. ListenBrainz gives you your history for free, and MusicHive now does everything with it that it does with Last.fm
+- Look Up on MusicBrainz saves the MusicBrainz IDs into the files, the way MusicBrainz Picard does (switch it off in the lookup window). Songs that already have them, from Picard or an earlier lookup, go straight to their release
+- Plays sent to ListenBrainz carry the song's MusicBrainz IDs, so it knows exactly which recording you played
+- MusicHive keeps every play with the time it started, not only how many there were and the last one, so your listening history stays on your own computer
+- Japanese and Korean text matches the rest: kana, kanji and hangul come from Pretendard JP, made to sit next to Inter, instead of a mix of system fonts where kana and hangul looked bold and kanji thin
+
 * Tue Dec 01 2026 MusicHive - 1.13.0-1
 - Send what you listen to ListenBrainz, the free and open alternative to Last.fm scrobbling: add your token in the secrets file and tick Send to ListenBrainz in the Playback menu or in Settings, Online. Plays that cannot be sent wait and go out later, and plays from an imported player log are sent too
 - Gapless playback: the next song starts the moment the last one ends, with no pause between them, for live albums, DJ mixes and albums whose songs run into each other. On by default (Settings, Playback); crossfades, where they happen, come first

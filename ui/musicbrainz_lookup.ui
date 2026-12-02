@@ -85,6 +85,19 @@
     </widget>
    </item>
    <item>
+    <widget class="QCheckBox" name="mbSaveIds">
+     <property name="text">
+      <string>Save the MusicBrainz IDs into the files</string>
+     </property>
+     <property name="toolTip">
+      <string>As MusicBrainz Picard does: later lookups then find this release straight away, and ListenBrainz knows exactly which recording was played</string>
+     </property>
+     <property name="checked">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
     <widget class="QLabel" name="mbStatus">
      <property name="wordWrap">
       <bool>true</bool>

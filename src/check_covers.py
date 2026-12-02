@@ -48,7 +48,7 @@ from PySide6.QtWidgets import (
 
 from src import library_db
 from src.i18n import tr
-from src.lastfm_dialog import load_dialog
+from src.scrobbling_dialog import load_dialog
 from src.library_db import LibraryInfo
 from src.number_field import NumberField
 from src.tag_writer import TagJob, TagWriter

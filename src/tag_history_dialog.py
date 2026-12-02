@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QHeaderView, QMessageBox, QTableWidgetItem, QWidge
 
 from src import tag_history
 from src.i18n import tr
-from src.lastfm_dialog import load_dialog
+from src.scrobbling_dialog import load_dialog
 from src.tag_history import HistoryEntry
 from src.tag_writer import TagWriter
 

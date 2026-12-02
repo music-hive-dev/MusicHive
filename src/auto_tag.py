@@ -18,7 +18,7 @@ from src.artist_info import LookupFailed
 from src.discogs import find_label as find_discogs_label
 from src.getsongbpm import Tempo, find_tempo
 from src.i18n import tr
-from src.lastfm_dialog import load_dialog
+from src.scrobbling_dialog import load_dialog
 from src.musicbrainz import (
     MusicBrainzError,
     find_label,

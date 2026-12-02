@@ -41,7 +41,8 @@ from PySide6.QtWidgets import (
 
 from src import library_db
 from src.i18n import QT_TR_NOOP, tr
-from src.lastfm_dialog import load_dialog
+from src.scrobbling_dialog import load_dialog
+from src.musicbrainz import ID_TAGS
 from src.musicbrainz_dialog import AlbumToLookUp, MusicBrainzLookup
 from src.library_db import LibraryInfo
 from src.tag_writer import TagJob, TagWriter
@@ -129,6 +130,7 @@ class Song:
     duration_ms: int | None = None
     full_date: str = ""  # the date tag as it is, such as "1969-09-26"
     latin: dict[str, str] = field(default_factory=dict)  # the Localised tab's tags it has
+    ids: dict[str, str] = field(default_factory=dict)  # the MusicBrainz IDs it has
 
     @property
     def disc_key(self) -> int:
@@ -200,7 +202,7 @@ def make_songs(
 ) -> list[Song]:
     """The library's songs with the tags the check needs, read from its database."""
     tags = library_db.load_tag_values(
-        library.db_path, [*TEXT_FIELDS, *NUMBER_TAGS, SKIP_TAG, *LATIN_TAGS.values()]
+        library.db_path, [*TEXT_FIELDS, *NUMBER_TAGS, SKIP_TAG, *LATIN_TAGS.values(), *ID_TAGS]
     )
     made = []
     for path, info in songs:
@@ -226,6 +228,7 @@ def make_songs(
                 info.duration_ms if info is not None else None,
                 found.get("date", "").strip(),
                 {tag: found[tag].strip() for tag in LATIN_TAGS.values() if found.get(tag, "").strip()},
+                {tag: found[tag].strip() for tag in ID_TAGS if found.get(tag, "").strip()},
             )
         )
     return made

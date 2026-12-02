@@ -14,14 +14,17 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QHeaderView, QTableWidgetItem, QWidget
 
 from src.i18n import QT_TR_NOOP, tr
-from src.lastfm_dialog import load_dialog
+from src.scrobbling_dialog import load_dialog
 from src.musicbrainz import (
     RELEASE_PAGE_URL,
     Candidate,
     Change,
     Release,
     fetch_release,
+    find_release,
+    known_release,
     propose,
+    propose_ids,
     search_releases,
 )
 from src.tag_writer import TagJob
@@ -29,6 +32,7 @@ from src.track_metadata import TagChanges
 
 ORIGINAL_YEAR_KEY = "musicBrainz/originalYear"
 YEAR_ONLY_KEY = "musicBrainz/yearOnly"
+SAVE_IDS_KEY = "musicBrainz/saveIds"
 TAG_LABELS = {
     "album": QT_TR_NOOP("Album"),
     "albumartist": QT_TR_NOOP("Album artist"),
@@ -98,6 +102,7 @@ class MusicBrainzLookup(QObject):
         self._candidates: list[Candidate] = []
         self._releases: dict[str, Release] = {}
         self._changes: list[Change] = []
+        self._id_changes: dict[Path, dict[str, str]] = {}
         self.saved_albums = self.saved_songs = 0
 
         self._signals = _Signals(self)
@@ -122,6 +127,10 @@ class MusicBrainzLookup(QObject):
             self._settings.value(YEAR_ONLY_KEY, d.mbYearOnly.isChecked(), type=bool)
         )
         d.mbYearOnly.toggled.connect(lambda on: self._on_option_toggled(YEAR_ONLY_KEY, on))
+        d.mbSaveIds.setChecked(
+            self._settings.value(SAVE_IDS_KEY, d.mbSaveIds.isChecked(), type=bool)
+        )
+        d.mbSaveIds.toggled.connect(lambda on: self._on_option_toggled(SAVE_IDS_KEY, on))
         d.mbRelease.currentIndexChanged.connect(self._on_release_chosen)
         d.mbOpenButton.clicked.connect(lambda _checked=False: self._open_release())
         d.mbTickAllButton.clicked.connect(lambda _checked=False: self._tick_all(True))
@@ -173,7 +182,14 @@ class MusicBrainzLookup(QObject):
         d.mbRelease.clear()
         d.mbRelease.blockSignals(False)
         self._show_nothing(tr("Searching MusicBrainz…"))
+        known = known_release(album.songs)
+
         def search():
+            # The release the songs already name (Picard, or an earlier lookup) comes
+            # first; the search still offers the others.
+            first = find_release(known, self._cancel) if known else None
+            if self._cancel.is_set():
+                return None
             found = search_releases(album.artist, album.title, len(album.songs), album.year, self._cancel)
             if found == [] and album.also:  # nothing (None: stopped): the other names
                 artist, title = album.also
@@ -181,7 +197,9 @@ class MusicBrainzLookup(QObject):
                     artist or album.artist, title or album.title, len(album.songs), album.year,
                     self._cancel,
                 )
-            return found
+            if found is None or first is None:
+                return found
+            return [first, *(candidate for candidate in found if candidate.mbid != first.mbid)]
 
         self._start(search, SEARCH)
 
@@ -195,6 +213,7 @@ class MusicBrainzLookup(QObject):
         d.mbStatus.setText(status)
         d.mbChanges.setRowCount(0)
         self._changes = []
+        self._id_changes = {}
         d.mbSaveButton.setEnabled(False)
         d.mbTickAllButton.setEnabled(False)
         d.mbUntickAllButton.setEnabled(False)
@@ -264,6 +283,7 @@ class MusicBrainzLookup(QObject):
         self._changes, unmatched = propose(
             album.songs, release, d.mbOriginalYear.isChecked(), d.mbYearOnly.isChecked()
         )
+        self._id_changes = propose_ids(album.songs, release) if d.mbSaveIds.isChecked() else {}
         table = d.mbChanges
         table.setRowCount(len(self._changes))
         for row, change in enumerate(self._changes):
@@ -301,10 +321,14 @@ class MusicBrainzLookup(QObject):
                 changes=len(self._changes),
                 songs=_songs(changed),
             ))
+        elif self._id_changes:
+            notes.insert(0, tr("The songs' tags already match this release."))
         else:
             notes.insert(0, tr("The songs already match this release."))
+        if self._id_changes:
+            notes.append(tr("Its MusicBrainz IDs are saved into %n song(s).", "", len(self._id_changes)))
         d.mbStatus.setText(" ".join(notes))
-        d.mbSaveButton.setEnabled(bool(self._changes))
+        d.mbSaveButton.setEnabled(bool(self._changes or self._id_changes))
         d.mbTickAllButton.setEnabled(bool(self._changes))
         d.mbUntickAllButton.setEnabled(bool(self._changes))
         d.mbOpenButton.setEnabled(True)
@@ -327,6 +351,9 @@ class MusicBrainzLookup(QObject):
         for row, change in enumerate(self._changes):
             if table.item(row, SONG_COLUMN).checkState() == Qt.CheckState.Checked:
                 by_song.setdefault(change.path, {})[change.tag] = change.new
+        # The IDs go in whatever was ticked: they name the release that was chosen.
+        for path, ids in self._id_changes.items():
+            by_song.setdefault(path, {}).update(ids)
         if by_song:
             self._save_tags(
                 [TagJob(path, TagChanges(tags)) for path, tags in by_song.items()],

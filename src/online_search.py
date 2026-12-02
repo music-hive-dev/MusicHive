@@ -22,7 +22,7 @@ from src.i18n import tr
 from src.discogs import find_genres as find_discogs_genres
 from src.getsongbpm import find_tempo
 from src.lastfm import PRO_NEEDED, LastFmError, fetch_top_tags
-from src.lastfm_dialog import load_dialog
+from src.scrobbling_dialog import load_dialog
 from src.library_db import track_key
 from src.musicbrainz import MusicBrainzError, find_latin_names
 from src.musicbrainz import find_genres as find_musicbrainz_genres

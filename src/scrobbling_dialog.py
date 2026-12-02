@@ -1,4 +1,6 @@
-"""The Last.fm window (lastfm.ui): log in or out, and download play counts."""
+"""The Scrobbling window (scrobbling.ui): Last.fm (log in or out, download play
+counts) and ListenBrainz (sending, and the token's state), and importing the plays
+of a portable player's log for both."""
 
 
 
@@ -7,12 +9,14 @@ from pathlib import Path
 
 from PySide6.QtCore import QDir, QFile, QIODevice
 from PySide6.QtUiTools import QUiLoader
-from PySide6.QtWidgets import QFileDialog, QMessageBox, QPushButton, QWidget
+from PySide6.QtGui import QAction
+from PySide6.QtWidgets import QCheckBox, QFileDialog, QMessageBox, QPushButton, QWidget
 
 from src import theme
 from src.i18n import tr
 from src.number_field import NumberField
 from src.lastfm import LastFmClient
+from src.listenbrainz import ListenBrainzClient
 
 
 def load_dialog(path: Path, parent: QWidget):
@@ -31,19 +35,32 @@ def load_dialog(path: Path, parent: QWidget):
     return dialog
 
 
-class LastFmDialog:
-    """Connects the widgets of lastfm.ui to the Last.fm client."""
+def _mirror(checkbox: QCheckBox, action: QAction) -> None:
+    """Keep a checkbox and a menu item that switch the same thing in step."""
+    checkbox.setChecked(action.isChecked())
+    checkbox.toggled.connect(action.setChecked)
+    action.toggled.connect(checkbox.setChecked)
+
+
+class ScrobblingDialog:
+    """Connects the widgets of scrobbling.ui to the Last.fm and ListenBrainz clients."""
 
     def __init__(
         self,
         ui_path: Path,
         client: LastFmClient,
+        listenbrainz: ListenBrainzClient,
         parent: QWidget,
         apply_counts: Callable[[dict], tuple[int, int]],
+        apply_listen_counts: Callable[[list], tuple[int, int]],
         open_secrets: Callable[[QWidget], None],
+        scrobble_action: QAction,
+        listenbrainz_action: QAction,
     ) -> None:
         self.client = client
+        self.listenbrainz = listenbrainz
         self._apply_counts = apply_counts
+        self._apply_listen_counts = apply_listen_counts
         self.dialog = load_dialog(ui_path, parent)
         d = self.dialog
         self._login_text = d.lastFmLoginButton.text()
@@ -53,6 +70,7 @@ class LastFmDialog:
         d.lastFmRememberCheckBox.toggled.connect(client.set_remember)
         d.lastFmDownloadButton.clicked.connect(self._on_download_clicked)
         d.lastFmImportButton.clicked.connect(self._on_import_clicked)
+        d.listenBrainzDownloadButton.clicked.connect(self._on_listenbrainz_download_clicked)
         d.lastFmSecretsButton.clicked.connect(lambda _checked=False: open_secrets(d))
         self._backlog_per_day = NumberField(d.lastFmBacklogPerDay)
         self._backlog_per_day.setValue(client.backlog_per_day)
@@ -61,8 +79,14 @@ class LastFmDialog:
         for button in d.findChildren(QPushButton):
             button.setAutoDefault(False)
         d.lastFmButtonBox_2.rejected.connect(d.reject)
+        _mirror(d.lastFmScrobbleCheckBox, scrobble_action)
+        _mirror(d.listenBrainzSendCheckBox, listenbrainz_action)
 
         client.state_changed.connect(self.refresh)
+        listenbrainz.state_changed.connect(self.refresh)
+        listenbrainz.counts_progress.connect(self._on_listenbrainz_progress)
+        listenbrainz.counts_ready.connect(self._on_listenbrainz_counts_ready)
+        listenbrainz.counts_failed.connect(self._on_listenbrainz_counts_failed)
         client.counts_progress.connect(self._on_progress)
         client.counts_ready.connect(self._on_counts_ready)
         client.counts_failed.connect(self._on_counts_failed)
@@ -105,7 +129,14 @@ class LastFmDialog:
         d.lastFmLoginButton.setEnabled(client.is_configured and state != "in")
         d.lastFmLogoutButton.setEnabled(state == "in")
         d.lastFmDownloadButton.setEnabled(state == "in" and not client.is_downloading)
-        d.lastFmImportButton.setEnabled(state == "in")
+        d.listenBrainzStatusLabel.setText(self.listenbrainz.describe())
+        d.listenBrainzDownloadButton.setEnabled(self.listenbrainz.can_download)
+        # How to set a service up, only until it is.
+        d.lastFmSecretsHelp.setVisible(not client.is_configured)
+        d.listenBrainzHelp.setVisible(not self.listenbrainz.has_token)
+        # A log's plays go to whichever service is set up (Last.fm keeps them until
+        # it is logged in).
+        d.lastFmImportButton.setEnabled(state == "in" or self.listenbrainz.usable)
         waiting = client.backlog_count
         if waiting:
             days = -(-waiting // client.backlog_per_day)  # rounded up
@@ -118,6 +149,7 @@ class LastFmDialog:
             )
         else:
             d.lastFmBacklogLabel.setText("")
+        d.lastFmBacklogLabel.setVisible(bool(waiting))
 
     # ----- buttons -----
 
@@ -226,5 +258,76 @@ class LastFmDialog:
 
     def _on_counts_failed(self, message: str) -> None:
         self.dialog.lastFmSyncLabel.setText(tr("Download failed: {message}").format(
+            message=message,
+        ))
+
+    # ----- ListenBrainz play counts -----
+
+    def _on_listenbrainz_download_clicked(self) -> None:
+        d = self.dialog
+        pending = self.listenbrainz.pending_count
+        if pending:
+            self.listenbrainz.flush()
+            QMessageBox.information(
+                d,
+                tr("Plays still waiting"),
+                tr(
+                    "%n play(s) (has/have) not been sent to ListenBrainz yet. "
+                    "Please try again in a moment, so that no recent plays are lost.",
+                    "",
+                    pending,
+                ),
+            )
+            return
+        box = QMessageBox(
+            QMessageBox.Icon.Warning,
+            tr("Replace play counts?"),
+            tr(
+                "This replaces the play counts stored in MusicHive with the counts "
+                "from your ListenBrainz account, for every song ListenBrainz knows about. "
+                "This can lower a count if ListenBrainz's number is lower.\n\n"
+                "Songs with no listens on ListenBrainz keep their local play count.\n\n"
+                "This cannot be undone."
+            ),
+            parent=d,
+        )
+        download = box.addButton(tr("Download and replace"), QMessageBox.ButtonRole.AcceptRole)
+        cancel = box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(cancel)
+        box.exec()
+        if box.clickedButton() is not download:
+            return
+        d.listenBrainzSyncLabel.setText(tr("Downloading play counts…"))
+        self.listenbrainz.download_play_counts()
+
+    def _on_listenbrainz_progress(self, page: int, total_pages: int) -> None:
+        self.dialog.listenBrainzSyncLabel.setText(
+            tr("Downloading play counts… page {page} of {total_pages}").format(
+                page=page,
+                total_pages=total_pages,
+            )
+        )
+
+    def _on_listenbrainz_counts_ready(self, listens: list) -> None:
+        label = self.dialog.listenBrainzSyncLabel
+        label.setText(tr("Applying play counts…"))
+        updated, libraries = self._apply_listen_counts(listens)
+        if updated:
+            label.setText(
+                tr(
+                    "Done. Updated {updated} songs in %n librar(y/ies) ({found} songs on ListenBrainz).",
+                    "",
+                    libraries,
+                ).format(updated=updated, found=len(listens))
+            )
+        else:
+            label.setText(
+                tr("Done, but no songs matched the {count} songs on ListenBrainz.").format(
+                    count=len(listens),
+                )
+            )
+
+    def _on_listenbrainz_counts_failed(self, message: str) -> None:
+        self.dialog.listenBrainzSyncLabel.setText(tr("Download failed: {message}").format(
             message=message,
         ))

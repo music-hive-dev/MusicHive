@@ -13,7 +13,7 @@ from pathlib import Path
 
 from mutagen import File as MutagenFile
 from mutagen.flac import Picture
-from mutagen.id3 import APIC, COMM, ID3, POPM, TXXX, USLT, Frames
+from mutagen.id3 import APIC, COMM, ID3, POPM, TXXX, UFID, USLT, Frames
 
 from src.i18n import tr
 
@@ -99,6 +99,23 @@ _VORBIS_NAMES = {
     "publisher": "ORGANIZATION",
     "replaygaintrackgain": "REPLAYGAIN_TRACK_GAIN",
     "replaygaintrackpeak": "REPLAYGAIN_TRACK_PEAK",
+    "musicbrainztrackid": "MUSICBRAINZ_TRACKID",
+    "musicbrainzreleasetrackid": "MUSICBRAINZ_RELEASETRACKID",
+    "musicbrainzalbumid": "MUSICBRAINZ_ALBUMID",
+    "musicbrainzreleasegroupid": "MUSICBRAINZ_RELEASEGROUPID",
+    "musicbrainzartistid": "MUSICBRAINZ_ARTISTID",
+    "musicbrainzalbumartistid": "MUSICBRAINZ_ALBUMARTISTID",
+}
+# MusicBrainz IDs in ID3 tags, written as MusicBrainz Picard does, so that it and
+# other players understand them: the recording's in a UFID frame, the rest in
+# TXXX frames with these descriptions.
+MUSICBRAINZ_UFID_OWNER = "http://musicbrainz.org"
+_ID3_TXXX_NAMES = {
+    "musicbrainzreleasetrackid": "MusicBrainz Release Track Id",
+    "musicbrainzalbumid": "MusicBrainz Album Id",
+    "musicbrainzreleasegroupid": "MusicBrainz Release Group Id",
+    "musicbrainzartistid": "MusicBrainz Artist Id",
+    "musicbrainzalbumartistid": "MusicBrainz Album Artist Id",
 }
 # Free text: a ";" in these does not separate values.
 _SINGLE_VALUE_TAGS = {"comment", "lyrics"}
@@ -336,6 +353,10 @@ def _remove_id3_tag(tags: ID3, name: str) -> None:
 
 
 def _new_id3_frame(name: str, text: str):
+    if name == "musicbrainztrackid":
+        return UFID(owner=MUSICBRAINZ_UFID_OWNER, data=text.strip().encode("ascii", "ignore"))
+    if name in _ID3_TXXX_NAMES:
+        return TXXX(encoding=3, desc=_ID3_TXXX_NAMES[name], text=_tag_values(name, text))
     if name == "comment":
         return COMM(encoding=3, lang="eng", desc="", text=[text])
     if name == "lyrics":
@@ -501,6 +522,8 @@ def _id3_frame_entries(frame) -> list[tuple[str, object]]:
         return [("rating", frame.rating)]
     if frame_id == "PCNT":
         return [("playcount", frame.count)]
+    if frame_id == "UFID" and frame.owner == MUSICBRAINZ_UFID_OWNER:
+        return [("musicbrainztrackid", frame.data.decode("ascii", "replace"))]
     if frame_id.startswith("T"):
         return [(_ID3_TAG_NAMES.get(frame_id, frame_id), frame.text)]
     if frame_id.startswith("W"):

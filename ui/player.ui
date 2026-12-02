@@ -5502,7 +5502,7 @@ QLabel#newTabHint {
     <property name="title">
      <string>&amp;Tools</string>
     </property>
-    <addaction name="actionAudioScrobbleLastFm"/>
+    <addaction name="actionScrobbling"/>
     <addaction name="actionAutoTag"/>
     <addaction name="actionCheckCovers"/>
     <addaction name="actionCheckTags"/>
@@ -6910,16 +6910,16 @@ QWidget {
     <enum>QAction::MenuRole::NoRole</enum>
    </property>
   </action>
-  <action name="actionAudioScrobbleLastFm">
+  <action name="actionScrobbling">
    <property name="icon">
     <iconset>
      <normaloff>../assets/radio-tower.svg</normaloff>../assets/radio-tower.svg</iconset>
    </property>
    <property name="text">
-    <string>Last.fm…</string>
+    <string>Scrobbling…</string>
    </property>
    <property name="toolTip">
-    <string>Last.fm settings</string>
+    <string>Last.fm and ListenBrainz</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>

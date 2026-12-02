@@ -9,11 +9,14 @@ queue in the data folder and are sent later.
 """
 
 import json
+import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, QSettings, QThreadPool, QTimer, Signal
@@ -26,6 +29,8 @@ from src.web_api import USER_AGENT
 API_URL = "https://api.listenbrainz.org/1"
 REQUEST_TIMEOUT = 20  # seconds
 BATCH = 100  # listens per request; ListenBrainz takes up to 1000
+LISTENS_PAGE = 1000  # listens per page when reading them back, the most it gives
+RATE_LIMIT_TRIES = 5  # when reading listens back, waits for the rate limit before giving up
 RETRY_SECONDS = 300  # when to try again after a failed send
 SENDING_KEY = "listenbrainz/sending"
 
@@ -81,9 +86,27 @@ def _request(token: str, path: str, body: dict | None = None) -> dict:
         raise ListenBrainzError(0, tr("ListenBrainz sent something unexpected")) from error
 
 
+# The MusicBrainz IDs a play may carry (as the song's tags name them), and what
+# ListenBrainz calls them. With them it knows exactly which recording was played.
+MBID_FIELDS = {
+    "musicbrainztrackid": "recording_mbid",
+    "musicbrainzreleasetrackid": "track_mbid",
+    "musicbrainzalbumid": "release_mbid",
+    "musicbrainzreleasegroupid": "release_group_mbid",
+    "musicbrainzartistid": "artist_mbids",
+}
+_MBID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+def _mbids(text: str) -> list[str]:
+    """The well-formed IDs in a tag value ("id; id"): ListenBrainz refuses a
+    whole batch over one bad ID."""
+    return [part for part in (p.strip().lower() for p in str(text).split(";")) if _MBID.match(part)]
+
+
 def _metadata(entry: dict) -> dict:
     """ListenBrainz's track_metadata for a play as the Last.fm queue keeps it:
-    {"artist", "title", "album", "duration" (seconds)}."""
+    {"artist", "title", "album", "duration" (seconds), "mbids" ({tag: ID})}."""
     info: dict = {
         "media_player": "MusicHive",
         "submission_client": "MusicHive",
@@ -92,6 +115,10 @@ def _metadata(entry: dict) -> dict:
     duration = int(entry.get("duration") or 0)
     if duration > 0:
         info["duration_ms"] = duration * 1000
+    for tag, name in MBID_FIELDS.items():
+        ids = _mbids((entry.get("mbids") or {}).get(tag, ""))
+        if ids:
+            info[name] = ids if name == "artist_mbids" else ids[0]
     metadata = {
         "artist_name": str(entry.get("artist") or ""),
         "track_name": str(entry.get("title") or ""),
@@ -121,9 +148,77 @@ def submit(token: str, entries: list[dict], kind: str) -> None:
     _request(token, "submit-listens", {"listen_type": kind, "payload": payload})
 
 
+@dataclass(frozen=True)
+class ListenCount:
+    """How often one song was listened to, as ListenBrainz knows it."""
+
+    artist: str
+    title: str
+    recording_ids: tuple[str, ...]  # the MusicBrainz recording(s) it was matched to
+    count: int
+
+
+def fetch_listen_counts(
+    token: str, user: str, progress: Callable[[int, int], None]
+) -> list[ListenCount]:
+    """Every song the user listened to, with how often: all their listens are read
+    and counted (ListenBrainz's own statistics are only worked out once a day).
+    Raises ListenBrainzError."""
+    total = int((_request(token, f"user/{user}/listen-count").get("payload") or {}).get("count") or 0)
+    pages = max(1, -(-total // LISTENS_PAGE))
+    counts: dict[tuple, int] = {}
+    seen: set[tuple] = set()
+    max_ts = None
+    page = 0
+    while True:
+        params = {"count": str(LISTENS_PAGE)}
+        if max_ts is not None:
+            # Up to and including the oldest listen so far: others from the same
+            # second are not lost; the ones already counted are recognised.
+            params["max_ts"] = str(max_ts + 1)
+        answer = _with_rate_limit(
+            lambda: _request(token, f"user/{user}/listens?" + urllib.parse.urlencode(params))
+        )
+        listens = (answer.get("payload") or {}).get("listens") or []
+        new = 0
+        for listen in listens:
+            metadata = listen.get("track_metadata") or {}
+            identity = (listen.get("listened_at"), listen.get("recording_msid") or metadata.get("track_name"))
+            if identity in seen:
+                continue
+            seen.add(identity)
+            new += 1
+            info = metadata.get("additional_info") or {}
+            mapping = metadata.get("mbid_mapping") or {}
+            ids = tuple(dict.fromkeys(
+                i.lower() for i in (info.get("recording_mbid"), mapping.get("recording_mbid")) if i
+            ))
+            key = (str(metadata.get("artist_name") or ""), str(metadata.get("track_name") or ""), ids)
+            counts[key] = counts.get(key, 0) + 1
+        page += 1
+        progress(min(page, pages), pages)
+        if not new:
+            break
+        max_ts = min(int(listen.get("listened_at") or 0) for listen in listens)
+    return [ListenCount(artist, title, ids, count) for (artist, title, ids), count in counts.items()]
+
+
+def _with_rate_limit(call: Callable[[], dict]) -> dict:
+    """Make a request, waiting as long as ListenBrainz asks when it says to slow down."""
+    for attempt in range(RATE_LIMIT_TRIES):
+        try:
+            return call()
+        except ListenBrainzError as error:
+            if error.status != 429 or attempt == RATE_LIMIT_TRIES - 1:
+                raise
+            time.sleep(max(error.wait, 1))
+    return {}
+
+
 class _Signals(QObject):
     done = Signal(str, object)  # what was asked, the result
     failed = Signal(str, object)  # what was asked, the ListenBrainzError
+    progress = Signal(int, int)  # page, pages of a play count download
 
 
 class _Task(QRunnable):
@@ -147,6 +242,9 @@ class ListenBrainzClient(QObject):
 
     state_changed = Signal()  # the token's state, or the number of waiting plays, changed
     status_message = Signal(str)  # something worth telling the user
+    counts_progress = Signal(int, int)  # page, pages
+    counts_ready = Signal(object)  # list[ListenCount]
+    counts_failed = Signal(str)
 
     def __init__(self, token: str, settings: QSettings, queue_path: Path,
                  parent: QObject | None = None) -> None:
@@ -159,10 +257,12 @@ class ListenBrainzClient(QObject):
         self._queue: list[dict] = self._load_queue()
         self._sending = 0  # how many plays are being sent; 0 when none
         self._told_refused = False
+        self.is_downloading = False
 
         self._signals = _Signals(self)
         self._signals.done.connect(self._on_done)
         self._signals.failed.connect(self._on_failed)
+        self._signals.progress.connect(self.counts_progress)
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(1)  # one request after the other, in order
         self._retry_timer = QTimer(self)
@@ -250,6 +350,30 @@ class ListenBrainzClient(QObject):
         kind = "single" if len(batch) == 1 else "import"
         self._run("submit", lambda: submit(self._token, batch, kind))
 
+    # ----- play counts -----
+
+    @property
+    def can_download(self) -> bool:
+        return bool(self._token) and self.token_state != REFUSED and not self.is_downloading
+
+    def download_play_counts(self) -> None:
+        """Count every listen in the user's ListenBrainz history (counts_ready)."""
+        if not self.can_download:
+            return
+        self.is_downloading = True
+        self.state_changed.emit()
+        token = self._token
+        known_user = self.user_name
+        progress = self._signals.progress.emit
+
+        def work() -> list[ListenCount]:
+            user = known_user or validate_token(token)
+            if not user:
+                raise ListenBrainzError(401, tr("ListenBrainz did not accept the token; check it in the secrets file"))
+            return fetch_listen_counts(token, user, progress)
+
+        self._run("counts", work)
+
     def _run(self, tag: str, function: Callable) -> None:
         self._pool.start(_Task(tag, function, self._signals))
 
@@ -261,6 +385,10 @@ class ListenBrainzClient(QObject):
                 self._tell_refused()
             self.state_changed.emit()
             self.flush()
+        elif tag == "counts":
+            self.is_downloading = False
+            self.state_changed.emit()
+            self.counts_ready.emit(result)
         elif tag == "submit":
             del self._queue[: self._sending]
             self._sending = 0
@@ -274,6 +402,11 @@ class ListenBrainzClient(QObject):
         if error.status == 401:
             self.token_state = REFUSED
             self._tell_refused()
+        if tag == "counts":
+            self.is_downloading = False
+            self.state_changed.emit()
+            self.counts_failed.emit(error.message)
+            return
         if tag == "validate":
             if error.status != 401:
                 self.token_state = UNCHECKED  # offline: send anyway, ListenBrainz will say

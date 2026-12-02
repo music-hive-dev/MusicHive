@@ -5,7 +5,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QListWidget, QListWidgetItem, QWidget
 
-from src.lastfm_dialog import load_dialog
+from src.scrobbling_dialog import load_dialog
 from src.track_list import Column
 
 

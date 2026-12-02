@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QWidget
 
 from src import library_db
 from src.i18n import tr
-from src.lastfm_dialog import load_dialog
+from src.scrobbling_dialog import load_dialog
 from src.library_db import LibraryInfo, ScannedTrack
 from src.music_library import SUPPORTED_EXTENSIONS, find_audio_files
 from src.organise_files import TEMPLATE_KEY, render_stem, tag_values, template_parts, template_problem

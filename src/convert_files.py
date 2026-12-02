@@ -40,7 +40,7 @@ from PySide6.QtWidgets import (  # noqa: E402
 )
 
 from src.i18n import QT_TR_NOOP, tr  # noqa: E402
-from src.lastfm_dialog import load_dialog  # noqa: E402
+from src.scrobbling_dialog import load_dialog  # noqa: E402
 from src.organise_files import (  # noqa: E402
     render_stem,
     sanitise_name,

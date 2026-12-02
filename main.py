@@ -79,6 +79,7 @@ from PySide6.QtGui import (
     QColor,
     QCursor,
     QDesktopServices,
+    QFont,
     QFontDatabase,
     QIcon,
     QIconEngine,
@@ -158,10 +159,10 @@ from src.elided_label import ElidedLabel
 from src.tab_strip import MiddleClickFilter, TabManager, TabStrip
 from src.header_box import HeaderBox, box_colour
 from src.lastfm import LastFmClient
-from src.listenbrainz import ListenBrainzClient
+from src.listenbrainz import MBID_FIELDS, ListenBrainzClient
 from src.media_keys import NEXT, PLAY_PAUSE, PREVIOUS, STOP, MediaKeys
 from src.library_watcher import ChangesSignals, FolderScanTask, LibraryWatcher
-from src.lastfm_dialog import LastFmDialog, load_dialog
+from src.scrobbling_dialog import ScrobblingDialog, load_dialog
 from src.listening import ListenTracker
 from src.m3u import M3uTrack, read_m3u, write_m3u
 from src.mpris import NO_TRACK, MprisService, cover_file_url, file_url
@@ -341,7 +342,7 @@ ONLINE_KEYS = OnlineKeys(
     theaudiodb=str(_SECRETS.get("theaudiodb_api_key", "")).strip(),
     getsongbpm=str(_SECRETS.get("getsongbpm_api_key", "")).strip(),
 )
-LASTFM_UI_FILE = UI_DIR / "lastfm.ui"
+SCROBBLING_UI_FILE = UI_DIR / "scrobbling.ui"
 PLAYLIST_EDIT_UI_FILE = UI_DIR / "playlist_edit.ui"
 AUTO_PLAYLIST_EDIT_UI_FILE = UI_DIR / "auto_playlist_edit.ui"
 AUTO_PLAYLIST_RULE_UI_FILE = UI_DIR / "auto_playlist_rule.ui"
@@ -586,6 +587,15 @@ M3U_FILTER = QT_TR_NOOP("M3U playlist (*.m3u)")
 SETTINGS_FILTER = QT_TR_NOOP("MusicHive settings (*.ini)")
 DAYS_FILE = Path(__file__).parent / "days.json"
 EMOJI_FONT_FILE = Path(__file__).parent / "assets" / "fonts" / "Twemoji.Mozilla.ttf"
+# Japanese and Korean drawn to match Inter, which has neither. Without it Qt takes
+# kana and hangul from one system font (heavier than Inter) and kanji from another.
+# One step lighter than Inter's (Light for Regular, SemiBold for Bold): the same
+# weights look heavier in Japanese and Korean. Qt takes the nearest one it has.
+CJK_FONT_FILES = [
+    Path(__file__).parent / "assets" / "fonts" / f"PretendardJP-{weight}.otf"
+    for weight in ("Light", "SemiBold")
+]
+CJK_FONT = "Pretendard JP"
 APP_ICON_FILE = Path(__file__).parent / "musichive_colour.svg"
 WINDOWS = sys.platform == "win32"
 EMOJI_FONTS = ["Twemoji Mozilla", "Segoe UI Emoji", "Noto Emoji"]  # the first with the emoji is used
@@ -1135,8 +1145,8 @@ class MusicHive:
         self.listenbrainz.status_message.connect(self.show_status)
         w.actionListenBrainz.setChecked(self.listenbrainz.enabled)
         w.actionListenBrainz.toggled.connect(self.listenbrainz.set_enabled)
-        self._lastfm_dialog: LastFmDialog | None = None
-        w.actionAudioScrobbleLastFm.triggered.connect(self.show_lastfm_dialog)
+        self._scrobbling_dialog: ScrobblingDialog | None = None
+        w.actionScrobbling.triggered.connect(self.show_scrobbling_dialog)
 
         # Saving the session and play counts happens on a thread of its own, so a
         # library scan holding the database never makes the window wait.
@@ -1828,7 +1838,7 @@ class MusicHive:
             (d.librariesAddButton, w.actionAddLibrary),
             (d.librariesRescanButton, w.actionRescanLibrary),
             (d.librariesRemoveButton, w.actionRemoveLibrary),
-            (d.onlineLastFmButton, w.actionAudioScrobbleLastFm),
+            (d.onlineScrobblingButton, w.actionScrobbling),
         ):
             button.clicked.connect(lambda _checked=False, a=action: a.trigger())
 
@@ -3077,15 +3087,17 @@ class MusicHive:
             self.listen_entry = None
             return
         path = self.tracks[self.current_index]
+        rel_path = self.relative_path(path)
         self.listen_entry = {
             "db_path": library.db_path,
             "path": path,
-            "rel_path": self.relative_path(path),
+            "rel_path": rel_path,
             "artist": info.artist,
             "title": info.title,
             "album": info.album,
             "album_artist": info.album_artist,
             "duration": (info.duration_ms or 0) // 1000,
+            "mbids": self.musicbrainz_ids(library.db_path, rel_path),
         }
         self.listening.begin(info.duration_ms or 0, self.playback_state == "playing")
 
@@ -3097,17 +3109,28 @@ class MusicHive:
         library = self.loaded_library
         row = self.library_row_of(song)
         path = self.tracks[row] if library is not None and 0 <= row < len(self.tracks) else None
+        rel_path = self.relative_path(path) if path is not None else None
         self.listen_entry = {
             "db_path": library.db_path if path is not None else None,
             "path": path,
-            "rel_path": self.relative_path(path) if path is not None else None,
+            "rel_path": rel_path,
             "artist": song.artist,
             "title": song.title,
             "album": song.album,
             "album_artist": "",
             "duration": song.duration_s,
+            # The library's copy, if it is the same song: its IDs name the recording.
+            "mbids": self.musicbrainz_ids(library.db_path, rel_path) if rel_path else {},
         }
         self.listening.begin(song.duration_s * 1000, self.playback_state == "playing")
+
+    @staticmethod
+    def musicbrainz_ids(db_path: Path, rel_path: str) -> dict[str, str]:
+        """The MusicBrainz IDs a library song's tags have, for ListenBrainz."""
+        try:
+            return library_db.track_tag_values(db_path, rel_path, list(MBID_FIELDS))
+        except sqlite3.Error:
+            return {}
 
     def check_listening(self) -> None:
         """Count the current play if it has been listened to for long enough."""
@@ -3120,7 +3143,7 @@ class MusicHive:
         db_path, rel_path = entry["db_path"], entry["rel_path"]
         if db_path is not None:  # (a server song the library hasn't got: no count)
             self.db_writes.run(
-                lambda: library_db.increment_play_count(db_path, rel_path, played_at),
+                lambda: library_db.increment_play_count(db_path, rel_path, played_at, started_at),
                 lambda count: self.on_play_counted(entry, count, played_at),
             )
 
@@ -3131,6 +3154,7 @@ class MusicHive:
             "album_artist": entry["album_artist"],
             "duration": entry["duration"],
             "timestamp": started_at or int(time.time()),
+            "mbids": entry.get("mbids") or {},
         }
         scrobbling = self.window.actionScrobble.isChecked()
         if scrobbling and entry["artist"] and entry["title"]:  # Last.fm needs both
@@ -3194,16 +3218,21 @@ class MusicHive:
                 self.lastfm.now_playing(self.listen_entry)
             self.listenbrainz.now_playing(self.listen_entry)
 
-    def show_lastfm_dialog(self) -> None:
-        if self._lastfm_dialog is None:
-            self._lastfm_dialog = LastFmDialog(
-                LASTFM_UI_FILE,
+    def show_scrobbling_dialog(self) -> None:
+        if self._scrobbling_dialog is None:
+            w = self.window
+            self._scrobbling_dialog = ScrobblingDialog(
+                SCROBBLING_UI_FILE,
                 self.lastfm,
-                self.window,
+                self.listenbrainz,
+                w,
                 self.apply_lastfm_counts,
+                self.apply_listenbrainz_counts,
                 self.open_secrets_file,
+                w.actionScrobble,
+                w.actionListenBrainz,
             )
-        self._lastfm_dialog.open_dialog()
+        self._scrobbling_dialog.open_dialog()
 
     def apply_lastfm_counts(self, counts: dict) -> tuple[int, int]:
         """Put Last.fm's play counts into every library. Returns (songs, libraries)."""
@@ -3212,6 +3241,21 @@ class MusicHive:
         for library in library_db.list_libraries():
             try:
                 changed = library_db.apply_lastfm_counts(library.db_path, counts)
+            except sqlite3.Error:
+                continue
+            if changed:
+                updated += changed
+                libraries += 1
+        self.reload_play_counts()
+        return updated, libraries
+
+    def apply_listenbrainz_counts(self, listens: list) -> tuple[int, int]:
+        """Put ListenBrainz's play counts into every library. Returns (songs, libraries)."""
+        updated = 0
+        libraries = 0
+        for library in library_db.list_libraries():
+            try:
+                changed = library_db.apply_listen_counts(library.db_path, listens)
             except sqlite3.Error:
                 continue
             if changed:
@@ -9808,6 +9852,9 @@ def main() -> int:
     for font_file in (Path(__file__).parent / "bundled_fonts").glob("*.ttf"):
         QFontDatabase.addApplicationFont(str(font_file))
     QFontDatabase.setApplicationEmojiFontFamilies(EMOJI_FONTS)
+    for font_file in CJK_FONT_FILES:
+        QFontDatabase.addApplicationFont(str(font_file))
+    QFont.insertSubstitutions("Inter", [CJK_FONT])  # what Inter lacks comes from it
     app.setApplicationName("MusicHive")
     app.setDesktopFileName("musichive")  # must match musichive.desktop
     if WINDOWS:

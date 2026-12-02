@@ -1,0 +1,296 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>scrobblingDialog</class>
+ <widget class="QDialog" name="scrobblingDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>460</width>
+    <height>300</height>
+   </rect>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>460</width>
+    <height>0</height>
+   </size>
+  </property>
+  <property name="windowTitle">
+   <string>Scrobbling</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <property name="spacing">
+    <number>10</number>
+   </property>
+   <property name="sizeConstraint">
+    <enum>QLayout::SizeConstraint::SetMinimumSize</enum>
+   </property>
+   <item>
+    <widget class="QLabel" name="scrobblingIntro">
+     <property name="text">
+      <string>Keep a record of what you listen to, on Last.fm, ListenBrainz or both.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="lastFmGroup">
+     <property name="title">
+      <string>Last.fm</string>
+     </property>
+     <layout class="QVBoxLayout" name="lastFmLayout">
+      <property name="spacing">
+       <number>8</number>
+      </property>
+      <item>
+       <widget class="QCheckBox" name="lastFmScrobbleCheckBox">
+        <property name="text">
+         <string>Scrobble songs to Last.fm</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <layout class="QHBoxLayout" name="horizontalLayout">
+        <item>
+         <widget class="QCheckBox" name="lastFmRememberCheckBox">
+          <property name="text">
+           <string>Stay logged in?</string>
+          </property>
+          <property name="checked">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="lastFmLoginButton">
+          <property name="text">
+           <string>Log in</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="lastFmLogoutButton">
+          <property name="text">
+           <string>Log out</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <widget class="QLabel" name="lastFmStatusLabel">
+        <property name="text">
+         <string>Not logged in.</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="lastFmSecretsHelp">
+        <property name="text">
+         <string>&lt;p&gt;To log in, MusicHive needs a Last.fm API account of your own:&lt;/p&gt;&lt;ol style="margin-left: 0px; -qt-list-indent: 1;"&gt;&lt;li&gt;Create one at &lt;a href="https://www.last.fm/api/account/create"&gt;last.fm/api/account/create&lt;/a&gt;. Any application name works; the callback URL can stay empty.&lt;/li&gt;&lt;li&gt;Click &lt;b&gt;Go to Secrets File&lt;/b&gt; below and paste the &lt;b&gt;API key&lt;/b&gt; and the &lt;b&gt;shared secret&lt;/b&gt; between the empty quotes after "lastfm_api_key" and "lastfm_api_secret".&lt;/li&gt;&lt;li&gt;Save the file and restart MusicHive, then click &lt;b&gt;Log in&lt;/b&gt;.&lt;/li&gt;&lt;/ol&gt;&lt;p&gt;Keep the secret to yourself: it is not meant to be shared.&lt;/p&gt;</string>
+        </property>
+        <property name="textFormat">
+         <enum>Qt::TextFormat::RichText</enum>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+        <property name="openExternalLinks">
+         <bool>true</bool>
+        </property>
+        <property name="textInteractionFlags">
+         <set>Qt::TextInteractionFlag::LinksAccessibleByMouse|Qt::TextInteractionFlag::TextSelectableByMouse</set>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="lastFmDownloadButton">
+        <property name="text">
+         <string>Download Play Counts from Last.fm</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="lastFmSyncLabel">
+        <property name="text">
+         <string>Puts the play counts of your Last.fm account into MusicHive.</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="listenBrainzGroup">
+     <property name="title">
+      <string>ListenBrainz</string>
+     </property>
+     <layout class="QVBoxLayout" name="listenBrainzLayout">
+      <property name="spacing">
+       <number>8</number>
+      </property>
+      <item>
+       <widget class="QCheckBox" name="listenBrainzSendCheckBox">
+        <property name="text">
+         <string>Send what I listen to ListenBrainz</string>
+        </property>
+        <property name="toolTip">
+         <string>The free and open alternative to Last.fm scrobbling, at listenbrainz.org</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="listenBrainzStatusLabel">
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="listenBrainzHelp">
+        <property name="text">
+         <string>&lt;p&gt;ListenBrainz needs no API account, only your user token: copy it from &lt;a href="https://listenbrainz.org/settings/"&gt;listenbrainz.org/settings&lt;/a&gt;, click &lt;b&gt;Go to Secrets File&lt;/b&gt; below, paste it between the empty quotes after "listenbrainz_token", then save the file and restart MusicHive.&lt;/p&gt;&lt;p&gt;Songs with MusicBrainz IDs (from Picard, or saved by Look Up on MusicBrainz) tell ListenBrainz exactly which recording was played.&lt;/p&gt;</string>
+        </property>
+        <property name="textFormat">
+         <enum>Qt::TextFormat::RichText</enum>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+        <property name="openExternalLinks">
+         <bool>true</bool>
+        </property>
+        <property name="textInteractionFlags">
+         <set>Qt::TextInteractionFlag::LinksAccessibleByMouse|Qt::TextInteractionFlag::TextSelectableByMouse</set>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="listenBrainzDownloadButton">
+        <property name="text">
+         <string>Download Play Counts from ListenBrainz</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="listenBrainzSyncLabel">
+        <property name="text">
+         <string>Puts the play counts of your ListenBrainz account into MusicHive.</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="playerLogGroup">
+     <property name="title">
+      <string>Plays from a Portable Player</string>
+     </property>
+     <layout class="QVBoxLayout" name="playerLogLayout">
+      <property name="spacing">
+       <number>8</number>
+      </property>
+      <item>
+       <widget class="QLabel" name="playerLogLabel">
+        <property name="text">
+         <string>Import the scrobble log an iPod keeps: its plays count in your library and go to Last.fm and ListenBrainz.</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="lastFmImportButton">
+        <property name="text">
+         <string>Import iPod Scrobble Log…</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="lastFmBacklogLabel">
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <layout class="QHBoxLayout" name="lastFmBacklogPerDayRow">
+        <item>
+         <widget class="QLabel" name="lastFmBacklogPerDayLabel">
+          <property name="text">
+           <string>Imported plays sent to Last.fm per day:</string>
+          </property>
+          <property name="toolTip">
+           <string>Last.fm takes only so many plays a day; ListenBrainz gets them all at once</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLineEdit" name="lastFmBacklogPerDay">
+          <property name="maximumSize">
+           <size>
+            <width>80</width>
+            <height>16777215</height>
+           </size>
+          </property>
+          <property name="toolTip">
+           <string>Type a number, or use the Up and Down keys</string>
+          </property>
+          <property name="minimum" stdset="0">
+           <number>1</number>
+          </property>
+          <property name="maximum" stdset="0">
+           <number>2700</number>
+          </property>
+          <property name="value" stdset="0">
+           <number>100</number>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QPushButton" name="lastFmSecretsButton">
+     <property name="toolTip">
+      <string>Opens the file that holds your Last.fm API key and secret and your ListenBrainz token (it is made if it is not there yet)</string>
+     </property>
+     <property name="text">
+      <string>Go to Secrets File…</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="lastFmButtonBox_2">
+     <property name="orientation">
+      <enum>Qt::Orientation::Horizontal</enum>
+     </property>
+     <property name="standardButtons">
+      <set>QDialogButtonBox::StandardButton::Close</set>
+     </property>
+     <property name="centerButtons">
+      <bool>false</bool>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

@@ -18,7 +18,7 @@ from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtWidgets import QApplication, QHeaderView, QTableWidgetItem, QWidget
 
 from src.i18n import tr
-from src.lastfm_dialog import load_dialog
+from src.scrobbling_dialog import load_dialog
 from src.music_library import find_audio_files
 from src.track_metadata import TrackInfo, find_folder_cover, forget_folder_covers
 

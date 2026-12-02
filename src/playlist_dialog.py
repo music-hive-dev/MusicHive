@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QColorDialog, QDialog, QFileDialog, QMessageBox, Q
 from src.auto_playlist import COMPARISONS, LIMIT_ORDERS, LIMIT_UNITS
 from src.header_box import box_colour
 from src.i18n import tr
-from src.lastfm_dialog import load_dialog
+from src.scrobbling_dialog import load_dialog
 from src.number_field import NumberField
 from src.playlist_models import (
     ClickFilter,

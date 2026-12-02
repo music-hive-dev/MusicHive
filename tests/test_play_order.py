@@ -167,9 +167,16 @@ def test_library_row_removed_renumbers(order):
     assert order.upcoming_rows() == [1, 2, 3]
 
 
-def test_removing_the_playing_track_stops(order):
+def test_removing_the_playing_track_moves_on_to_the_next(order):
     order.start_at(2)
     order.library_row_removed(2)
+    assert order.current_row == 2  # what was row 3, renumbered
+    assert order.upcoming_rows() == [2, 3]
+
+
+def test_removing_the_last_playing_track_stops(order):
+    order.start_at(4)
+    order.library_row_removed(4)
     assert order.current_row == -1
 
 

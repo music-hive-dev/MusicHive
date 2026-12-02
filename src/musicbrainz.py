@@ -18,6 +18,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -42,6 +43,11 @@ NUMBER_TAGS = {"tracknumber", "tracktotal", "discnumber", "disctotal"}
 # Changed without asking when they differ; titles and artists only when missing,
 # as MusicBrainz's way of writing them (such as curly apostrophes) is a matter of taste.
 TICKED_WHEN_DIFFERENT = {"album", "albumartist", "date", *NUMBER_TAGS}
+# The IDs a lookup can save into the files (as Picard names them). The album's go
+# to every song, the track's only to songs matched to a track.
+ALBUM_ID_TAGS = ("musicbrainzalbumid", "musicbrainzreleasegroupid", "musicbrainzalbumartistid")
+TRACK_ID_TAGS = ("musicbrainztrackid", "musicbrainzreleasetrackid", "musicbrainzartistid")
+ID_TAGS = (*ALBUM_ID_TAGS, *TRACK_ID_TAGS)
 
 
 class MusicBrainzError(Exception):
@@ -110,6 +116,12 @@ def _credit(credits: list | None) -> str:
     ).strip()
 
 
+def _credit_ids(credits: list | None) -> str:
+    """The IDs of the artists in a credit, as a tag value ("id; id")."""
+    ids = [(part.get("artist") or {}).get("id", "") for part in credits or []]
+    return "; ".join(dict.fromkeys(i for i in ids if i))
+
+
 def plain(text: str) -> str:
     """Text with case, accents, "&" and punctuation taken out, for comparing."""
     text = unicodedata.normalize("NFKD", text)
@@ -154,6 +166,9 @@ class Track:
     title: str
     artist: str
     length_ms: int | None
+    recording_id: str = ""
+    track_id: str = ""  # this track of this release
+    artist_ids: str = ""  # "id; id"
 
 
 @dataclass
@@ -165,6 +180,53 @@ class Release:
     first_date: str  # when the album first came out
     discs: dict[int, int]  # disc number -> how many tracks it has
     tracks: list[Track] = field(default_factory=list)
+    release_group_id: str = ""
+    artist_ids: str = ""  # "id; id"
+
+
+def _candidate(entry: dict) -> Candidate:
+    """A release as a search, or a lookup of the release itself, describes it."""
+    media = entry.get("media") or []
+    formats: dict[str, int] = {}
+    for medium in media:
+        name = medium.get("format") or ""
+        if name:
+            formats[name] = formats.get(name, 0) + 1
+    return Candidate(
+        mbid=entry.get("id", ""),
+        title=entry.get("title", ""),
+        artist=_credit(entry.get("artist-credit")),
+        date=entry.get("date", "") or "",
+        country=entry.get("country", "") or "",
+        track_count=int(
+            entry.get("track-count")
+            or sum(int(m.get("track-count") or len(m.get("tracks") or [])) for m in media)
+        ),
+        formats=" + ".join(f"{n}×{name}" if n > 1 else name for name, n in formats.items()),
+        status=entry.get("status", "") or "",
+        score=int(entry.get("score") or 0),
+    )
+
+
+def known_release(songs: list) -> str:
+    """The release most of an album's songs already name (the MusicBrainz album ID
+    that Picard or an earlier lookup saved); "" if fewer than half name one."""
+    ids = Counter(song.ids.get("musicbrainzalbumid", "").strip().lower() for song in songs)
+    ids.pop("", None)
+    if not ids:
+        return ""
+    mbid, count = ids.most_common(1)[0]
+    return mbid if count * 2 >= len(songs) else ""
+
+
+def find_release(mbid: str, cancel: threading.Event | None = None) -> Candidate | None:
+    """The release with this ID, described as a search would. None if cancelled, or
+    if MusicBrainz does not know it (any more)."""
+    try:
+        answer = _get(f"release/{mbid}", {"inc": "artist-credits media"}, cancel)
+    except MusicBrainzError:
+        return None
+    return _candidate(answer) if answer and answer.get("id") else None
 
 
 def search_releases(
@@ -184,23 +246,7 @@ def search_releases(
         return None
     candidates = []
     for entry in answer.get("releases", []):
-        media = entry.get("media") or []
-        formats: dict[str, int] = {}
-        for medium in media:
-            name = medium.get("format") or ""
-            if name:
-                formats[name] = formats.get(name, 0) + 1
-        candidate = Candidate(
-            mbid=entry.get("id", ""),
-            title=entry.get("title", ""),
-            artist=_credit(entry.get("artist-credit")),
-            date=entry.get("date", "") or "",
-            country=entry.get("country", "") or "",
-            track_count=int(entry.get("track-count") or sum(m.get("track-count", 0) for m in media)),
-            formats=" + ".join(f"{n}×{name}" if n > 1 else name for name, n in formats.items()),
-            status=entry.get("status", "") or "",
-            score=int(entry.get("score") or 0),
-        )
+        candidate = _candidate(entry)
         rank = float(candidate.score)
         if candidate.track_count == song_count:
             rank += 25
@@ -229,6 +275,8 @@ def fetch_release(mbid: str, cancel: threading.Event | None = None) -> Release |
         date=answer.get("date", "") or "",
         first_date=group.get("first-release-date", "") or "",
         discs={},
+        release_group_id=group.get("id", "") or "",
+        artist_ids=_credit_ids(answer.get("artist-credit")),
     )
     for medium in answer.get("media") or []:
         disc = int(medium.get("position") or 1)
@@ -245,6 +293,11 @@ def fetch_release(mbid: str, cancel: threading.Event | None = None) -> Release |
                     or _credit((track.get("recording") or {}).get("artist-credit"))
                     or release.artist,
                     length_ms=track.get("length") or (track.get("recording") or {}).get("length"),
+                    recording_id=(track.get("recording") or {}).get("id", "") or "",
+                    track_id=track.get("id", "") or "",
+                    artist_ids=_credit_ids(track.get("artist-credit"))
+                    or _credit_ids((track.get("recording") or {}).get("artist-credit"))
+                    or release.artist_ids,
                 )
             )
     return release
@@ -342,6 +395,38 @@ def propose(
             ticked = not current or tag in TICKED_WHEN_DIFFERENT
             changes.append(Change(song.path, tag, current, value, ticked))
     return changes, len(songs) - len(matched)
+
+
+def propose_ids(songs: list, release: Release) -> dict[Path, dict[str, str]]:
+    """The MusicBrainz IDs the release would save into the songs, where they differ
+    from what the songs have: {path: {tag: ID}}."""
+    matched = match_tracks(songs, release)
+    album = {
+        "musicbrainzalbumid": release.mbid,
+        "musicbrainzreleasegroupid": release.release_group_id,
+        "musicbrainzalbumartistid": release.artist_ids,
+    }
+    proposed: dict[Path, dict[str, str]] = {}
+    for song in songs:
+        new = dict(album)
+        track = matched.get(song.path)
+        if track is not None:
+            new["musicbrainztrackid"] = track.recording_id
+            new["musicbrainzreleasetrackid"] = track.track_id
+            new["musicbrainzartistid"] = track.artist_ids
+        changed = {
+            tag: value
+            for tag, value in new.items()
+            if value and _id_set(value) != _id_set(song.ids.get(tag, ""))
+        }
+        if changed:
+            proposed[song.path] = changed
+    return proposed
+
+
+def _id_set(text: str) -> list[str]:
+    """An ID tag's IDs, for comparing: order and case do not matter."""
+    return sorted(part.strip().lower() for part in text.split(";") if part.strip())
 
 
 # ----- names in Latin letters (the tag editor's Localised tab) -----
