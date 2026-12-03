@@ -825,9 +825,11 @@ class TrackDelegate(QStyledItemDelegate):
     MARKER_SIZE = 16
 
     def __init__(
-        self, parent: QObject | None = None, placeholder: str = PLACEHOLDER_ICON
+        self, parent: QObject | None = None, placeholder: str = PLACEHOLDER_ICON,
+        round_covers: bool = False,
     ) -> None:
         super().__init__(parent)
+        self._round_covers = round_covers  # circles, for artists
         # Icons from assets/, in the colours of dark or light mode.
         self._placeholder = QIcon(str(theme.asset_path(placeholder)))
         self._stop_icon = QIcon(str(theme.asset_path(STOP_AFTER_ICON)))
@@ -875,11 +877,17 @@ class TrackDelegate(QStyledItemDelegate):
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         if isinstance(cover, QImage):
             rounded = QPainterPath()
-            rounded.addRoundedRect(QRectF(cover_rect), self.COVER_RADIUS, self.COVER_RADIUS)
+            source = cover.rect()
+            if self._round_covers:
+                rounded.addEllipse(QRectF(cover_rect))
+                side = min(cover.width(), cover.height())  # the middle of it, not squashed
+                source = QRect((cover.width() - side) // 2, (cover.height() - side) // 2, side, side)
+            else:
+                rounded.addRoundedRect(QRectF(cover_rect), self.COVER_RADIUS, self.COVER_RADIUS)
             painter.save()
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.setClipPath(rounded, Qt.ClipOperation.IntersectClip)
-            painter.drawImage(cover_rect, cover)
+            painter.drawImage(cover_rect, cover, source)
             painter.restore()
         elif not self._placeholder.isNull():
             self._placeholder.paint(

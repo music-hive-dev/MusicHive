@@ -27,8 +27,8 @@ SEED_ARTISTS = 3  # of those, the artists it asks Last.fm about
 CLOSEST_ARTISTS = 6  # of the similar artists the library has, it picks among these
 SERVER_ARTISTS = 4  # similar artists it looks for on the server
 NOTHING_FOUND_WAIT_MS = 60_000  # after a fruitless look, it waits this long to try again
-SUGGEST_LIBRARY = 8  # suggestions from the library, at most
-SUGGEST_SERVER = 4  # suggestions from the Subsonic server or a service behind it
+SUGGEST_LIBRARY = 10  # suggestions from the library, at most
+SUGGEST_SERVER = 5  # suggestions from the Subsonic server or a service behind it
 
 
 @dataclass(frozen=True)

@@ -135,6 +135,16 @@
         </property>
        </widget>
       </item>
+      <item>
+       <widget class="QCheckBox" name="autoTagEverything">
+        <property name="text">
+         <string>Everything else (from MusicBrainz)</string>
+        </property>
+        <property name="toolTip">
+         <string>Composers, lyricists, producers, musicians, ISRC, language, original date and more. Songs with a MusicBrainz album ID also get what belongs to their edition, such as label, catalogue number, barcode and country. Other songs must match by artist, album and title.</string>
+        </property>
+       </widget>
+      </item>
      </layout>
     </widget>
    </item>

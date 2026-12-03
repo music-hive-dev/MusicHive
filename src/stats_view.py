@@ -546,7 +546,8 @@ class StatsTab(QObject):
                 continue  # its file is gone from the library
             plays.append(Play(
                 played_at, info.artist, info.album_artist, info.album, info.title,
-                row, (info.duration_ms or 0) / 1000, bool(time_known),
+                row, (info.duration_ms or 0) / 1000, time_known=bool(time_known),
+                artist_id=info.artist_id, artist_note=info.artist_note,
             ))
         plays.extend(
             Play(played_at, artist, "", album, title, time_known=bool(time_known))
@@ -624,11 +625,11 @@ class StatsTab(QObject):
     def artist_updated(self, name: str) -> None:
         """An artist's picture arrived from the internet: show it if they are in the chart."""
         key = name.casefold()
-        if any(ranked.name.casefold() == key for ranked in self._top_artists):
+        if any(ranked.identity.casefold() == key for ranked in self._top_artists):
             self._show_artists()
 
     def artist_cover(self, ranked: Ranked) -> QImage | None:
-        return self.artist_picture(ranked.name) or self.cover(ranked)
+        return self.artist_picture(ranked.identity) or self.cover(ranked)
 
     def cover(self, ranked: Ranked) -> QImage | None:
         """The cover of the entry's most played song in the library."""

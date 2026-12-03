@@ -1,7 +1,7 @@
 """Auto-Tag (Tools menu): looking up tags for many songs at once.
 
 What is looked up is ticked in one window: genres, mood, BPM and key, year,
-publisher, names in Latin letters and lyrics. Apart from genres (which can be
+publisher, names in Latin letters, everything else MusicBrainz knows, and lyrics. Apart from genres (which can be
 added to or replace a song's own) and lyrics (which have their own options),
 only tags a song does not have yet are filled in. Nothing is written here: the
 results go back to the main window, which saves them.
@@ -21,11 +21,20 @@ from src.i18n import tr
 from src.scrobbling_dialog import load_dialog
 from src.musicbrainz import (
     MusicBrainzError,
+    UnknownRelease,
     find_label,
     find_latin_names,
     find_year,
     is_latin,
     plain,
+)
+from src.musicbrainz_tags import (
+    everything,
+    fetch_tagged_release,
+    find_tagged_releases,
+    first_id,
+    missing_tags,
+    track_of,
 )
 from src.online_search import (
     LYRICS_PREFERENCE_KEY,
@@ -53,6 +62,7 @@ MOOD_KEY = "genres/autoTagMood"
 YEAR_KEY = "autoTag/year"
 PUBLISHER_KEY = "autoTag/publisher"
 LATIN_KEY = "autoTag/latin"
+EVERYTHING_KEY = "autoTag/everything"
 LYRICS_KEY = "autoTag/lyrics"
 ADD, REPLACE = 0, 1  # the entries of autoTagMode, in order
 
@@ -69,6 +79,7 @@ class AutoTagSong:
     album: str
     also: tuple[str, str, str] | None = None  # the same names written another way: (artist, title, album)
     album_artist: str = ""
+    duration_ms: int = 0
 
 
 @dataclass
@@ -89,12 +100,16 @@ class AutoTagOptions:
     year: bool = False
     publisher: bool = False
     latin: bool = False
+    everything: bool = False  # all else MusicBrainz knows
     lyrics: LyricsOptions | None = None
 
     @property
     def tags(self) -> bool:
         """Whether anything but lyrics is looked up."""
-        return self.genres or self.mood or self.tempo or self.year or self.publisher or self.latin
+        return (
+            self.genres or self.mood or self.tempo or self.year or self.publisher or self.latin
+            or self.everything
+        )
 
 
 def ask_auto_tag(
@@ -113,6 +128,7 @@ def ask_auto_tag(
         YEAR_KEY: (d.autoTagYear, False),
         PUBLISHER_KEY: (d.autoTagPublisher, False),
         LATIN_KEY: (d.autoTagLatin, False),
+        EVERYTHING_KEY: (d.autoTagEverything, False),
         LYRICS_KEY: (d.autoTagLyrics, False),
     }
     for key, (box, default) in boxes.items():
@@ -171,6 +187,7 @@ def ask_auto_tag(
         year=d.autoTagYear.isChecked(),
         publisher=d.autoTagPublisher.isChecked(),
         latin=d.autoTagLatin.isChecked(),
+        everything=d.autoTagEverything.isChecked(),
         lyrics=lyrics,
     )
     d.deleteLater()
@@ -201,6 +218,7 @@ def remembered_options(settings, can_find_tempo: bool) -> AutoTagOptions:
         year=ticked(YEAR_KEY),
         publisher=ticked(PUBLISHER_KEY),
         latin=ticked(LATIN_KEY),
+        everything=ticked(EVERYTHING_KEY),
         lyrics=lyrics,
     )
 
@@ -364,6 +382,36 @@ class AutoTagTask(QRunnable):
                 found["titlelatin"] = latin
         return found
 
+    def _everything(self, song: AutoTagSong, tags: dict[str, str]) -> dict[str, str]:
+        """All else MusicBrainz knows (see musicbrainz_tags.py)."""
+        tags = {**tags, "title": tags.get("title", "") or song.title}
+        mbid = first_id(tags.get("musicbrainzalbumid", ""))
+        if mbid:
+            def by_id():
+                try:
+                    return fetch_tagged_release(mbid, self._cancel) or False
+                except UnknownRelease:  # deleted there since
+                    return False
+
+            release = self._once(("release", mbid), by_id)
+            track = track_of(release, tags, song.artist, song.duration_ms) if release else None
+            if track is not None:
+                return missing_tags(everything(release, track, True), tags)
+            if release:
+                return {}  # the album is known, but not which of its songs this is
+        owner = self._owner(song)
+        if not song.album or not owner or self._cancel.is_set():
+            return {}
+        releases = self._once(
+            ("releases", plain(owner), plain(song.album)),
+            lambda: find_tagged_releases(owner, song.album, self._cancel),
+        )
+        for release in releases or []:
+            track = track_of(release, tags, song.artist, song.duration_ms)
+            if track is not None:
+                return missing_tags(everything(release, track, False), tags)
+        return {}
+
     # ----- the songs -----
 
     def run(self) -> None:
@@ -379,6 +427,7 @@ class AutoTagTask(QRunnable):
                 ("year", options.year, self._year),
                 ("publisher", options.publisher, self._publisher),
                 ("latin", options.latin, self._latin),
+                ("everything", options.everything, self._everything),  # last: fills what is left
             ) if wanted
         }
         genres_wanted = options.genres
@@ -410,7 +459,8 @@ class AutoTagTask(QRunnable):
                     if self._cancel.is_set():
                         break
                     try:
-                        extra.update(lookup(song, tags))
+                        for tag, value in lookup(song, tags).items():
+                            extra.setdefault(tag, value)
                     except (MusicBrainzError, WebApiError) as problem:
                         problems.append(str(problem))
                         del others[name]

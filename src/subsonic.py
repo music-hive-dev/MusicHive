@@ -64,6 +64,10 @@ DOWNLOAD_TIMEOUT = 600  # a server may take minutes to fetch a song or an album 
 CHUNK = 256 * 1024
 SEARCH_SONGS = 40
 SEARCH_ALBUMS = 20
+SEARCH_ARTISTS = 10
+LISTED_ALBUMS = 50  # in each list of the start page
+TOP_SONGS = 10
+SIMILAR_ARTISTS = 12
 DEFAULT_TEMPLATE = "<albumartist>/<album>/<trackno> - <title> - <artist>"  # Organise Files' own
 GUEST_DOWNLOAD_TAG = "guestdownload"  # "true" on songs a party guest asked for
 LEVEL_KEY = "subsonic/levelImported"  # measure imported songs for Level Volume
@@ -187,6 +191,7 @@ class SubsonicSong:
     duration_s: int
     cover: str  # an id for getCoverArt, or ""
     suffix: str  # "flac", "mp3"… as the server says ("" if it doesn't)
+    artist_id: str = ""
 
     @property
     def provider(self) -> str:
@@ -206,6 +211,7 @@ class SubsonicAlbum:
     year: str
     song_count: int
     cover: str
+    artist_id: str = ""
 
     @property
     def provider(self) -> str:
@@ -214,6 +220,33 @@ class SubsonicAlbum:
     @property
     def external(self) -> bool:
         return bool(self.provider)
+
+
+@dataclass
+class SubsonicArtist:
+    id: str  # "" if only the name is known
+    name: str
+    album_count: int = 0
+    cover: str = ""
+    mbid: str = ""  # its MusicBrainz ID, if the server says
+
+    @property
+    def provider(self) -> str:
+        return provider_of(self.id)
+
+    @property
+    def external(self) -> bool:
+        return bool(self.provider)
+
+
+def _artist(entry: dict) -> SubsonicArtist:
+    return SubsonicArtist(
+        id=str(entry.get("id", "")),
+        name=str(entry.get("name") or ""),
+        album_count=int(entry.get("albumCount") or 0),
+        cover=str(entry.get("coverArt") or ""),
+        mbid=str(entry.get("musicBrainzId") or ""),
+    )
 
 
 def _song(entry: dict) -> SubsonicSong:
@@ -229,6 +262,7 @@ def _song(entry: dict) -> SubsonicSong:
         duration_s=int(entry.get("duration") or 0),
         cover=str(entry.get("coverArt") or ""),
         suffix=str(entry.get("suffix") or "").lower(),
+        artist_id=str(entry.get("artistId") or ""),
     )
 
 
@@ -240,6 +274,7 @@ def _album(entry: dict) -> SubsonicAlbum:
         year=str(entry.get("year") or ""),
         song_count=int(entry.get("songCount") or 0),
         cover=str(entry.get("coverArt") or ""),
+        artist_id=str(entry.get("artistId") or ""),
     )
 
 
@@ -305,6 +340,105 @@ class SubsonicClient:
     def album_songs(self, album_id: str) -> list[SubsonicSong]:
         album = self._call("getAlbum", id=album_id).get("album") or {}
         return [_song(entry) for entry in album.get("song") or [] if entry.get("id")]
+
+    def search_everything(
+        self, text: str, also: list[str] | None = None
+    ) -> tuple[list[SubsonicArtist], list[SubsonicAlbum], list[SubsonicSong]]:
+        """Artists, albums and songs for `text`, and for each of `also` (the same names
+        written another way, as the library knows them): each of them once."""
+        artists: dict[str, SubsonicArtist] = {}
+        albums: dict[str, SubsonicAlbum] = {}
+        songs: dict[str, SubsonicSong] = {}
+        for words in dict.fromkeys([text, *(other for other in also or [] if other.strip())]):
+            found = self._call(
+                "search3", query=words, songCount=SEARCH_SONGS, albumCount=SEARCH_ALBUMS,
+                artistCount=SEARCH_ARTISTS,
+            ).get("searchResult3") or {}
+            for kind, make, kept in (
+                ("artist", _artist, artists), ("album", _album, albums), ("song", _song, songs)
+            ):
+                for entry in found.get(kind) or []:
+                    if entry.get("id"):
+                        kept.setdefault(str(entry["id"]), make(entry))
+        return list(artists.values()), list(albums.values()), list(songs.values())
+
+    def album_list(self, kind: str) -> list[SubsonicAlbum]:
+        """The server's "newest", "recent" (played lately), "frequent" (played most)
+        or "random" albums."""
+        answer = self._call("getAlbumList2", type=kind, size=LISTED_ALBUMS)
+        found = (answer.get("albumList2") or {}).get("album") or []
+        return [_album(entry) for entry in found if entry.get("id")]
+
+    def artists(self) -> list[SubsonicArtist]:
+        """Every artist the server has itself, in its order."""
+        letters = (self._call("getArtists").get("artists") or {}).get("index") or []
+        return [
+            _artist(entry) for letter in letters for entry in letter.get("artist") or []
+            if entry.get("id")
+        ]
+
+    def start_page(self) -> tuple[dict[str, list[SubsonicAlbum]], list[SubsonicArtist]]:
+        """The album lists by kind, and all artists. A list the server can't make is
+        left empty; only if it answers nothing at all is that an error."""
+        artists = self.artists()
+        lists: dict[str, list[SubsonicAlbum]] = {}
+        for kind in ("newest", "recent", "frequent", "random"):
+            try:
+                lists[kind] = self.album_list(kind)
+            except SubsonicError:
+                lists[kind] = []
+        return lists, artists
+
+    def artist_named(self, name: str) -> SubsonicArtist:
+        """The artist of this name, the server's own before a streaming service's."""
+        found, _albums, _songs = self.search_everything(name)
+        for same in (lambda a: track_key(a.name, "") == track_key(name, ""),
+                     lambda a: artist_key(a.name) == artist_key(name)):
+            named = [artist for artist in found if same(artist)]
+            if named:
+                return min(named, key=lambda artist: artist.external)
+        raise SubsonicError(tr("The server has no artist called {name}").format(name=name))
+
+    def artist_page(
+        self, artist_id: str, name: str
+    ) -> tuple[SubsonicArtist, list[SubsonicAlbum], list[SubsonicSong]]:
+        """An artist with the albums, newest first, and the most popular songs."""
+        if not artist_id:
+            artist_id = self.artist_named(name).id
+        entry = self._call("getArtist", id=artist_id).get("artist") or {}
+        artist = _artist(entry)
+        artist.id, artist.name = artist.id or artist_id, artist.name or name
+        albums = [_album(album) for album in entry.get("album") or [] if album.get("id")]
+        if not albums:  # some servers leave them out: what a search finds by the artist
+            _artists, found, _songs = self.search_everything(artist.name)
+            wanted = artist_key(artist.name)
+            albums = [
+                album for album in found
+                if (album.artist_id and album.artist_id == artist.id) or artist_key(album.artist) == wanted
+            ]
+        albums.sort(key=lambda album: album.year, reverse=True)
+        try:  # needs Last.fm on the server, and not every server has it
+            answer = self._call("getTopSongs", artist=artist.name, count=TOP_SONGS)
+            top = (answer.get("topSongs") or {}).get("song") or []
+        except SubsonicError:
+            top = []
+        return artist, albums, [_song(song) for song in top if song.get("id")]
+
+    def similar_artists(self, artist_id: str) -> list[SubsonicArtist]:
+        answer = self._call("getArtistInfo2", id=artist_id, count=SIMILAR_ARTISTS)
+        found = (answer.get("artistInfo2") or {}).get("similarArtist") or []
+        return [_artist(entry) for entry in found if entry.get("id") and entry.get("name")]
+
+    def album_page(
+        self, album_id: str, known: SubsonicAlbum
+    ) -> tuple[SubsonicAlbum, list[SubsonicSong]]:
+        """An album and its songs; what the answer leaves out is taken from `known`."""
+        entry = self._call("getAlbum", id=album_id).get("album") or {}
+        album = _album(entry)
+        for name in ("id", "name", "artist", "year", "cover", "artist_id"):
+            if not getattr(album, name):
+                setattr(album, name, getattr(known, name))
+        return album, [_song(song) for song in entry.get("song") or [] if song.get("id")]
 
     def cover(self, cover_id: str, size: int) -> bytes | None:
         try:
@@ -506,8 +640,7 @@ def import_song(
 
 
 class _Signals(QObject):
-    searched = Signal(int, object, object, str)  # request, songs, albums, error
-    album_listed = Signal(int, object, str)  # request, songs, error
+    answered = Signal(int, object, str)  # request, result, error
     cover_ready = Signal(str, object)  # cover id, bytes or None
     tested = Signal(str, str)  # what the server is, error
     job_done = Signal(int, object, str)  # job, result, error
@@ -526,8 +659,7 @@ class SubsonicService(QObject):
     """Searches, covers, server downloads and imports, on background threads.
     Each result comes back as a signal on the main thread."""
 
-    searched = Signal(int, object, object, str)
-    album_listed = Signal(int, object, str)
+    answered = Signal(int, object, str)
     cover_ready = Signal(str, object)
     tested = Signal(str, str)
     job_done = Signal(int, object, str)
@@ -537,7 +669,7 @@ class SubsonicService(QObject):
         self._settings = settings
         self.client = SubsonicClient(load_config(settings))
         self._signals = _Signals()
-        for name in ("searched", "album_listed", "cover_ready", "tested", "job_done"):
+        for name in ("answered", "cover_ready", "tested", "job_done"):
             getattr(self._signals, name).connect(getattr(self, name))
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(4)
@@ -584,42 +716,23 @@ class SubsonicService(QObject):
 
         self._pool.start(_Task(work))
 
-    def search(self, text: str, also: list[str] | None = None) -> int:
-        """Search the server for `text`, and for each of `also` (the same names
-        written another way, as the library knows them): one list, each song once."""
-        self._request += 1
-        request, client = self._request, self.client
-        others = [other for other in (also or []) if other.strip() and other != text]
-
-        def work() -> None:
-            try:
-                songs, albums = client.search(text)
-                seen_songs = {song.id for song in songs}
-                seen_albums = {album.id for album in albums}
-                for other in others:
-                    more_songs, more_albums = client.search(other)
-                    songs += [s for s in more_songs if s.id not in seen_songs]
-                    albums += [a for a in more_albums if a.id not in seen_albums]
-                    seen_songs.update(s.id for s in more_songs)
-                    seen_albums.update(a.id for a in more_albums)
-                self._signals.searched.emit(request, songs, albums, "")
-            except SubsonicError as error:
-                self._signals.searched.emit(request, [], [], str(error))
-
-        self._pool.start(_Task(work))
-        return request
-
-    def list_album(self, album_id: str) -> int:
+    def ask(self, work: Callable[[SubsonicClient], object]) -> int:
+        """Run work(client) in the background. Its result comes back with `answered`,
+        under the number returned here."""
         self._request += 1
         request, client = self._request, self.client
 
-        def work() -> None:
+        def run() -> None:
             try:
-                self._signals.album_listed.emit(request, client.album_songs(album_id), "")
-            except SubsonicError as error:
-                self._signals.album_listed.emit(request, [], str(error))
+                result, error = work(client), ""
+            except SubsonicError as problem:
+                result, error = None, str(problem)
+            except Exception as problem:  # an answer unlike any expected
+                print(f"MusicHive: odd answer from the Subsonic server: {problem!r}")
+                result, error = None, tr("The server sent something unexpected.")
+            self._signals.answered.emit(request, result, error)
 
-        self._pool.start(_Task(work))
+        self._pool.start(_Task(run))
         return request
 
     def fetch_cover(self, cover_id: str, size: int) -> None:

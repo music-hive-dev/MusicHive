@@ -27,6 +27,7 @@ class TrackGroup:
     subtitle: str = ""  # the second line in the side list
     artist: str = ""  # albums only
     year: str = ""  # albums only
+    artist_id: str = ""  # artists that share their name only (see same_name.py)
 
 
 def songs_text(count: int) -> str:
@@ -92,7 +93,39 @@ def group_by_name(
 
 def _album_key(info: TrackInfo, folder: Path) -> str:
     owner = info.album_artist.casefold() or str(folder)
+    if info.album_artist and info.album_artist_id:
+        owner += f"\n{info.album_artist_id}"
     return f"{info.album.casefold()}\n{owner}"
+
+
+def _artist_of(kind: str, info: TrackInfo) -> tuple[str, str, str]:
+    """(name, ID, note) of the artist a song is listed under; the last two are only
+    set for artists that share their name (see same_name.py)."""
+    if kind == "album_artist" and info.album_artist:
+        return info.album_artist, info.album_artist_id, info.album_artist_note
+    return info.artist, info.artist_id, info.artist_note
+
+
+def _artist_key(kind: str, info: TrackInfo) -> str:
+    name, artist_id, _note = _artist_of(kind, info)
+    return f"{name.casefold()}\n{artist_id}" if name and artist_id else name.casefold()
+
+
+def group_by_artist(kind: str, infos: Sequence[TrackInfo]) -> list[TrackGroup]:
+    """One group per artist: as group_by_name, with artists of the same name apart."""
+    rows_by_key: dict[str, list[int]] = {}
+    for row, info in enumerate(infos):
+        key = _artist_key(kind, info)
+        if key:
+            rows_by_key.setdefault(key, []).append(row)
+    groups = []
+    for key, rows in rows_by_key.items():
+        name, artist_id, note = _artist_of(kind, infos[rows[0]])
+        rows.sort(key=lambda row: _browse_order(infos[row]))
+        subtitle = " · ".join(part for part in (note, songs_text(len(rows))) if part)
+        groups.append(TrackGroup(key, name, rows, subtitle=subtitle, artist_id=artist_id))
+    groups.sort(key=lambda group: (sort_text(group.name), group.subtitle))
+    return groups
 
 
 def group_by_album(infos: Sequence[TrackInfo], folders: Sequence[Path]) -> list[TrackGroup]:
@@ -158,6 +191,8 @@ GROUPERS: dict[str, Callable[[Sequence[TrackInfo], Sequence[Path]], list[TrackGr
     "album": group_by_album,
     **{kind: _grouper(names_of) for kind, names_of in _NAMES_OF.items()},
     "main_genre": group_by_main_genre,
+    "artist": lambda infos, _folders: group_by_artist("artist", infos),
+    "album_artist": lambda infos, _folders: group_by_artist("album_artist", infos),
 }
 
 
@@ -165,6 +200,8 @@ def group_key(kind: str, info: TrackInfo, folder: Path) -> str:
     """The key of the group a song is in ("" if none). With several genres, the first."""
     if kind == "album":
         return _album_key(info, folder) if info.album else ""
+    if kind in ("artist", "album_artist"):
+        return _artist_key(kind, info)
     names = [name for name in _NAMES_OF[kind](info) if name]
     return names[0].casefold() if names else ""
 

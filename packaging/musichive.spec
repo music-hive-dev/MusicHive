@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.16.0
+Version:        1.17.0
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,14 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Thu Dec 03 2026 MusicHive - 1.17.0-1
+- The Subsonic tab has pages: click an artist or album anywhere in it to open theirs, with Back and Browse. The start page shows albums added lately, played lately, played most and picked at random, and your artists; an artist's page has the newest albums, popular songs, similar artists and a description
+- The Suggestions tab shows covers side by side. Click a song or album to choose it (Ctrl+click for several), or an artist's name to see the artist
+- On this day: Suggestions starts with the albums in your library that were released on today's date in earlier years
+- Artist descriptions come from Wikipedia where Last.fm has none, in Suggestions and in the Artists tab
+- Two artists with the same name are listed apart, each with its own songs, picture and text, if the files hold their MusicBrainz IDs
+- Auto-Tag, Everything else: fills in all other tags MusicBrainz knows, where a song has none yet, such as composers, lyricists, producers, musicians, ISRC and language. Songs with a MusicBrainz album ID also get the label, catalogue number, barcode and country of their edition
+- Artists without a picture show one of their covers, and artist pictures are round
 * Wed Dec 02 2026 MusicHive - 1.16.0-1
 - Year in Review (the Statistics tab): look back at a year of music, with its artist, album and song, the artist of each month, plays by month, your busiest day, longest streak, favourite hour and the song you had on repeat. With enough history it also compares with the year before and lists the artists you played for the first time
 - Save as Image makes an upright picture of the whole year in the shape of a phone screen, ready to share

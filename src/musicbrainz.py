@@ -58,6 +58,10 @@ _turn_lock = threading.Lock()
 _last_request = 0.0
 
 
+class UnknownRelease(MusicBrainzError):
+    """MusicBrainz has nothing under that ID (any more)."""
+
+
 def _wait_turn(cancel: threading.Event | None) -> bool:
     """Wait until another request may be sent. False if cancelled meanwhile."""
     global _last_request
@@ -97,7 +101,7 @@ def _get(path: str, params: dict[str, str], cancel: threading.Event | None = Non
             if error.code in (429, 503):
                 raise MusicBrainzError(tr("MusicBrainz is busy; try again later")) from error
             if error.code == 404:
-                raise MusicBrainzError(tr("MusicBrainz does not know that release")) from error
+                raise UnknownRelease(tr("MusicBrainz does not know that release")) from error
             raise MusicBrainzError(f"HTTP {error.code} {error.reason}") from error
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             raise MusicBrainzError(tr("Cannot reach MusicBrainz: {problem}. Try again in a moment.").format(
@@ -260,6 +264,19 @@ def search_releases(
         candidates.append(candidate)
     candidates.sort(key=lambda c: -c.rank)
     return candidates
+
+
+def fetch_deezer_artist(mbid: str, cancel: threading.Event | None = None) -> str:
+    """An artist's number on Deezer, by the link MusicBrainz has to it; "" if none."""
+    answer = _get(f"artist/{mbid}", {"inc": "url-rels"}, cancel) or {}
+    for relation in answer.get("relations") or []:
+        match = re.match(
+            r"https?://(?:www\.)?deezer\.com/(?:\w\w/)?artist/(\d+)",
+            (relation.get("url") or {}).get("resource") or "",
+        )
+        if match:
+            return match.group(1)
+    return ""
 
 
 def fetch_release(mbid: str, cancel: threading.Event | None = None) -> Release | None:

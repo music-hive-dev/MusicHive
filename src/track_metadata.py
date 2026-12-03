@@ -105,6 +105,7 @@ _VORBIS_NAMES = {
     "musicbrainzreleasegroupid": "MUSICBRAINZ_RELEASEGROUPID",
     "musicbrainzartistid": "MUSICBRAINZ_ARTISTID",
     "musicbrainzalbumartistid": "MUSICBRAINZ_ALBUMARTISTID",
+    "musicbrainzworkid": "MUSICBRAINZ_WORKID",
 }
 # MusicBrainz IDs in ID3 tags, written as MusicBrainz Picard does, so that it and
 # other players understand them: the recording's in a UFID frame, the rest in
@@ -116,6 +117,7 @@ _ID3_TXXX_NAMES = {
     "musicbrainzreleasegroupid": "MusicBrainz Release Group Id",
     "musicbrainzartistid": "MusicBrainz Artist Id",
     "musicbrainzalbumartistid": "MusicBrainz Album Artist Id",
+    "musicbrainzworkid": "MusicBrainz Work Id",
 }
 # Free text: a ";" in these does not separate values.
 _SINGLE_VALUE_TAGS = {"comment", "lyrics"}
@@ -166,6 +168,12 @@ class TrackInfo:
     rating: int = 0  # stars, from 0 to 5
     # Text tags: all of them during a scan (read_all_tags), later only those with a column.
     tags: dict[str, str] = field(default_factory=dict)
+    # Only for artists that share their name with another (same_name.py): their
+    # MusicBrainz ID, and a genre that tells them apart. Worked out, never saved.
+    artist_id: str = ""
+    album_artist_id: str = ""
+    artist_note: str = ""
+    album_artist_note: str = ""
 
     @property
     def subtitle(self) -> str:

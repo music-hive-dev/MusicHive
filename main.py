@@ -249,6 +249,9 @@ from src.subsonic import (
     save_password,
 )
 from src.subsonic_view import SubsonicPartySource, SubsonicTab
+from src.same_name import ID_TAGS, identity
+from src.same_name import mark as mark_shared_names
+from src.on_this_day import DATE_TAGS, albums_on
 from src.suggestions_view import SuggestionsTab
 from src.letter_bar import LetterBar
 from src.sleep_timer import DEFAULT_FADE_SECONDS, FADE_KEY, SleepTimer
@@ -1384,6 +1387,7 @@ class MusicHive:
         # first needed, forgotten when the library or its tags change.
         self._latin_tags: dict[str, dict[str, str]] | None = None
         self._latin_artists: dict[str, str] | None = None
+        self._artist_ids: dict[str, str] = {}  # by name, for names of a single artist
         self._latin_pairs: list[tuple[str, str, str, str]] | None = None
         self.song_search_timer = QTimer(w)
         self.song_search_timer.setSingleShot(True)
@@ -1399,6 +1403,8 @@ class MusicHive:
         # The Artists and Albums tabs: the filter bar picks an artist or album.
         self.artist_info = ArtistInfoService(LASTFM_API_KEY, library_db.data_dir() / "artists", w)
         self.artist_info.other_name = self.other_artist_name  # its name written another way
+        self.artist_info.artist_id = self.artist_mbid
+        self.artist_info.albums_of = self.albums_by
         self.artist_info.artist_updated.connect(self.on_artist_updated)
         # The boxes behind those headers, coloured from their pictures.
         self.playlist_header = HeaderBox(w.playlistHeaderBox, w.playlistsTabIcon)
@@ -4837,7 +4843,9 @@ class MusicHive:
             info = self.library_model.info(row)
             artist = info.artist or info.album_artist
             also = self.latin_also(row)
-            songs.append(AutoTagSong(self.tracks[row], artist, info.title, info.album, also, info.album_artist))
+            songs.append(AutoTagSong(
+                self.tracks[row], artist, info.title, info.album, also, info.album_artist, info.duration_ms or 0
+            ))
             lyrics_songs.append(AutoLyricsSong(
                 self.tracks[row], artist, info.title, info.album, (info.duration_ms or 0) / 1000, also
             ))
@@ -4865,7 +4873,7 @@ class MusicHive:
         self.online_search.auto_lyrics(songs, lyrics.preference, lyrics.skip_existing, lyrics.upgrade_plain)
 
     def on_auto_tag_progress(self, done: int, total: int) -> None:
-        self.show_status(tr("Looking up genres: {done} of {total}…").format(done=done, total=total))
+        self.show_status(tr("Looking up tags: {done} of {total}…").format(done=done, total=total))
 
     def on_auto_tag_finished(self, results: list, not_found: int, error: str, stopped: bool) -> None:
         library = self.auto_tag_library
@@ -4890,7 +4898,7 @@ class MusicHive:
         ) if not_found else ""
         jobs = []
         for path, genres, extra in results:
-            changes = dict(extra)  # mood, BPM, key, year, publisher, Latin names: only where the song has none
+            changes = dict(extra)  # all but genres: only where the song has none
             if genres and current is not None:  # keep the songs' own genres
                 had = current.get(path, "")
                 genres = add_genres(had, genres)
@@ -5357,6 +5365,7 @@ class MusicHive:
         self.auto_playlist_cache.clear()  # library rows and tags may be different now
         self.song_search_index = None
         self.forget_latin_names()
+        self.mark_same_names()
         if hasattr(self, "subsonic_tab"):  # (made after the first refresh, at startup)
             # Tags may have changed without the library being read again, such as names
             # written another way: which songs the library has is worked out again.
@@ -5401,16 +5410,26 @@ class MusicHive:
         folders = [self.tracks[row].parent for row in rows]
         return GROUPERS[kind](infos, folders)
 
-    def filter_cover(self, kind: str, group: TrackGroup, row: int) -> QImage | None:
-        """The picture of a filter row: the artist's, or the album's cover."""
+    def filter_cover(self, kind: str, group: TrackGroup, rows: list[int]) -> QImage | None:
+        """The picture of a filter row: the artist's (or else the cover of one of its
+        songs), or the album's cover. `rows` are its songs' library rows."""
         if kind in ("artist", "album_artist"):
-            return self.artist_info.thumbnail(group.name)
+            picture = self.artist_info.thumbnail(identity(group.name, group.artist_id))
+            row = self.covered_row(rows) if picture is None else -1
+            if row < 0:
+                return picture
+            return self.library_model.data(self.library_model.index(row, 0), TrackListModel.CoverRole)
         if kind == "album":
-            index = self.library_model.index(row, 0)
+            index = self.library_model.index(rows[0], 0)
             return self.library_model.data(index, TrackListModel.CoverRole)
         if kind == "main_genre":
             return self.main_genre_image(group.key)
         return None
+
+    def covered_row(self, rows: list[int]) -> int:
+        """The first of these library rows whose song has a cover, or -1."""
+        infos = ((row, self.library_model.info(row)) for row in rows)
+        return next((row for row, info in infos if info is not None and info.cover_key), -1)
 
     def main_genre_image(self, key: str) -> QImage:
         """A main genre's picture (see genre_groups), for its row in a filter list."""
@@ -5515,10 +5534,21 @@ class MusicHive:
         info = self.artist_info
         group = page.current
         is_artist = bool(group.key) and page.kind in ("artist", "album_artist")
+        artist = identity(group.name, group.artist_id)
         self.header_labels["artistsTabArtistName"].set_text(group.name)
-        self.artist_description.set_text(info.description(group.name) if is_artist else "")
+        description = info.description(artist) if is_artist else ""
+        if description and info.source_url(artist):
+            description = tr("From Wikipedia: {text}").format(text=description)  # CC BY-SA asks for it
+        self.artist_description.set_text(description)
         placeholder = self.group_placeholder(page, "user")  # a tag for a genre, say
-        self.set_group_icon(self.artist_header, info.image(group.name) if is_artist else None, placeholder)
+        picture = info.image(artist) if is_artist else None
+        row = self.covered_row(group.rows) if is_artist and picture is None else -1
+        if row >= 0:  # no picture of the artist: the cover the list shows
+            picture = decode_cover(read_track_details(self.tracks[row]).cover)
+            if picture is None:
+                index = self.library_model.index(row, 0)
+                picture = self.library_model.data(index, TrackListModel.CoverRole)
+        self.set_group_icon(self.artist_header, picture, placeholder, circle=True)
 
     def show_album_header(self, page: GroupPage) -> None:
         """The cover only makes sense when one album is chosen."""
@@ -5540,12 +5570,14 @@ class MusicHive:
         return FILTER_KIND_ICONS.get(page.kind, default)
 
     @staticmethod
-    def set_group_icon(header: HeaderBox, image: QImage | None, placeholder: str) -> None:
+    def set_group_icon(
+        header: HeaderBox, image: QImage | None, placeholder: str, circle: bool = False
+    ) -> None:
         """An artist's or album's picture, and its box in the picture's colour."""
         if image is None:
             header.set_picture(asset_icon(placeholder).pixmap(GROUP_ICON_SIDE, GROUP_ICON_SIDE), None)
         else:
-            header.set_picture(QPixmap.fromImage(make_square_icon(image)), image)
+            header.set_picture(QPixmap.fromImage(make_square_icon(image)), image, circle)
 
     def album_image(self, group: TrackGroup) -> QImage | None:
         """The album's cover, read from its first song, at a size for the screen."""
@@ -8313,8 +8345,10 @@ class MusicHive:
         if hasattr(self, "stats_tab") and self.stats_tab.is_shown():
             self.stats_tab.shown()
         # The Suggestions tab looks again when it opens after new songs played.
-        if w.podcastsTab.currentWidget() is w.suggestionsTab and self.suggestions_stale:
-            self.refresh_suggestions()
+        if w.podcastsTab.currentWidget() is w.suggestionsTab:
+            self.refresh_on_this_day()
+            if self.suggestions_stale:
+                self.refresh_suggestions()
 
     def update_search_placeholder(self) -> None:
         """The empty search field says what it searches: the playlist, artist, album
@@ -8449,11 +8483,17 @@ class MusicHive:
         self.recent_keys: deque[str] = deque(maxlen=RECENT_KEPT)  # not suggested again soon
         self.suggestions_stale = True  # a new song played since the last suggestions
         self.suggestion_imports: dict[int, tuple[Path, list[SubsonicSong]]] = {}
-        self.suggestions_tab = SuggestionsTab(self.window, self.library_model, self.subsonic, self.window)
+        self.suggestions_tab = SuggestionsTab(
+            self.window, self.library_model, self.subsonic, self.artist_info,
+            lambda row: decode_cover(read_track_details(self.tracks[row]).cover), self.window
+        )
         tab = self.suggestions_tab
         tab.play_next.connect(lambda rows: self.queue_tracks(rows, play_next=True))
         tab.add_to_queue.connect(lambda rows: self.queue_tracks(rows))
         tab.download.connect(self.download_suggestions)
+        tab.open_album.connect(lambda row: self.go_to(row, "album"))
+        tab.open_artist.connect(self.go_to)
+        tab.open_server_artist.connect(self.show_server_artist)
         tab.refresh_requested.connect(self.refresh_suggestions)
         self.auto_dj.suggested.connect(self.on_suggested)
         self.subsonic.job_done.connect(self.on_suggestion_download_done)
@@ -8496,6 +8536,28 @@ class MusicHive:
         self.suggestions_stale = False
         self.suggestions_tab.set_status(tr("Looking for songs…"))
         dj.suggest(seeds, candidates, avoid, self.library_match)
+
+    def show_server_artist(self, song: SubsonicSong) -> None:
+        """A song's artist in the Subsonic tab."""
+        w = self.window
+        w.podcastsTab.setCurrentWidget(w.subsonicTab)
+        self.subsonic_tab.open_artist_of(song)
+
+    def refresh_on_this_day(self) -> None:
+        """The library's albums released on today's date, for the Suggestions tab."""
+        library = self.loaded_library
+        albums = []
+        if library is not None:
+            try:
+                dates = library_db.load_tag_values(library.db_path, list(DATE_TAGS))
+            except sqlite3.Error:
+                dates = {}
+            groups = self.filter_groups("album", list(range(len(self.tracks))))
+            albums = albums_on(
+                datetime.date.today(), groups,
+                lambda row: dates.get(self.relative_path(self.tracks[row]), {}),
+            )
+        self.suggestions_tab.show_albums(albums)
 
     def on_suggested(self, rows: list[int], songs: list[SubsonicSong], purpose: str) -> None:
         if purpose == "discover":
@@ -8641,6 +8703,8 @@ class MusicHive:
             library_root=lambda: self.loaded_library.root if self.loaded_library else None,
             in_library=self.library_row_of,
             other_spellings=self.other_spellings,
+            artists=self.artist_info,
+            identity_of=self.server_artist_identity,
             parent=self.window,
         )
         self.subsonic_tab.play_song.connect(self.play_server_song)
@@ -8673,6 +8737,9 @@ class MusicHive:
             if artist or title:
                 match.setdefault(match_key(artist or info.artist, title or info.title), row)
         self.library_match = match
+        # The albums in the Suggestions tab are library rows, which have changed.
+        if hasattr(self, "suggestions_tab"):
+            self.refresh_on_this_day()
 
     # ----- names written another way (the tag editor's Localised tab) -----
 
@@ -8754,6 +8821,44 @@ class MusicHive:
                         found.setdefault(own.casefold(), other)
             self._latin_artists = found
         return self._latin_artists.get(name.casefold(), "")
+
+    def mark_same_names(self) -> None:
+        """Tell artists with the same name apart, by the MusicBrainz IDs in the files."""
+        library = self.loaded_library
+        try:
+            tags = (
+                library_db.load_tag_values(library.db_path, list(ID_TAGS.values()))
+                if library is not None else {}
+            )
+        except sqlite3.Error:
+            tags = {}
+        infos = [self.library_model.info(row) for row in range(len(self.tracks))]
+        paths = [self.relative_path(path) for path in self.tracks] if library is not None else []
+        if len(paths) != len(infos) or None in infos:
+            return
+        ids = mark_shared_names(infos, lambda row: tags.get(paths[row], {}))
+        self._artist_ids = {name: next(iter(found)) for name, found in ids.items() if len(found) == 1}
+
+    def artist_mbid(self, name: str) -> str:
+        """An artist's MusicBrainz ID from the songs' tags, "" if they have none or disagree."""
+        return self._artist_ids.get(name.casefold(), "")
+
+    def server_artist_identity(self, name: str, mbid: str) -> str:
+        """Whose description to show for an artist on the Subsonic server: by its ID if
+        it is not the artist the library knows by that name (see same_name.py)."""
+        mbid = mbid.lower()
+        return name if not mbid or mbid == self.artist_mbid(name) else identity(name, mbid)
+
+    def albums_by(self, artist: str) -> list[str]:
+        """The titles of the albums with songs by an artist that shares its name, by its
+        identity (see same_name.py)."""
+        infos = (self.library_model.info(row) for row in range(self.library_model.rowCount()))
+        key = artist.casefold()
+        return list(dict.fromkeys(
+            info.album for info in infos
+            if info is not None and info.album and info.artist_id
+            and identity(info.artist, info.artist_id).casefold() == key
+        ))
 
     def library_row_of(self, song: SubsonicSong) -> int:
         """The library's copy of a server song, or -1 if it has none."""

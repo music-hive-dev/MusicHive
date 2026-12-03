@@ -12,6 +12,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
+from src import same_name
 from src.library_db import track_key
 
 # The periods, in the order of the statsPeriod combo box in player.ui.
@@ -30,6 +31,8 @@ class Play:
     title: str
     row: int = -1  # the song's row in the library model; -1: not in the library
     length: float = 0.0  # seconds; 0 if not known
+    artist_id: str = ""  # only for artists that share their name (see same_name.py)
+    artist_note: str = ""
     time_known: bool = True  # False: `when` was made up, only good enough for the year
 
 
@@ -45,6 +48,11 @@ class Ranked:
     change: int | None = None  # places gained (or, below 0, lost) since the previous period
     before: int = 0  # its place then; 0: not played then, or nothing to compare with
     is_new: bool = False  # not played in the previous period
+
+    @property
+    def identity(self) -> str:
+        """An artist's name, with its ID if it shares the name (see same_name.py)."""
+        return same_name.identity(self.name, self.key.partition("\n")[2] if isinstance(self.key, str) else "")
 
 
 @dataclass
@@ -127,6 +135,10 @@ def buckets(start: datetime, end: datetime, bucket: str) -> list[datetime]:
     return starts
 
 
+def _artist_key(play: Play) -> str:
+    return same_name.identity(play.artist.strip().casefold(), play.artist_id)
+
+
 def _song_key(play: Play) -> tuple:
     return ("row", play.row) if play.row >= 0 else ("song", track_key(play.artist, play.title))
 
@@ -204,7 +216,9 @@ def summarise(plays: list[Play], start: datetime, end: datetime, bucket: str) ->
 
         artist_key = ""
         if play.artist.strip():
-            artist_key = play.artist.strip().casefold()
+            artist_key = _artist_key(play)
+            if play.artist_note:
+                details.setdefault(artist_key, play.artist_note)
             artist_counts[artist_key] += 1
             spellings.setdefault(artist_key, Counter())[play.artist.strip()] += 1
         if play.album.strip():
@@ -232,7 +246,7 @@ def summarise(plays: list[Play], start: datetime, end: datetime, bucket: str) ->
     summary.songs = len(song_counts)
     summary.timeline = list(zip(starts, per_bucket))
     summary.artist_counts, summary.album_counts, summary.song_counts = artist_counts, album_counts, song_counts
-    summary.top_artists = _rank(artist_counts, names, {}, rows)
+    summary.top_artists = _rank(artist_counts, names, details, rows)
     summary.top_albums = _rank(album_counts, names, details, rows)
     summary.top_songs = _rank(song_counts, names, details, rows)
     return summary
@@ -286,10 +300,10 @@ def year_review(plays: list[Play], year: int, now: datetime) -> YearReview:
     first, last = start.timestamp(), end.timestamp()
     # With little history before the year, nearly everyone would count as new.
     tells_new = first_play <= start - timedelta(days=NEW_AFTER_DAYS)
-    known = {play.artist.strip().casefold() for play in plays if play.when < first}
+    known = {_artist_key(play) for play in plays if play.when < first}
     this_year = [play for play in plays if first <= play.when < last]
     if tells_new:
-        new = [p for p in this_year if p.artist.strip() and p.artist.strip().casefold() not in known]
+        new = [p for p in this_year if p.artist.strip() and _artist_key(p) not in known]
         found = summarise(new, start, end, MONTH)
         review.new_artists, review.new_artist_count = found.top_artists, found.artists
 

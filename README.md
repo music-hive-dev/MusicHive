@@ -170,7 +170,17 @@ Last.fm set up) or the same artists, songs of the same genre, and, from your
 Subsonic server or Deezer, songs by similar artists you don't have yet. Nothing
 happens by itself: play a suggestion next, add it to the queue, or download one
 you don't have, and it joins the library and the queue. "Not This One" keeps a
-song out of the suggestions for the rest of the session.
+song out of the suggestions for the rest of the session. Click a cover to choose it
+(Ctrl+click for several) and an artist's name to see the artist.
+
+At the top are the albums in your library that were released on today's date in
+earlier years, if their tags hold the full date. Choose a song or album to read
+about its artist: from Last.fm, or from Wikipedia where Last.fm has nothing (also
+in the Artists tab). Songs with MusicBrainz IDs find the right article for sure;
+others go by name, and a name several artists share is left alone.
+
+Two artists with the same name in your library are listed apart, each with its own
+text and picture, if their songs have MusicBrainz IDs (Look Up on MusicBrainz saves them).
 
 Every week a playlist called "Discover" gets 25 songs from your library that fit
 what you played that week (and that you haven't played this month). Songs from
@@ -185,6 +195,12 @@ Subsonic, and search it from the Subsonic tab. With
 search also finds songs on Deezer, Qobuz and other services; those are marked
 "from Deezer" and so on. For that, enter octo-fiesta's address and port, not
 Navidrome's, with your usual Navidrome login (octo-fiesta passes it on).
+
+Click an artist's or album's name anywhere in the tab to open its page: an artist's
+newest five albums (and a link to all of them), popular songs, similar artists and
+description, or an album's songs. Back returns to where you were, and Browse shows
+albums added lately, played lately, played most and picked at random, and the
+artists, five of each with a link to more. Popular songs and similar artists need a server that looks them up.
 
 - **Download on Server** has the server download songs or whole albums into
   octo-fiesta's folder. Whether one song or its whole album comes down is
@@ -288,6 +304,7 @@ can bookmark it.
 - Find album covers, genres and lyrics online. Nothing is saved until you've approved it in a side by side comparison.
 - Auto-Tag Genres does the same for a whole set of songs, and lyrics can be found for many songs at once. Instrumentals get tagged `haslyrics=false` so they aren't searched again.
 - Check Covers lists albums whose cover is missing, unreadable, not square, too small, a very big file, or not the same for every song. It shows an album's different covers side by side, can stretch one to a square or give it to the whole album, and opens the tag editor with the cover search already running.
+- Auto-Tag's "Everything else" fills in the remaining tags MusicBrainz knows, where a song has none yet: composers, lyricists, producers, musicians, ISRC, language, original date and more. Songs with a MusicBrainz album ID (Check Tags can save it) also get the label, catalogue number, barcode and country of their edition; other songs have to match exactly by artist, album and title.
 - Check Tags lists songs with missing tags, albums with duplicate or missing track numbers or songs that disagree on the year or album artist, and artists written more than one way ("The Beatles" and "Beatles"). It can make a tag the same for a whole album and number an album's tracks again.
 - From Check Tags, albums can be looked up on [MusicBrainz](https://musicbrainz.org), one at a time or the whole list in a row. You see every tag it would change next to what the songs have now and tick the ones you want, and dates can be written as just the year. The MusicBrainz IDs are saved into the files the way Picard does it, so the next lookup goes straight to the right release. No account is needed.
 - Find Duplicates finds songs that are in the library more than once, with their format, size, plays and rating side by side, so you can listen to each and keep the best. The others go to the Trash, and their plays, rating and places in playlists pass to the one you keep.
@@ -509,7 +526,9 @@ all of them alone.
 
 MusicHive is a local player, but a few features do use the internet. Artist
 pictures and album searches go to Deezer and iTunes, artist descriptions come
-from Last.fm, lyrics come from
+from Last.fm or [Wikipedia](https://www.wikipedia.org) (found through
+[Wikidata](https://www.wikidata.org); its texts are under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), lyrics come from
 [LRCLIB](https://lrclib.net), album details for Check Tags from
 [MusicBrainz](https://musicbrainz.org), podcasts from Apple Podcasts and radio stations from
 Radio Browser, and Last.fm and ListenBrainz get your plays if you've turned scrobbling on.
@@ -533,6 +552,7 @@ of the current song is uploaded to a file host:
 - Icons from [Lucide](https://lucide.dev/), ISC License, some derived from Feather, MIT License
 - Emoji from [Twemoji](https://github.com/twitter/twemoji), CC BY 4.0, in the Twemoji Mozilla font
 - Album data from [MusicBrainz](https://musicbrainz.org), CC0 (public domain)
+- Artist info from [Wikipedia](https://www.wikipedia.org), CC BY-SA 4.0, found through [Wikidata](https://www.wikidata.org), CC0
 - The [Inter](https://rsms.me/inter/) font, SIL Open Font License 1.1, included in the Windows version
 - The [Pretendard JP](https://github.com/orioncactus/pretendard) font for Japanese and Korean, SIL Open Font License 1.1
 

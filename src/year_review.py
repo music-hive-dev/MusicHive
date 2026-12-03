@@ -321,7 +321,7 @@ class YearReviewDialog(QObject):
         ranking.set_entries([(entry, picture(entry)) for entry in ranked[1:PLACES]])
 
     def _large(self, name: str, ranked: Ranked, picture) -> QImage | None:
-        image = self.full_artist(ranked.name) if name == "Artist" else None
+        image = self.full_artist(ranked.identity) if name == "Artist" else None
         if image is None and ranked.rows:
             image = self.full_cover(ranked.rows[0])
         return image or picture(ranked)
@@ -355,7 +355,7 @@ class YearReviewDialog(QObject):
             "album": first("Album", summary.top_albums, self.tab.cover),
             "song": first("Song", summary.top_songs, self.tab.cover),
             "months": [
-                (self.full_artist(entry.name) or self.tab.artist_cover(entry)) if entry else None
+                (self.full_artist(entry.identity) or self.tab.artist_cover(entry)) if entry else None
                 for entry in review.month_artists
             ],
         }

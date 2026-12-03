@@ -624,6 +624,7 @@ QPushButton:disabled {
 QFrame#playlistHeaderBox,
 QFrame#artistHeaderBox,
 QFrame#albumHeaderBox,
+QFrame#subsonicHeaderBox,
 QFrame#podcastHeaderBox {
     background-color: #312d34;
     /* The picture's corners (15px at 96px, header_box.CORNER_RATIO) plus the 10px
@@ -939,6 +940,9 @@ QLabel#artistsTabStats,
 QLabel#albumsTabArtist,
 QLabel#albumsTabYear,
 QLabel#albumsTabStats,
+QLabel#subsonicHeaderArtist,
+QLabel#subsonicHeaderText,
+QLabel#subsonicHeaderInfo,
 QLabel#deviceInfoNameLabel,
 QLabel#deviceInfoBatteryLabel,
 QLabel#deviceInfoModelLabel,
@@ -2929,7 +2933,7 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
              <string notr="true">color: rgba(255, 255, 255, 170);</string>
             </property>
             <property name="text">
-             <string>Songs that fit what you've been listening to. Songs from your library go straight into the queue; songs from the Subsonic server or Deezer are downloaded first, if you want them.</string>
+             <string>Songs that fit what you've been listening to, and albums released on this day. Songs from your library go straight into the queue; songs from the Subsonic server or Deezer are downloaded first, if you want them.</string>
             </property>
             <property name="wordWrap">
              <bool>true</bool>
@@ -2969,13 +2973,16 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
         <item>
          <widget class="QListWidget" name="suggestionsList">
           <property name="toolTip">
-           <string>Double-click a song to queue it, or to download a song you don't have yet. Right-click for more.</string>
+           <string>Click a song or album to choose it, or an artist's name to see the artist. Double-click to queue it, or to download a song you don't have yet. Right-click for more.</string>
           </property>
           <property name="alternatingRowColors">
            <bool>true</bool>
           </property>
           <property name="selectionMode">
            <enum>QAbstractItemView::SelectionMode::ExtendedSelection</enum>
+          </property>
+          <property name="verticalScrollMode">
+            <enum>QAbstractItemView::ScrollMode::ScrollPerPixel</enum>
           </property>
           <property name="horizontalScrollBarPolicy">
            <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
@@ -2989,6 +2996,66 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
           <property name="contextMenuPolicy">
            <enum>Qt::ContextMenuPolicy::CustomContextMenu</enum>
           </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QWidget" name="suggestionsAbout">
+          <layout class="QVBoxLayout" name="suggestionsAboutLayout">
+           <property name="leftMargin"><number>0</number></property>
+           <property name="topMargin"><number>0</number></property>
+           <property name="rightMargin"><number>0</number></property>
+           <property name="bottomMargin"><number>0</number></property>
+           <item>
+            <layout class="QHBoxLayout" name="suggestionsAboutTop">
+             <item>
+              <widget class="QLabel" name="suggestionsAboutName">
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Ignored" vsizetype="Preferred">
+                 <horstretch>1</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
+               </property>
+               <property name="font">
+                <font>
+                 <bold>true</bold>
+                </font>
+               </property>
+               <property name="text">
+                <string notr="true"/>
+               </property>
+               <property name="textFormat">
+                <enum>Qt::TextFormat::PlainText</enum>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="suggestionsAboutSource">
+               <property name="toolTip">
+                <string>This text is from Wikipedia (CC BY-SA 4.0). Open the article in the browser.</string>
+               </property>
+               <property name="text">
+                <string>Read on Wikipedia</string>
+               </property>
+               <property name="icon">
+                <iconset>
+                 <normalon>../assets/globe.svg</normalon>
+                </iconset>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QLabel" name="suggestionsAboutText">
+             <property name="styleSheet">
+              <string notr="true">color: rgba(255, 255, 255, 170);</string>
+             </property>
+             <property name="text">
+              <string notr="true"/>
+             </property>
+            </widget>
+           </item>
+          </layout>
          </widget>
         </item>
         <item>
@@ -4422,7 +4489,7 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
               <item>
                <widget class="QPushButton" name="subsonicBackButton">
                 <property name="toolTip">
-                 <string>Back to the search results</string>
+                 <string>Back</string>
                 </property>
                 <property name="text">
                  <string/>
@@ -4435,12 +4502,33 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
                </widget>
               </item>
               <item>
+               <widget class="QPushButton" name="subsonicHomeButton">
+                <property name="toolTip">
+                 <string>Albums and artists on the server</string>
+                </property>
+                <property name="text">
+                 <string>Browse</string>
+                </property>
+                <property name="icon">
+                 <iconset>
+                  <normalon>../assets/layout-grid.svg</normalon>
+                 </iconset>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <spacer name="subsonicSearchRowGap">
+                <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+                <property name="sizeHint" stdset="0"><size><width>0</width><height>0</height></size></property>
+               </spacer>
+              </item>
+              <item>
                <widget class="QLineEdit" name="subsonicSearch">
                 <property name="visible">
                  <bool>false</bool>
                 </property>
                 <property name="placeholderText">
-                 <string>Search for songs and albums on your server</string>
+                 <string>Search for artists, albums and songs on your server</string>
                 </property>
                 <property name="clearButtonEnabled">
                  <bool>true</bool>
@@ -4468,6 +4556,72 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
              </layout>
             </item>
             <item>
+             <widget class="QFrame" name="subsonicHeaderBox">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <layout class="QHBoxLayout" name="subsonicHeaderLayout" stretch="0,1">
+               <property name="spacing"><number>16</number></property>
+               <property name="leftMargin"><number>10</number></property>
+               <property name="topMargin"><number>10</number></property>
+               <property name="rightMargin"><number>10</number></property>
+               <property name="bottomMargin"><number>10</number></property>
+               <item alignment="Qt::AlignmentFlag::AlignTop">
+                <widget class="QLabel" name="subsonicHeaderIcon">
+                 <property name="minimumSize"><size><width>96</width><height>96</height></size></property>
+                 <property name="maximumSize"><size><width>96</width><height>96</height></size></property>
+                 <property name="text"><string/></property>
+                 <property name="pixmap"><pixmap>../assets/user.svg</pixmap></property>
+                 <property name="scaledContents"><bool>true</bool></property>
+                </widget>
+               </item>
+               <item>
+                <layout class="QVBoxLayout" name="subsonicHeaderTexts">
+                 <property name="spacing"><number>2</number></property>
+                 <item>
+                  <widget class="QLabel" name="subsonicHeaderName">
+                   <property name="font">
+                    <font>
+                     <family>Inter</family>
+                     <pointsize>13</pointsize>
+                     <bold>true</bold>
+                    </font>
+                   </property>
+                   <property name="text"><string notr="true"/></property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLabel" name="subsonicHeaderArtist">
+                   <property name="cursor"><cursorShape>PointingHandCursor</cursorShape></property>
+                   <property name="toolTip"><string>Show this artist</string></property>
+                   <property name="text"><string notr="true"/></property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLabel" name="subsonicHeaderText">
+                   <property name="text"><string notr="true"/></property>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="subsonicHeaderGap">
+                   <property name="orientation"><enum>Qt::Orientation::Vertical</enum></property>
+                   <property name="sizeHint" stdset="0"><size><width>0</width><height>0</height></size></property>
+                  </spacer>
+                 </item>
+                 <item>
+                  <widget class="QLabel" name="subsonicHeaderInfo">
+                   <property name="text"><string notr="true"/></property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
              <widget class="QLabel" name="subsonicTitle">
               <property name="text">
                <string notr="true"/>
@@ -4477,7 +4631,7 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
             <item>
              <widget class="QListWidget" name="subsonicResults">
               <property name="toolTip">
-               <string>Double-click a song to download and play it, or an album to see its songs. Right-click for more.</string>
+               <string>Click the name of an artist or album to open its page. Double-click a song to download and play it. Right-click for more.</string>
               </property>
               <property name="alternatingRowColors">
                <bool>true</bool>
@@ -4485,7 +4639,10 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
               <property name="selectionMode">
                <enum>QAbstractItemView::SelectionMode::ExtendedSelection</enum>
               </property>
-              <property name="horizontalScrollBarPolicy">
+              <property name="verticalScrollMode">
+            <enum>QAbstractItemView::ScrollMode::ScrollPerPixel</enum>
+          </property>
+          <property name="horizontalScrollBarPolicy">
                <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
               </property>
               <property name="iconSize">

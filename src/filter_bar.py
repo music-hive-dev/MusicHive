@@ -39,8 +39,8 @@ class FilterBar(QObject):
     """A combo box, a list and a button that shows or hides them.
 
     `groups_for(kind, rows)` gives the values of a tag among some library rows,
-    with each group's rows as positions in `rows`. `cover_for(kind, group, row)`
-    gives the picture of a value whose first song is library row `row`.
+    with each group's rows as positions in `rows`. `cover_for(kind, group, rows)`
+    gives the picture of a value whose songs are library rows `rows`.
     The bar does not store what is chosen: it says so through `chosen`.
     """
 
@@ -53,7 +53,7 @@ class FilterBar(QObject):
         view: QListView,
         button: QAbstractButton,
         groups_for: Callable[[str, list[int]], list[TrackGroup]],
-        cover_for: Callable[[str, TrackGroup, int], QImage | None],
+        cover_for: Callable[[str, TrackGroup, list[int]], QImage | None],
         settings: QSettings,
         visible_key: str,
     ) -> None:
@@ -71,7 +71,7 @@ class FilterBar(QObject):
         self._model = GroupListModel(self._cover, self)
         setup_track_view(view, self._model)
         self._delegates = {
-            kind: TrackDelegate(view, placeholder)
+            kind: TrackDelegate(view, placeholder, round_covers=kind in ("artist", "album_artist"))
             for kind, placeholder in PLACEHOLDERS.items()
         }
         view.selectionModel().currentChanged.connect(self._on_value_selected)
@@ -181,7 +181,7 @@ class FilterBar(QObject):
         if not group.key or self._signature is None:
             return None
         _owner, kind, rows = self._signature
-        return self._cover_for(kind, group, rows[group.rows[0]])
+        return self._cover_for(kind, group, [rows[position] for position in group.rows])
 
     def _on_context_menu(self, pos) -> None:
         """Right-clicking an entry asks for its menu; "All ..." has none."""
