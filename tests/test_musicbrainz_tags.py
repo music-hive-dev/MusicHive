@@ -129,3 +129,39 @@ def test_the_tags_come_back_from_a_file(kind, tmp_path, release):
     written = read_editable_file(path).tags
     assert {name: written.get(name) for name in tags} == tags
     assert mb.missing_tags(tags, written) == {}  # nothing to do the second time
+
+
+def run_task(monkeypatch, lookup):
+    """What AutoTagTask reports for two songs."""
+    from types import SimpleNamespace
+
+    import src.track_metadata as track_metadata
+
+    reported = []
+    signals = SimpleNamespace(
+        auto_tag_progress=SimpleNamespace(emit=lambda *a: None),
+        auto_tag_finished=SimpleNamespace(emit=lambda *a: reported.append(a)),
+    )
+    monkeypatch.setattr(track_metadata, "read_editable_file", lambda path: SimpleNamespace(tags={}))
+    monkeypatch.setattr(AutoTagTask, "_everything", lookup)
+    songs = [AutoTagSong(name, "Band", name, "Album") for name in ("a", "b")]
+    AutoTagTask(None, songs, AutoTagOptions(everything=True), threading.Event(), signals).run()
+    return reported[0]
+
+
+def test_songs_count_as_checked_even_if_nothing_is_found(monkeypatch):
+    results, _missing, problems, stopped, checked = run_task(
+        monkeypatch, lambda self, song, tags: {"isrc": "X"} if song.path == "a" else {})
+    assert results == [("a", [], {"isrc": "X"})] and checked == ["a", "b"]
+    assert not problems and not stopped
+
+
+def test_songs_do_not_count_as_checked_after_a_failure(monkeypatch):
+    from src.musicbrainz import MusicBrainzError
+
+    def lookup(self, song, tags):
+        if song.path == "b":
+            raise MusicBrainzError("busy")
+        return {}
+    *_rest, problems, _stopped, checked = run_task(monkeypatch, lookup)
+    assert problems == "busy" and checked == ["a"]

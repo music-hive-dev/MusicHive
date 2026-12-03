@@ -285,10 +285,10 @@ class _Signals(QObject):
     tempo_found = Signal(int, object, str)  # request, Tempo or None, error
     mood_found = Signal(int, object, str)  # request, mood ("" if none), error
     auto_tag_progress = Signal(int, int)  # songs done, total
-    auto_tag_finished = Signal(object, int, str, bool)  # results, not found, error, stopped
+    auto_tag_finished = Signal(object, int, str, bool, object)  # results, not found, error, stopped, checked
     auto_lyrics_progress = Signal(int, int)  # songs done, total
-    # [(path, lyrics, where)], not found, skipped (had lyrics), upgraded, error, stopped
-    auto_lyrics_finished = Signal(object, int, int, int, str, bool)
+    # [(path, lyrics, where)], not found, skipped (had lyrics), upgraded, error, stopped, checked
+    auto_lyrics_finished = Signal(object, int, int, int, str, bool, object)
     auto_lyrics_waiting = Signal(int)  # LRCLIB asked to slow down: seconds to wait
     auto_lyrics_checking = Signal(int, int)  # songs checked for lyrics they have, total
 
@@ -371,12 +371,13 @@ class _AutoLyricsTask(QRunnable):
         # (path, lyrics or None, where to save them: None for the chosen place, or
         # LRC / EMBEDDED): an instrumental has no lyrics, and gets haslyrics=false.
         results: list[tuple[Path, str | None, str | None]] = []
+        checked: list[Path] = []  # songs LRCLIB answered for
         not_found = skipped = upgraded = 0
         error = ""
         # First which songs need looking up, so the count is of those alone:
         # (song, what to look for, where to save it).
         to_look_up: list[tuple[AutoLyricsSong, int, str | None]] = []
-        for checked, song in enumerate(self._songs, start=1):
+        for number, song in enumerate(self._songs, start=1):
             if self._cancel.is_set():
                 break
             preference, where = self._preference, None
@@ -387,18 +388,18 @@ class _AutoLyricsTask(QRunnable):
             if self._skip_existing:
                 if known_instrumental(has_lyrics):
                     skipped += 1
-                    self._signals.auto_lyrics_checking.emit(checked, len(self._songs))
+                    self._signals.auto_lyrics_checking.emit(number, len(self._songs))
                     continue
                 if existing is not None:
                     kind, place = existing
                     if kind == "timed" or not self._upgrade_plain:
                         skipped += 1
-                        self._signals.auto_lyrics_checking.emit(checked, len(self._songs))
+                        self._signals.auto_lyrics_checking.emit(number, len(self._songs))
                         continue
                     # Plain lyrics: only timed ones would be better, in the same place.
                     preference, where = ONLY_TIMED, place
             to_look_up.append((song, preference, where))
-            self._signals.auto_lyrics_checking.emit(checked, len(self._songs))
+            self._signals.auto_lyrics_checking.emit(number, len(self._songs))
 
         for done, (song, preference, where) in enumerate(to_look_up, start=1):
             if self._cancel.is_set():
@@ -418,6 +419,7 @@ class _AutoLyricsTask(QRunnable):
             except Exception as problem:  # never let a thread die silently
                 error = str(problem)
                 break
+            checked.append(song.path)
             if text:
                 results.append((song.path, text, where))
                 upgraded += where is not None
@@ -428,7 +430,7 @@ class _AutoLyricsTask(QRunnable):
             self._signals.auto_lyrics_progress.emit(done, len(to_look_up))
             time.sleep(AUTO_LYRICS_PAUSE_SECONDS)
         self._signals.auto_lyrics_finished.emit(
-            results, not_found, skipped, upgraded, error, self._cancel.is_set()
+            results, not_found, skipped, upgraded, error, self._cancel.is_set(), checked
         )
 
     def _find(self, song: AutoLyricsSong) -> list[FoundLyrics] | None:
@@ -475,9 +477,9 @@ class OnlineSearch(QObject):
     tempo_found = Signal(int, object, str)
     mood_found = Signal(int, object, str)
     auto_tag_progress = Signal(int, int)  # songs done, total
-    auto_tag_finished = Signal(object, int, str, bool)  # results, not found, error, stopped
+    auto_tag_finished = Signal(object, int, str, bool, object)  # results, not found, error, stopped, checked
     auto_lyrics_progress = Signal(int, int)
-    auto_lyrics_finished = Signal(object, int, int, int, str, bool)
+    auto_lyrics_finished = Signal(object, int, int, int, str, bool, object)
     auto_lyrics_waiting = Signal(int)
     auto_lyrics_checking = Signal(int, int)
 

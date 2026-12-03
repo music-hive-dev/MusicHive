@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.17.0
+Version:        1.17.1
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,8 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Thu Dec 03 2026 MusicHive - 1.17.1-1
+- Auto-Tag writes the date it last checked a song into the file (MUSICHIVECHECKED) and skips such songs next time, if you like. Force Look Up looks them up again
 * Thu Dec 03 2026 MusicHive - 1.17.0-1
 - The Subsonic tab has pages: click an artist or album anywhere in it to open theirs, with Back and Browse. The start page shows albums added lately, played lately, played most and picked at random, and your artists; an artist's page has the newest albums, popular songs, similar artists and a description
 - The Suggestions tab shows covers side by side. Click a song or album to choose it (Ctrl+click for several), or an artist's name to see the artist

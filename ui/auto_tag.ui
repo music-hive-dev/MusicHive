@@ -231,11 +231,56 @@
     </spacer>
    </item>
    <item>
-    <widget class="QDialogButtonBox" name="autoTagButtonBox">
-     <property name="standardButtons">
-      <set>QDialogButtonBox::StandardButton::Cancel|QDialogButtonBox::StandardButton::Ok</set>
-     </property>
-    </widget>
+    <layout class="QHBoxLayout" name="autoTagCheckedRow">
+     <item>
+      <widget class="QCheckBox" name="autoTagSkipChecked">
+       <property name="text">
+        <string>Skip songs checked before</string>
+       </property>
+       <property name="toolTip">
+        <string>Auto-Tag writes the date it last looked a song up into the file (MUSICHIVECHECKED). Songs that have one are left out.</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="autoTagCheckedSpacer">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QLabel" name="autoTagCheckedLabel">
+       <property name="styleSheet">
+        <string notr="true">color: rgba(255, 255, 255, 170);</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="autoTagButtons">
+     <item>
+      <widget class="QPushButton" name="autoTagForce">
+       <property name="text">
+        <string>Force Look Up</string>
+       </property>
+       <property name="toolTip">
+        <string>Look up all selected songs, also those checked before</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QDialogButtonBox" name="autoTagButtonBox">
+       <property name="standardButtons">
+        <set>QDialogButtonBox::StandardButton::Cancel|QDialogButtonBox::StandardButton::Ok</set>
+       </property>
+      </widget>
+     </item>
+    </layout>
    </item>
   </layout>
  </widget>

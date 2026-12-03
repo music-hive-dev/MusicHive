@@ -504,12 +504,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+168"/>
-        <location line="+4564"/>
+        <location line="+4595"/>
         <source>Radio: {name}</source>
         <translation>Radio: {name}</translation>
     </message>
     <message>
-        <location line="-4544"/>
+        <location line="-4575"/>
         <source>Podcast</source>
         <translation>Podcast</translation>
     </message>
@@ -641,12 +641,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="-228"/>
-        <location line="+1854"/>
+        <location line="+1885"/>
         <source>New playlist…</source>
         <translation>Neue Playlist…</translation>
     </message>
     <message>
-        <location line="-1847"/>
+        <location line="-1878"/>
         <source>Go to</source>
         <translation>Gehe zu</translation>
     </message>
@@ -685,41 +685,41 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     <message>
         <location line="+3"/>
         <location line="+661"/>
-        <location line="+1190"/>
+        <location line="+1221"/>
         <source>Play next</source>
         <translation>Als Nächstes abspielen</translation>
     </message>
     <message>
-        <location line="-1850"/>
+        <location line="-1881"/>
         <location line="+661"/>
-        <location line="+1193"/>
+        <location line="+1224"/>
         <source>Add to queue</source>
         <translation>Zur Warteschlange hinzufügen</translation>
     </message>
     <message>
-        <location line="-1853"/>
+        <location line="-1884"/>
         <source>Add to end of queue</source>
         <translation>Ans Ende der Warteschlange</translation>
     </message>
     <message>
         <location line="+6"/>
         <location line="+661"/>
-        <location line="+1200"/>
+        <location line="+1231"/>
         <source>Edit…</source>
         <translation>Bearbeiten…</translation>
     </message>
     <message>
-        <location line="-1859"/>
+        <location line="-1890"/>
         <location line="+169"/>
         <location line="+36"/>
         <location line="+456"/>
         <location line="+126"/>
-        <location line="+155"/>
+        <location line="+186"/>
         <source>Wait for the scan to finish</source>
         <translation>Warte, bis der Scan fertig ist</translation>
     </message>
     <message>
-        <location line="-939"/>
+        <location line="-970"/>
         <source>Show in File Manager</source>
         <translation>Im Dateimanager anzeigen</translation>
     </message>
@@ -775,12 +775,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <location line="+4"/>
         <location line="+92"/>
         <location line="+4"/>
-        <location line="+1692"/>
+        <location line="+1723"/>
         <source>Paste</source>
         <translation>Einfügen</translation>
     </message>
     <message>
-        <location line="-1784"/>
+        <location line="-1815"/>
         <location line="+93"/>
         <source>Select all</source>
         <translation>Alles auswählen</translation>
@@ -859,7 +859,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <location line="-102"/>
         <location line="+24"/>
         <location line="+440"/>
-        <location line="+1914"/>
+        <location line="+1945"/>
         <location line="+2355"/>
         <location filename="../src/check_covers.py" line="-772"/>
         <location filename="../src/check_tags.py" line="-526"/>
@@ -874,7 +874,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         </translation>
     </message>
     <message>
-        <location line="-4729"/>
+        <location line="-4760"/>
         <source>Playing next: {what}</source>
         <translation>Als Nächstes: {what}</translation>
     </message>
@@ -949,12 +949,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+84"/>
-        <location line="+604"/>
+        <location line="+635"/>
         <source>That song is no longer in the library</source>
         <translation>Dieses Lied ist nicht mehr in der Audiobibliothek</translation>
     </message>
     <message>
-        <location line="-588"/>
+        <location line="-619"/>
         <source>Could not pass on the play counts: {error}</source>
         <translation>Die Wiedergabezahlen konnten nicht übertragen werden: {error}</translation>
     </message>
@@ -966,7 +966,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message numerus="yes">
         <location line="+57"/>
-        <location line="+393"/>
+        <location line="+424"/>
         <source>Saving tags of %n song(s)…</source>
         <translation>
             <numerusform>Speichere die Tags von %n Lied…</numerusform>
@@ -974,7 +974,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         </translation>
     </message>
     <message>
-        <location line="-390"/>
+        <location line="-421"/>
         <source>Tag editor: {what}</source>
         <translation>Tag-Editor: {what}</translation>
     </message>
@@ -989,7 +989,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Wähle zuerst in einer Tabelle die Lieder aus, die getaggt werden sollen</translation>
     </message>
     <message>
-        <location line="+78"/>
+        <location line="+97"/>
         <source>Stopped auto-tagging. No files were changed.</source>
         <translation>Auto-Taggen gestoppt. Keine Dateien wurden verändert.</translation>
     </message>
@@ -1003,22 +1003,17 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
 {error}</translation>
     </message>
     <message>
-        <location line="+22"/>
-        <source>The selected songs have everything that was found already</source>
-        <translation>Die ausgewählten Lieder haben schon alles, was gefunden wurde</translation>
-    </message>
-    <message>
-        <location line="-16"/>
+        <location line="+2"/>
         <source> (no genres found for {not_found})</source>
         <translation> (keine Genres gefunden für {not_found})</translation>
     </message>
     <message>
-        <location line="+28"/>
+        <location line="+35"/>
         <source>Looking up lyrics: {done} of {total}…</source>
         <translation>Suche Liedtexte: {done} von {total}…</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+10"/>
         <source>Stopped finding lyrics. No files were changed.</source>
         <translation>Liedtextsuche gestoppt. Keine Dateien wurden verändert.</translation>
     </message>
@@ -1056,7 +1051,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Keine Liedtexte wurden gespeichert</translation>
     </message>
     <message numerus="yes">
-        <location line="+13"/>
+        <location line="+21"/>
         <source>Saving the lyrics of %n song(s)…</source>
         <translation>
             <numerusform>Speichere die Liedtexte von %n Lied…</numerusform>
@@ -1151,8 +1146,8 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
 {organise_error}</translation>
     </message>
     <message>
-        <location line="-854"/>
-        <location line="+861"/>
+        <location line="-885"/>
+        <location line="+892"/>
         <location line="+595"/>
         <location line="+1614"/>
         <source>…and {count} more</source>
@@ -1581,7 +1576,7 @@ Die Lieder selbst werden nicht gelöscht.</translation>
         <translation>Playlist kann nicht gelöscht werden</translation>
     </message>
     <message numerus="yes">
-        <location line="-2408"/>
+        <location line="-2439"/>
         <source>Delete %n file(s)…</source>
         <translation>
             <numerusform>%n Datei löschen…</numerusform>
@@ -1626,12 +1621,22 @@ Die Lieder selbst werden nicht gelöscht.</translation>
         <translation>Auto-Tag läuft schon.</translation>
     </message>
     <message>
-        <location line="+62"/>
+        <location line="+40"/>
+        <source>These songs were all checked before</source>
+        <translation>Diese Lieder wurden alle schon geprüft</translation>
+    </message>
+    <message>
+        <location line="+40"/>
         <source>Looking up tags: {done} of {total}…</source>
         <translation>Suche Tags: {done} von {total}…</translation>
     </message>
     <message>
-        <location line="+665"/>
+        <location line="+37"/>
+        <source> (nothing new was found)</source>
+        <translation> (nichts Neues gefunden)</translation>
+    </message>
+    <message>
+        <location line="+641"/>
         <location filename="../src/subsonic_view.py" line="-172"/>
         <source>From Wikipedia: {text}</source>
         <translation>Aus Wikipedia: {text}</translation>
@@ -2297,7 +2302,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Das Lied konnte nicht geholt werden.</translation>
     </message>
     <message>
-        <location line="-8699"/>
+        <location line="-8730"/>
         <location line="+1"/>
         <source>Search your songs…</source>
         <translation>Deine Lieder durchsuchen…</translation>
@@ -2345,25 +2350,25 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Hier gibt es nichts zu suchen</translation>
     </message>
     <message>
-        <location line="+4432"/>
+        <location line="+4450"/>
         <location line="+18"/>
         <source>Stop Auto-Tagging</source>
         <translation>Auto-Tagging beenden</translation>
     </message>
     <message>
-        <location line="-58"/>
-        <location line="+75"/>
-        <location line="+47"/>
+        <location line="-76"/>
+        <location line="+94"/>
+        <location line="+51"/>
         <source>Auto-Tag</source>
         <translation>Auto-Tag</translation>
     </message>
     <message>
-        <location line="-43"/>
+        <location line="-25"/>
         <source>Nothing new was found for the selected songs</source>
         <translation>Für die ausgewählten Lieder wurde nichts Neues gefunden</translation>
     </message>
     <message numerus="yes">
-        <location line="+22"/>
+        <location line="+3"/>
         <source>Saving the tags of %n song(s)…</source>
         <translation>
             <numerusform>Die Tags von %n Lied werden gespeichert…</numerusform>
@@ -2379,12 +2384,12 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         </translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+20"/>
         <source>The lyrics lookup stopped early: {error}</source>
         <translation>Die Liedtextsuche wurde vorzeitig beendet: {error}</translation>
     </message>
     <message>
-        <location line="+4181"/>
+        <location line="+4189"/>
         <source>{title} is in the queue</source>
         <translation>{title} ist in der Warteschlange</translation>
     </message>
@@ -4290,7 +4295,7 @@ Die Lieder bekommen wieder ihre ursprüngliche Lautstärke. Alle müssten erneut
     </message>
     <message>
         <location line="+32"/>
-        <location filename="../src/online_search.py" line="+680"/>
+        <location filename="../src/online_search.py" line="+682"/>
         <source>(none)</source>
         <translation>(keins)</translation>
     </message>
@@ -6102,7 +6107,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Album zeigen</translation>
     </message>
     <message>
-        <location filename="../main.py" line="-9025"/>
+        <location filename="../main.py" line="-9056"/>
         <location filename="../src/subsonic_view.py" line="-423"/>
         <location line="+17"/>
         <source>Albums</source>
@@ -6363,11 +6368,19 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>{service} hat etwas Unerwartetes gesendet</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/auto_tag.py" line="+122"/>
+        <location filename="../src/auto_tag.py" line="+128"/>
         <source>Tick what to look up for %n selected song(s).</source>
         <translation>
             <numerusform>Hake an, was für %n ausgewähltes Lied gesucht werden soll.</numerusform>
             <numerusform>Hake an, was für %n ausgewählte Lieder gesucht werden soll.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location line="+4"/>
+        <source>%n of them checked before</source>
+        <translation>
+            <numerusform>%n davon schon geprüft</numerusform>
+            <numerusform>%n davon schon geprüft</numerusform>
         </translation>
     </message>
     <message>
@@ -8996,6 +9009,26 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
         <location line="+3"/>
         <source>But replace plain lyrics with timed ones when found</source>
         <translation>Einfache Liedtexte mit zeitlich abgestimmten ersetzen, wenn vorhanden</translation>
+    </message>
+    <message>
+        <location line="+28"/>
+        <source>Skip songs checked before</source>
+        <translation>Schon geprüfte Lieder überspringen</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Auto-Tag writes the date it last looked a song up into the file (MUSICHIVECHECKED). Songs that have one are left out.</source>
+        <translation>Auto-Tag schreibt in die Datei, wann es ein Lied zuletzt nachgeschlagen hat (MUSICHIVECHECKED). Lieder mit einem solchen Datum werden ausgelassen.</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Force Look Up</source>
+        <translation>Suche erzwingen</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Look up all selected songs, also those checked before</source>
+        <translation>Alle ausgewählten Lieder nachschlagen, auch schon geprüfte</translation>
     </message>
 </context>
 <context>

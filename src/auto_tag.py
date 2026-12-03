@@ -4,7 +4,8 @@ What is looked up is ticked in one window: genres, mood, BPM and key, year,
 publisher, names in Latin letters, everything else MusicBrainz knows, and lyrics. Apart from genres (which can be
 added to or replace a song's own) and lyrics (which have their own options),
 only tags a song does not have yet are filled in. Nothing is written here: the
-results go back to the main window, which saves them.
+results go back to the main window, which saves them, with the date of the check
+(CHECKED_TAG) in every song looked up. Songs that have one can be skipped.
 """
 
 import threading
@@ -64,6 +65,8 @@ PUBLISHER_KEY = "autoTag/publisher"
 LATIN_KEY = "autoTag/latin"
 EVERYTHING_KEY = "autoTag/everything"
 LYRICS_KEY = "autoTag/lyrics"
+SKIP_CHECKED_KEY = "autoTag/skipChecked"
+CHECKED_TAG = "musichivechecked"  # in the files: the day Auto-Tag last looked the song up
 ADD, REPLACE = 0, 1  # the entries of autoTagMode, in order
 
 # A Localised tag for each name, and the tag holding that name.
@@ -102,6 +105,7 @@ class AutoTagOptions:
     latin: bool = False
     everything: bool = False  # all else MusicBrainz knows
     lyrics: LyricsOptions | None = None
+    skip_checked: bool = True  # leave out songs with a CHECKED_TAG
 
     @property
     def tags(self) -> bool:
@@ -113,14 +117,28 @@ class AutoTagOptions:
 
 
 def ask_auto_tag(
-    ui_path: Path, parent: QWidget, song_count: int, settings, can_find_tempo: bool
+    ui_path: Path, parent: QWidget, song_count: int, settings, can_find_tempo: bool,
+    checked_count: int | None = None,
 ) -> AutoTagOptions | None:
     """Ask what to look up for the selected songs; None if cancelled. The answers
-    are remembered for next time."""
+    are remembered for next time. `checked_count` is how many of them were checked
+    before (None: not known yet, as before an import)."""
     d = load_dialog(ui_path, parent)
     d.autoTagCountLabel.setText(
         tr("Tick what to look up for %n selected song(s).", "", song_count)
     )
+    d.autoTagSkipChecked.setChecked(settings.value(SKIP_CHECKED_KEY, True, type=bool))
+    d.autoTagCheckedLabel.setVisible(bool(checked_count))
+    d.autoTagCheckedLabel.setText(tr("%n of them checked before", "", checked_count or 0))
+    d.autoTagForce.setVisible(bool(checked_count))
+    forced = False
+
+    def force() -> None:
+        nonlocal forced
+        forced = True
+        d.accept()
+
+    d.autoTagForce.clicked.connect(lambda _checked=False: force())
     boxes = {
         GENRES_KEY: (d.autoTagGenres, True),
         MOOD_KEY: (d.autoTagMood, False),
@@ -149,9 +167,11 @@ def ask_auto_tag(
     ok = d.autoTagButtonBox.button(QDialogButtonBox.StandardButton.Ok)
 
     def update_ok() -> None:  # nothing ticked: nothing to do
-        ok.setEnabled(any(box.isChecked() for box, _default in boxes.values()))
+        ticked = any(box.isChecked() for box, _default in boxes.values())
+        ok.setEnabled(ticked and not (checked_count == song_count and d.autoTagSkipChecked.isChecked()))
+        d.autoTagForce.setEnabled(ticked)
 
-    for box, _default in boxes.values():
+    for box in (d.autoTagSkipChecked, *(box for box, _default in boxes.values())):
         box.toggled.connect(lambda _on: update_ok())
     update_ok()
     d.autoTagButtonBox.accepted.connect(d.accept)
@@ -163,6 +183,7 @@ def ask_auto_tag(
     for key, (box, _default) in boxes.items():
         if box.isEnabled():
             settings.setValue(key, box.isChecked())
+    settings.setValue(SKIP_CHECKED_KEY, d.autoTagSkipChecked.isChecked())
     settings.setValue(GENRE_COUNT_KEY, d.autoTagGenreCount.currentIndex())
     settings.setValue(MODE_KEY, d.autoTagMode.currentIndex())
     lyrics = None
@@ -189,6 +210,7 @@ def ask_auto_tag(
         latin=d.autoTagLatin.isChecked(),
         everything=d.autoTagEverything.isChecked(),
         lyrics=lyrics,
+        skip_checked=d.autoTagSkipChecked.isChecked() and not forced,
     )
     d.deleteLater()
     return options
@@ -220,14 +242,16 @@ def remembered_options(settings, can_find_tempo: bool) -> AutoTagOptions:
         latin=ticked(LATIN_KEY),
         everything=ticked(EVERYTHING_KEY),
         lyrics=lyrics,
+        skip_checked=ticked(SKIP_CHECKED_KEY, True),
     )
 
 
 class AutoTagTask(QRunnable):
     """Looks up the tags `options` asks for. Reports through `signals`:
     auto_tag_progress(done, total), then auto_tag_finished(results, songs without
-    genres found, problems, stopped), where results are (path, genres ([] if none
-    were found or asked for), {tag: value} for the other tags).
+    genres found, problems, stopped, checked), where results are (path, genres ([] if none
+    were found or asked for), {tag: value} for the other tags), and checked
+    is the paths of the songs for which every lookup was answered.
 
     The songs of one album share its genres, year and publisher, so each album is
     looked up once; songs without an album, and those of compilations, have their
@@ -434,10 +458,12 @@ class AutoTagTask(QRunnable):
         results: list[tuple[Path, list[str], dict[str, str]]] = []
         not_found = 0
         problems: list[str] = []
+        checked: list[Path] = []
         for done, song in enumerate(self._songs, start=1):
             if self._cancel.is_set():
                 break
             genres: list[str] = []
+            readable = True
             if genres_wanted:
                 try:
                     genres = self._genres(song)
@@ -454,7 +480,7 @@ class AutoTagTask(QRunnable):
                 try:
                     tags = read_editable_file(song.path).tags
                 except Exception:  # an unreadable file is left alone
-                    tags = None
+                    tags, readable = None, False
                 for name, lookup in list(others.items()) if tags is not None else []:
                     if self._cancel.is_set():
                         break
@@ -467,9 +493,11 @@ class AutoTagTask(QRunnable):
                     except Exception as problem:  # never let a thread die silently
                         problems.append(str(problem))
                         del others[name]
+            if not problems and readable and not self._cancel.is_set():
+                checked.append(song.path)
             if genres or extra:
                 results.append((song.path, genres, extra))
             self._signals.auto_tag_progress.emit(done, len(self._songs))
         self._signals.auto_tag_finished.emit(
-            results, not_found, "\n".join(dict.fromkeys(problems)), self._cancel.is_set()
+            results, not_found, "\n".join(dict.fromkeys(problems)), self._cancel.is_set(), checked
         )

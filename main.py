@@ -188,7 +188,7 @@ from src.online_search import (
     OnlineKeys,
     OnlineSearch,
 )
-from src.auto_tag import AutoTagSong, ask_auto_tag, remembered_options
+from src.auto_tag import CHECKED_TAG, AutoTagSong, ask_auto_tag, remembered_options
 from src.import_songs import FileDropFilter, ImportSignals, ImportTask, ask_import, collect
 from src.music_library import SUPPORTED_EXTENSIONS
 from src.check_covers import CheckCoversTool
@@ -4824,17 +4824,35 @@ class MusicHive:
             self.show_status(tr("Wait for the scan to finish"))
             return
         options = ask_auto_tag(
-            AUTO_TAG_UI_FILE, parent, len(rows), self.settings, self.online_search.can_find_tempo
+            AUTO_TAG_UI_FILE, parent, len(rows), self.settings, self.online_search.can_find_tempo,
+            len(self.checked_rows(rows)),
         )
         if options is None:
             return
         self.start_auto_tag(rows, options)
+
+    def checked_rows(self, rows: list[int]) -> set[int]:
+        """Those of these library rows Auto-Tag has looked up before."""
+        library = self.loaded_library
+        if library is None:
+            return set()
+        try:
+            dates = library_db.load_tag_values(library.db_path, [CHECKED_TAG])
+        except sqlite3.Error:
+            return set()
+        return {row for row in rows if self.relative_path(self.tracks[row]) in dates}
 
     def start_auto_tag(self, rows: list[int], options) -> None:
         """Auto-tag these library rows as `options` (an AutoTagOptions) asks."""
         library = self.loaded_library
         if library is None or not rows or self.auto_tag_library is not None or self.auto_lyrics_library is not None:
             return
+        if options.skip_checked:
+            checked = self.checked_rows(rows)
+            rows = [row for row in rows if row not in checked]
+            if not rows:
+                self.show_status(tr("These songs were all checked before"))
+                return
         songs = []
         lyrics_songs = []
         # The genres the songs have now, to add the found ones to; None: replace them.
@@ -4875,7 +4893,8 @@ class MusicHive:
     def on_auto_tag_progress(self, done: int, total: int) -> None:
         self.show_status(tr("Looking up tags: {done} of {total}…").format(done=done, total=total))
 
-    def on_auto_tag_finished(self, results: list, not_found: int, error: str, stopped: bool) -> None:
+    def on_auto_tag_finished(self, results: list, not_found: int, error: str, stopped: bool,
+                             checked: list) -> None:
         library = self.auto_tag_library
         self.auto_tag_library = None
         current, self.auto_tag_current = self.auto_tag_current, None
@@ -4889,14 +4908,12 @@ class MusicHive:
                 self.window, tr("Auto-Tag"),
                 tr("Not everything could be looked up.\n\n{error}").format(error=error),
             )
-        if not results:
-            self.show_status(tr("Nothing new was found for the selected songs"))
-            self.start_auto_lyrics(library)
-            return
         self.tags_saved_note = tr(" (no genres found for {not_found})").format(
             not_found=not_found,
         ) if not_found else ""
-        jobs = []
+        today = datetime.date.today().isoformat()
+        wanted = {path: {CHECKED_TAG: today} for path in checked}
+        new_tags = 0
         for path, genres, extra in results:
             changes = dict(extra)  # all but genres: only where the song has none
             if genres and current is not None:  # keep the songs' own genres
@@ -4907,9 +4924,14 @@ class MusicHive:
             if genres:
                 changes["genre"] = "; ".join(genres)
             if changes:
-                jobs.append(TagJob(path, TagChanges(changes)))
+                new_tags += 1
+                wanted.setdefault(path, {}).update(changes)
+        jobs = [TagJob(path, TagChanges(changes)) for path, changes in wanted.items()]
+        if not new_tags:
+            self.tags_saved_note += tr(" (nothing new was found)")
         if not jobs:
-            self.show_status(tr("The selected songs have everything that was found already"))
+            self.tags_saved_note = ""
+            self.show_status(tr("Nothing new was found for the selected songs"))
             self.start_auto_lyrics(library)
             return
         self.show_status(tr("Saving the tags of %n song(s)…", "", len(jobs)))
@@ -4924,7 +4946,8 @@ class MusicHive:
         self.show_status(tr("Looking up lyrics: {done} of {total}…").format(done=done, total=total))
 
     def on_auto_lyrics_finished(
-        self, results: list, not_found: int, skipped: int, upgraded: int, error: str, stopped: bool
+        self, results: list, not_found: int, skipped: int, upgraded: int, error: str, stopped: bool,
+        checked: list,
     ) -> None:
         library = self.auto_lyrics_library
         self.auto_lyrics_library = None
@@ -4948,7 +4971,7 @@ class MusicHive:
             notes.append(tr("none found for {not_found}").format(not_found=not_found))
         if skipped:
             notes.append(tr("{skipped} already had lyrics").format(skipped=skipped))
-        if not results:
+        if not results and not checked:
             self.show_status(tr("No lyrics were saved") + (f" ({', '.join(notes)})" if notes else ""))
             return
         self.tags_saved_note = f" ({', '.join(notes)})" if notes else ""
@@ -4961,8 +4984,16 @@ class MusicHive:
                 jobs.append(TagJob(path, TagChanges({HAS_LYRICS_TAG: "true"}), lrc_text=text))
             else:
                 jobs.append(TagJob(path, TagChanges({"lyrics": text, HAS_LYRICS_TAG: "true"})))
-        count = len(jobs)
-        self.show_status(tr("Saving the lyrics of %n song(s)…", "", count))
+        today = datetime.date.today().isoformat()
+        found = {job.path: job for job in jobs}
+        for path in checked:
+            if path not in found:
+                jobs.append(TagJob(path, TagChanges({CHECKED_TAG: today})))
+            else:
+                found[path].changes.tags[CHECKED_TAG] = today
+        count = len(results)
+        if count:
+            self.show_status(tr("Saving the lyrics of %n song(s)…", "", count))
         self.tag_writer.save_tags(
             jobs, library.root, library.db_path, tr("Find lyrics: %n song(s)", "", count)
         )
