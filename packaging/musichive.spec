@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.17.1
+Version:        1.17.2
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,8 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Fri Dec 04 2026 MusicHive - 1.17.2-1
+- When ListenBrainz shows a browser check instead of answering, MusicHive says so and tries again later, instead of "ListenBrainz sent something unexpected"
 * Thu Dec 03 2026 MusicHive - 1.17.1-1
 - Auto-Tag writes the date it last checked a song into the file (MUSICHIVECHECKED) and skips such songs next time, if you like. Force Look Up looks them up again
 * Thu Dec 03 2026 MusicHive - 1.17.0-1

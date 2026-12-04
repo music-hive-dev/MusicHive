@@ -58,7 +58,14 @@ def _request(token: str, path: str, body: dict | None = None) -> dict:
     request = urllib.request.Request(f"{API_URL}/{path}", data=data, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
-            answer = json.loads(response.read() or b"{}")
+            raw = response.read()
+            if "html" in (response.headers.get("Content-Type") or "").lower():
+                # An HTML page instead of an answer: ListenBrainz's gateway asks
+                # for a browser check (JavaScript), which an app cannot pass.
+                raise ListenBrainzError(0, tr(
+                    "ListenBrainz is showing a browser check instead of answering; try again later"
+                ))
+            answer = json.loads(raw or b"{}")
             return answer if isinstance(answer, dict) else {}
     except urllib.error.HTTPError as error:
         try:

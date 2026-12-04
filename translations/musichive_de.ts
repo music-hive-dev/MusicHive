@@ -6384,7 +6384,12 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         </translation>
     </message>
     <message>
-        <location filename="../src/listenbrainz.py" line="+73"/>
+        <location filename="../src/listenbrainz.py" line="+66"/>
+        <source>ListenBrainz is showing a browser check instead of answering; try again later</source>
+        <translation>ListenBrainz zeigt eine Browser-Prüfung statt einer Antwort; versuche es später erneut</translation>
+    </message>
+    <message>
+        <location line="+14"/>
         <location line="+328"/>
         <source>ListenBrainz did not accept the token; check it in the secrets file</source>
         <translation>ListenBrainz hat das Token nicht angenommen; prüfe es in der Geheimnisdatei</translation>
