@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.17.2
+Version:        1.18.0
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,12 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Sun Dec 06 2026 MusicHive - 1.18.0-1
+- The Suggestions tab is laid out in shelves, each with a large heading and Show all: Jump back in (albums you played lately), Picked for you, New from your artists, Coming soon, Worth downloading and On this day
+- New releases: albums, EPs and singles by the artists in your library from the last three months, and those announced for the next six, with their covers, from MusicBrainz. Find It looks for one on your Subsonic server, or opens it on MusicBrainz. Not This One hides a release for good
+- Worth downloading only suggests songs your Subsonic server doesn't have itself, from Deezer or another service behind it
+- Song cards: right-click a song and choose Share Song Card to get a picture of it to share, on its cover's colour, with how often and how long you listened to it, since when, and its place among your most played songs. Copy it into a chat or save it
+- Tooltips wait a little longer before they show up
 * Fri Dec 04 2026 MusicHive - 1.17.2-1
 - When ListenBrainz shows a browser check instead of answering, MusicHive says so and tries again later, instead of "ListenBrainz sent something unexpected"
 * Thu Dec 03 2026 MusicHive - 1.17.1-1

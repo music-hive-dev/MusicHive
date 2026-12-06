@@ -210,6 +210,7 @@ from src.fix_listens import FixListensDialog
 from src.link_plays import LinkPlaysDialog
 from src.play_history import ImportResult, PlayHistoryDialog
 from src.stats_view import CUSTOM_WIDGETS as STATS_WIDGETS, StatsTab
+from src.song_card import SongCard, SongCardDialog, rank_of
 from src.year_review import YearReviewDialog
 from src.settings_transfer import export_settings, import_settings
 from src.sound_settings import CROSSFADE_KEY, SoundSettingsTab, load_sound_settings
@@ -251,6 +252,7 @@ from src.subsonic import (
 from src.subsonic_view import SubsonicPartySource, SubsonicTab
 from src.same_name import ID_TAGS, identity
 from src.same_name import mark as mark_shared_names
+from src.new_releases import NewRelease, NewReleases, library_artists, titles
 from src.on_this_day import DATE_TAGS, albums_on
 from src.suggestions_view import SuggestionsTab
 from src.letter_bar import LetterBar
@@ -379,6 +381,7 @@ COVER_WINDOW_UI_FILE = UI_DIR / "cover_window.ui"
 CAST_WINDOW_UI_FILE = UI_DIR / "cast_window.ui"
 PARTY_WINDOW_UI_FILE = UI_DIR / "party.ui"
 YEAR_REVIEW_UI_FILE = UI_DIR / "year_review.ui"
+SONG_CARD_UI_FILE = UI_DIR / "song_card.ui"
 PARTY_RECAP_UI_FILE = UI_DIR / "party_recap.ui"
 REMOTE_WINDOW_UI_FILE = UI_DIR / "remote.ui"
 PARTY_CODE_KEY = "partyAddressCode"  # + "/party" or "/remote": the code in the address
@@ -542,6 +545,7 @@ MENU_ICONS = {
     "paste": "clipboard-paste",
     "select_all": "list-check",
     "save_image": "save",
+    "song_card": "image",
     "edit": "pencil",
     "delete_from_playlist": "x",
     "delete_file": "trash",
@@ -839,10 +843,15 @@ class ComboItemDelegate(QStyledItemDelegate):
         return super().sizeHint(option, index)
 
 
+TOOLTIP_DELAY_MS = 1500  # Qt's own 700 brings them up while the mouse only passes by
+
+
 class AssetIconStyle(QProxyStyle):
     """Replaces the icons Qt takes from the system theme with the app's own.
 
-    These appear on dialog buttons, in message boxes and in the search box.
+    These appear on dialog buttons, in message boxes and in the search box. It also
+    holds tooltips back a while, also after another one was shown, so they don't
+    pop up while the mouse only passes by.
     """
 
     ICONS = {
@@ -898,6 +907,13 @@ class AssetIconStyle(QProxyStyle):
                         )
                     widget.setPalette(palette)
         return super().polish(target)
+
+    def styleHint(self, hint, option=None, widget=None, returnData=None):
+        if hint == QStyle.StyleHint.SH_ToolTip_WakeUpDelay:
+            return TOOLTIP_DELAY_MS
+        if hint == QStyle.StyleHint.SH_ToolTip_FallAsleepDelay:
+            return 0  # the next tooltip waits as long, not a moment as Qt would have it
+        return super().styleHint(hint, option, widget, returnData)
 
     def standardIcon(self, standardIcon, option=None, widget=None):
         name = self.ICONS.get(standardIcon)
@@ -1691,6 +1707,7 @@ class MusicHive:
         self.stats_tab.play_rows.connect(self.play_rows)
         self.stats_tab.link_requested.connect(self.show_link_plays)
         self._year_review: YearReviewDialog | None = None  # made when first opened
+        self._song_card: SongCardDialog | None = None  # made when first opened
         w.statsYearReview.clicked.connect(self.show_year_review)
         self._link_dialog: LinkPlaysDialog | None = None  # made when first opened
         if self.loaded_library is not None:
@@ -2627,6 +2644,8 @@ class MusicHive:
         if self.auto_dj is not None:
             self.auto_dj.shutdown()
         self.artist_info.shutdown()
+        if hasattr(self, "new_releases"):
+            self.new_releases.shutdown()
         self.online_search.shutdown()
         if self.level_tool is not None:
             self.level_tool.shutdown()
@@ -3304,6 +3323,36 @@ class MusicHive:
                 self.artist_info.image,
             )
         self._year_review.open_dialog()
+
+    def show_song_card(self, row: int) -> None:
+        """A song as a picture to share, with how much it has been listened to."""
+        info = self.library_model.info(row)
+        library = self.loaded_library
+        if info is None or library is None or not 0 <= row < len(self.tracks):
+            return
+        first = None
+        try:
+            with library_db.connect(library.db_path) as conn:
+                found = conn.execute(
+                    "SELECT MIN(played_at) FROM play_log WHERE rel_path = ? AND time_known = 1",
+                    (self.relative_path(self.tracks[row]),),
+                ).fetchone()
+            if found and found[0]:
+                first = datetime.datetime.fromtimestamp(found[0])
+        except (sqlite3.Error, OSError, ValueError):
+            pass
+        model = self.library_model
+        counts = [i.play_count for r in range(model.rowCount()) if (i := model.info(r)) is not None]
+        card = SongCard(
+            title=info.title, artist=info.artist, album=info.album, year=info.year,
+            plays=info.play_count, seconds=info.play_count * (info.duration_ms or 0) // 1000,
+            first_played=first,
+            added=datetime.datetime.fromtimestamp(info.added_at) if info.added_at else None,
+            rank=rank_of(info.play_count, counts),
+        )
+        if self._song_card is None:
+            self._song_card = SongCardDialog(SONG_CARD_UI_FILE, self.window, QIcon(str(APP_ICON_FILE)))
+        self._song_card.open_dialog(card, decode_cover(read_track_details(self.tracks[row]).cover))
 
     def show_link_plays(self, artist: str = "", title: str = "") -> None:
         if self._link_dialog is None:
@@ -4039,6 +4088,7 @@ class MusicHive:
         self.add_go_to_submenu(menu, row, info)
         add(menu, tr("Show in File Manager"), "show_in_files",
             lambda: self.show_in_file_manager([self.tracks[row]]))
+        add(menu, tr("Share Song Card…"), "song_card", lambda: self.show_song_card(row))
         menu.addSeparator()
 
         marked = self.play_order.stop_after_offset() == 0
@@ -4210,6 +4260,7 @@ class MusicHive:
             menu, tr("Show in File Manager{several}").format(several=several), "show_in_files",
             lambda: self.show_in_file_manager([self.tracks[r] for r in rows]),
         )
+        add(menu, tr("Share Song Card…"), "song_card", lambda: self.show_song_card(row))
         menu.addSeparator()
 
         if source == "upcoming":
@@ -8377,7 +8428,7 @@ class MusicHive:
             self.stats_tab.shown()
         # The Suggestions tab looks again when it opens after new songs played.
         if w.podcastsTab.currentWidget() is w.suggestionsTab:
-            self.refresh_on_this_day()
+            self.refresh_suggestion_shelves(look_online=True)
             if self.suggestions_stale:
                 self.refresh_suggestions()
 
@@ -8526,6 +8577,16 @@ class MusicHive:
         tab.open_artist.connect(self.go_to)
         tab.open_server_artist.connect(self.show_server_artist)
         tab.refresh_requested.connect(self.refresh_suggestions)
+        tab.open_artist_named.connect(self.open_artist_named)
+        tab.find_release.connect(self.find_new_release)
+        # New releases by the library's artists, looked for when the tab is opened.
+        self.new_releases = NewReleases(library_db.data_dir(), self.window)
+        tab.dismiss_releases.connect(self.new_releases.dismiss)
+        self.new_releases.updated.connect(lambda _releases: self.show_new_releases())
+        self.new_releases.cover_ready.connect(tab.release_cover)
+        self.new_releases.failed.connect(
+            lambda error: tab.set_status(tr("Cannot look for new releases: {error}").format(error=error))
+        )
         self.auto_dj.suggested.connect(self.on_suggested)
         self.subsonic.job_done.connect(self.on_suggestion_download_done)
         # The weekly Discover playlist: looked at soon after starting, then every hour.
@@ -8574,10 +8635,12 @@ class MusicHive:
         w.podcastsTab.setCurrentWidget(w.subsonicTab)
         self.subsonic_tab.open_artist_of(song)
 
-    def refresh_on_this_day(self) -> None:
-        """The library's albums released on today's date, for the Suggestions tab."""
+    def refresh_suggestion_shelves(self, look_online: bool = False) -> None:
+        """What the Suggestions tab shows besides the suggested songs: albums played
+        lately, albums released on today's date, and new releases (looked for online
+        if `look_online` and it is due)."""
         library = self.loaded_library
-        albums = []
+        albums, recent = [], []
         if library is not None:
             try:
                 dates = library_db.load_tag_values(library.db_path, list(DATE_TAGS))
@@ -8588,7 +8651,79 @@ class MusicHive:
                 datetime.date.today(), groups,
                 lambda row: dates.get(self.relative_path(self.tracks[row]), {}),
             )
+            model = self.library_model
+            played = []
+            for group in groups:
+                last = max((
+                    info.last_played or 0 for row in group.rows if (info := model.info(row)) is not None
+                ), default=0)
+                if last and group.name:
+                    played.append((last, group))
+            played.sort(key=lambda entry: -entry[0])
+            recent = [group for _last, group in played]
         self.suggestions_tab.show_albums(albums)
+        self.suggestions_tab.show_recent(recent)
+        self.show_new_releases()
+        if look_online and library is not None and self.new_releases.due(library.id):
+            self.look_for_new_releases()
+
+    def look_for_new_releases(self) -> None:
+        library = self.loaded_library
+        try:
+            tags = library_db.load_tag_values(library.db_path, [
+                "musicbrainzartistid", "musicbrainzalbumartistid", "musicbrainzreleasegroupid",
+            ])
+        except sqlite3.Error:
+            return
+        songs, owned = [], set()
+        for row, path in enumerate(self.tracks):
+            info = self.library_model.info(row)
+            if info is None:
+                continue
+            own = tags.get(self.relative_path(path), {})
+            songs.append((info.artist, own.get("musicbrainzartistid", ""), info.album, info.title))
+            if info.album_artist and info.album_artist.casefold() != info.artist.casefold():
+                songs.append((info.album_artist, own.get("musicbrainzalbumartistid", ""), info.album, ""))
+            owned.update(part.strip().lower() for part in own.get("musicbrainzreleasegroupid", "").split(";"))
+        owned.discard("")
+        self.new_releases.check(library.id, library_artists(songs), owned)
+
+    def show_new_releases(self) -> None:
+        """The new releases last found for this library, without those it has got since."""
+        library = self.loaded_library
+        releases = self.new_releases.releases(library.id) if library is not None else []
+        if releases:
+            had = set()
+            for row in range(len(self.tracks)):
+                info = self.library_model.info(row)
+                if info is not None and info.album:
+                    for name in {info.artist.casefold(), info.album_artist.casefold()}:
+                        had.update((name, title) for title in titles(info.album))
+            releases = [
+                release for release in releases
+                if not any((release.artist.casefold(), title) in had for title in titles(release.title))
+            ]
+        for release in releases:  # the covers already fetched; new ones come by cover_ready
+            if path := self.new_releases.cover(release.id):
+                self.suggestions_tab.release_cover(release.id, path)
+        self.suggestions_tab.show_releases(releases)
+
+    def open_artist_named(self, name: str) -> None:
+        """A library artist, by name (from a new release)."""
+        wanted = name.casefold()
+        for field in ("album_artist", "artist"):
+            for row in range(len(self.tracks)):
+                info = self.library_model.info(row)
+                if info is not None and getattr(info, field).casefold() == wanted:
+                    self.go_to(row, field)
+                    return
+
+    def find_new_release(self, release: NewRelease) -> None:
+        """Look for a new release on the Subsonic server, or else show it on MusicBrainz."""
+        if self.subsonic.configured:
+            self.search_subsonic(f"{release.artist} {release.title}")
+        elif not QDesktopServices.openUrl(QUrl(release.url)):
+            self.show_status(tr("Cannot open the web browser"))
 
     def on_suggested(self, rows: list[int], songs: list[SubsonicSong], purpose: str) -> None:
         if purpose == "discover":
@@ -8770,7 +8905,7 @@ class MusicHive:
         self.library_match = match
         # The albums in the Suggestions tab are library rows, which have changed.
         if hasattr(self, "suggestions_tab"):
-            self.refresh_on_this_day()
+            self.refresh_suggestion_shelves()
 
     # ----- names written another way (the tag editor's Localised tab) -----
 

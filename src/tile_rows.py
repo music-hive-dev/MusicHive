@@ -15,6 +15,9 @@ from src.podcast_view import HEADING_ROLE, ID_ROLE, ROW_PADDING, CoverRowDelegat
 
 TILES_ROLE = ID_ROLE + 13  # the Tiles of a row
 MORE_ROLE = ID_ROLE + 14  # what a "show all" row opens
+SECTION_ROLE = ID_ROLE + 15  # a section's heading: (the text on the right, what a click on it opens)
+SECTION_SPACE = 18  # above a section's heading
+SECTION_SCALE = 1.45  # its name, against the list's font
 TILES = 5  # in a row
 TILE_GAP = 10
 TILE_MAX = 150  # pixels, a tile's cover
@@ -44,6 +47,7 @@ class TileRowDelegate(CoverRowDelegate):
         self.covers: dict[str, QPixmap] = {}
         self.chosen: list = []  # the `what` of the tiles drawn as chosen
         self.plain_names = False  # tiles are chosen by a click, not links: no underline
+        self.tile_max = TILE_MAX  # a cover's largest side
         self._icons: dict[str, QIcon] = {}
 
     def set_cover(self, key: str, image: QImage, circle: bool = False) -> None:
@@ -54,13 +58,11 @@ class TileRowDelegate(CoverRowDelegate):
             pixmap = square_pixmap(image, side, rounded=not circle)
             self.covers[key] = rounded_pixmap(pixmap, circle=True) if circle else pixmap
 
-    @staticmethod
-    def _side(width: int) -> int:
-        return max(40, min(TILE_MAX, (width - 2 * ROW_PADDING - (TILES - 1) * TILE_GAP) // TILES))
+    def _side(self, width: int) -> int:
+        return max(40, min(self.tile_max, (width - 2 * ROW_PADDING - (TILES - 1) * TILE_GAP) // TILES))
 
-    @classmethod
-    def _boxes(cls, rect: QRect, font: QFont, count: int) -> list[QRect]:
-        side = cls._side(rect.width())
+    def _boxes(self, rect: QRect, font: QFont, count: int) -> list[QRect]:
+        side = self._side(rect.width())
         height = side + 4 + 2 * QFontMetrics(font).height()
         return [
             QRect(rect.left() + ROW_PADDING + number * (side + TILE_GAP), rect.top() + ROW_PADDING, side, height)
@@ -74,6 +76,8 @@ class TileRowDelegate(CoverRowDelegate):
             return QSize(100, self._side(width) + 4 + lines + 2 * ROW_PADDING + TILE_MARGIN)
         if index.data(MORE_ROLE) is not None:
             return QSize(100, QFontMetrics(option.font).height() + 2 * ROW_PADDING + 4)
+        if index.data(SECTION_ROLE) is not None:
+            return QSize(100, QFontMetrics(self._section_font(option.font)).height() + SECTION_SPACE + 6)
         return super().sizeHint(option, index)
 
     def paint(self, painter: QPainter, option, index) -> None:
@@ -82,6 +86,8 @@ class TileRowDelegate(CoverRowDelegate):
             self._paint_tiles(painter, option, index, tiles)
         elif index.data(MORE_ROLE) is not None:
             self._paint_more(painter, option, index)
+        elif index.data(SECTION_ROLE) is not None:
+            self._paint_section(painter, option, index)
         else:
             super().paint(painter, option, index)
 
@@ -138,15 +144,60 @@ class TileRowDelegate(CoverRowDelegate):
                          index.data(Qt.ItemDataRole.DisplayRole) or "")
         painter.restore()
 
-    # ----- what is under the mouse -----
+    @staticmethod
+    def _section_font(font: QFont) -> QFont:
+        big = QFont(font)
+        big.setBold(True)
+        if font.pointSizeF() > 0:
+            big.setPointSizeF(font.pointSizeF() * SECTION_SCALE)
+        else:
+            big.setPixelSize(round(font.pixelSize() * SECTION_SCALE))
+        return big
 
     @classmethod
-    def _parts(cls, rect: QRect, side: int, font: QFont, index) -> list[tuple[int, QRect, object]]:
+    def _section_link(cls, rect: QRect, font: QFont, text: str) -> QRect:
+        """Where the text on the right of a section's heading is."""
+        bold = QFont(font)
+        bold.setBold(True)
+        width = QFontMetrics(bold).horizontalAdvance(text)
+        title = QFontMetrics(cls._section_font(font))
+        return QRect(rect.right() - ROW_PADDING - TILE_MARGIN - width, rect.bottom() - title.height() - 2,
+                     width, title.height())
+
+    def _paint_section(self, painter: QPainter, option, index) -> None:
+        """A section's name, large, and on the right what leads to all of it."""
+        more, _target = index.data(SECTION_ROLE)
+        painter.save()
+        font = self._section_font(option.font)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.colour(theme.TEXT)))
+        link = self._section_link(option.rect, option.font, more) if more else QRect()
+        room = option.rect.adjusted(ROW_PADDING, 0, -ROW_PADDING, -4)
+        if more:
+            room.setRight(link.left() - TILE_GAP)
+        name = QFontMetrics(font).elidedText(
+            index.data(Qt.ItemDataRole.DisplayRole) or "", Qt.TextElideMode.ElideRight, room.width()
+        )
+        painter.drawText(room, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom, name)
+        if more:
+            font = QFont(option.font)
+            font.setBold(True)
+            font.setUnderline(self.hovered == (index.row(), MORE_PART))
+            colour = QColor(theme.colour(theme.TEXT))
+            colour.setAlpha(255 if font.underline() else theme.DIMMED_ALPHA)
+            painter.setFont(font)
+            painter.setPen(colour)
+            painter.drawText(link, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, more)
+        painter.restore()
+
+    # ----- what is under the mouse -----
+
+    def _parts(self, rect: QRect, side: int, font: QFont, index) -> list[tuple[int, QRect, object]]:
         """(part, where it is, what a click on it is for) of a row."""
         tiles = index.data(TILES_ROLE)
         if tiles:
             found, line = [], QFontMetrics(font).height()
-            for number, (box, tile) in enumerate(zip(cls._boxes(rect, font, len(tiles)), tiles)):
+            for number, (box, tile) in enumerate(zip(self._boxes(rect, font, len(tiles)), tiles)):
                 if tile.link is not None and tile.detail:  # (before its tile, which it lies on)
                     width = min(box.width(), QFontMetrics(font).horizontalAdvance(tile.detail))
                     found.append((
@@ -159,6 +210,10 @@ class TileRowDelegate(CoverRowDelegate):
             width = min(QFontMetrics(font).horizontalAdvance(text), rect.width() - 2 * ROW_PADDING)
             box = QRect(rect.left() + ROW_PADDING, rect.top(), width, rect.height())
             return [(MORE_PART, box, index.data(MORE_ROLE))]
+        if index.data(SECTION_ROLE) is not None:
+            more, target = index.data(SECTION_ROLE)
+            if more:
+                return [(MORE_PART, self._section_link(rect, font, more), target)]
         return []
 
     def link_at(self, view, position: QPoint) -> tuple[tuple[int, int], object] | None:
@@ -191,6 +246,14 @@ def add_heading(view: QListWidget, text: str) -> None:
     row = QListWidgetItem(text)
     row.setData(HEADING_ROLE, True)
     row.setFlags(Qt.ItemFlag.NoItemFlags)
+    view.addItem(row)
+
+
+def add_section(view: QListWidget, text: str, more: str = "", target: object = None) -> None:
+    """A section's heading, large; `more` on its right is for `target` when clicked."""
+    row = QListWidgetItem(text)
+    row.setData(SECTION_ROLE, (more, target))
+    row.setFlags(Qt.ItemFlag.ItemIsEnabled)
     view.addItem(row)
 
 

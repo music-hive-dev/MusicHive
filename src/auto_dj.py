@@ -205,10 +205,13 @@ class AutoDj(QObject):
 
         songs: list[SubsonicSong] = []
         seen = set(avoid) | set(library)
-        for name in (similar or seed_artists)[: server_count * 2]:
+        # Only songs from the service behind the server: what is on the server itself
+        # can be found in the Subsonic tab anyway. More artists are asked, as many
+        # have songs on the server only.
+        for name in (similar or seed_artists)[: server_count * 3]:
             if len(songs) >= server_count:
                 break
-            song = self._from_server([name], seen, library)
+            song = self._from_server([name], seen, library, external_only=True)
             if song is not None:
                 songs.append(song)
                 seen.add(match_key(song.artist, song.title))
@@ -236,7 +239,12 @@ class AutoDj(QObject):
             return "library", random.choice(alike).row
         return None
 
-    def _from_server(self, artists: list[str], avoid: set[str], library: dict[str, int]) -> SubsonicSong | None:
+    def _from_server(
+        self, artists: list[str], avoid: set[str], library: dict[str, int], external_only: bool = False
+    ) -> SubsonicSong | None:
+        """A song by one of these artists that the library lacks. The party wants the
+        server's own first (nothing to fetch from a service); with `external_only`, only
+        songs from the service behind it (Deezer through octo-fiesta, say)."""
         if not self._subsonic.configured:
             return None
         for name in artists:
@@ -253,6 +261,9 @@ class AutoDj(QObject):
             ]
             # The server's own songs first: nothing needs downloading from a service.
             on_server = [song for song in fitting if not song.external]
+            if external_only:
+                fitting = [song for song in fitting if song.external]
+                on_server = []
             if on_server or fitting:
                 return random.choice(on_server or fitting)
         return None

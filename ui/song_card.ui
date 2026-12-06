@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>songCardDialog</class>
+ <widget class="QDialog" name="songCardDialog">
+  <property name="windowTitle">
+   <string>Song Card</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">QPushButton { padding: 9px 16px; }</string>
+  </property>
+  <layout class="QVBoxLayout" name="songCardLayout">
+   <property name="spacing">
+    <number>14</number>
+   </property>
+   <property name="sizeConstraint">
+    <enum>QLayout::SizeConstraint::SetFixedSize</enum>
+   </property>
+   <item>
+    <widget class="QLabel" name="songCardPreview">
+     <property name="minimumSize">
+      <size>
+       <width>432</width>
+       <height>540</height>
+      </size>
+     </property>
+     <property name="toolTip">
+      <string>How the picture looks. Copy it to paste it into a chat, or save it.</string>
+     </property>
+     <property name="alignment">
+      <set>Qt::AlignmentFlag::AlignCenter</set>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="songCardStatus">
+     <property name="styleSheet">
+      <string notr="true">color: rgba(255, 255, 255, 170);</string>
+     </property>
+     <property name="text">
+      <string notr="true"/>
+     </property>
+     <property name="alignment">
+      <set>Qt::AlignmentFlag::AlignCenter</set>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="songCardButtons">
+     <item>
+      <widget class="QPushButton" name="songCardCopy">
+       <property name="toolTip">
+        <string>Copy the picture, to paste it into a chat or a post</string>
+       </property>
+       <property name="text">
+        <string>Copy Image</string>
+       </property>
+       <property name="icon">
+        <iconset>
+         <normaloff>../assets/clipboard-copy.svg</normaloff>../assets/clipboard-copy.svg</iconset>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="songCardSave">
+       <property name="toolTip">
+        <string>Save the picture as a PNG file</string>
+       </property>
+       <property name="text">
+        <string>Save as Image…</string>
+       </property>
+       <property name="icon">
+        <iconset>
+         <normaloff>../assets/image.svg</normaloff>../assets/image.svg</iconset>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="songCardSpacer">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>0</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="songCardClose">
+       <property name="text">
+        <string>Close</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

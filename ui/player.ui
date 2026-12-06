@@ -2928,15 +2928,21 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
         <item>
          <layout class="QHBoxLayout" name="suggestionsTop">
           <item>
-           <widget class="QLabel" name="suggestionsIntro">
-            <property name="styleSheet">
-             <string notr="true">color: rgba(255, 255, 255, 170);</string>
+           <widget class="QLabel" name="suggestionsGreeting">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Ignored" vsizetype="Preferred">
+              <horstretch>1</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="font">
+             <font>
+              <pointsize>18</pointsize>
+              <bold>true</bold>
+             </font>
             </property>
             <property name="text">
-             <string>Songs that fit what you've been listening to, and albums released on this day. Songs from your library go straight into the queue; songs from the Subsonic server or Deezer are downloaded first, if you want them.</string>
-            </property>
-            <property name="wordWrap">
-             <bool>true</bool>
+             <string>Suggestions</string>
             </property>
            </widget>
           </item>
@@ -2946,7 +2952,7 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
              <string>Weekly “Discover” playlist</string>
             </property>
             <property name="toolTip">
-             <string>Every week, on Monday or the first day MusicHive is open after it, a playlist called “Discover” gets songs from your library that fit what you played that week. Songs from the Subsonic server or Deezer that would fit are listed in its description.</string>
+             <string>Every week, on Monday or the first day MusicHive is open after it, a playlist called “Discover” gets songs from your library that fit what you played that week. Songs that would fit from Deezer, or another service behind the Subsonic server, are listed in its description.</string>
             </property>
             <property name="checked">
              <bool>true</bool>
@@ -2973,7 +2979,7 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
         <item>
          <widget class="QListWidget" name="suggestionsList">
           <property name="toolTip">
-           <string>Click a song or album to choose it, or an artist's name to see the artist. Double-click to queue it, or to download a song you don't have yet. Right-click for more.</string>
+           <string>Click a song or album to choose it, or an artist's name to see the artist. Double-click to queue it, to download a song you don't have yet, or to look for a new release. Right-click for more.</string>
           </property>
           <property name="alternatingRowColors">
            <bool>true</bool>
@@ -3106,9 +3112,24 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
            </widget>
           </item>
           <item>
+           <widget class="QPushButton" name="suggestionsFind">
+            <property name="toolTip">
+             <string>Look for the chosen new release on the Subsonic server, or on MusicBrainz without one</string>
+            </property>
+            <property name="text">
+             <string>Find It</string>
+            </property>
+            <property name="icon">
+             <iconset>
+              <normalon>../assets/search.svg</normalon>
+             </iconset>
+            </property>
+           </widget>
+          </item>
+          <item>
            <widget class="QPushButton" name="suggestionsDismiss">
             <property name="toolTip">
-             <string>Don't suggest these songs again for now</string>
+             <string>Don't suggest these songs again for now, or these new releases again at all</string>
             </property>
             <property name="text">
              <string>Not This One</string>
