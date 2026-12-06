@@ -1,0 +1,9 @@
+Nyan Cat
+========
+
+assets/nyan.gif and assets/rainbow.png show Nyan Cat, created in 2011 by
+Chris Torres (prguitarman): https://www.nyan.cat
+
+Nyan Cat is not covered by MusicHive's licence (GPL-3.0-or-later). All rights
+to it remain with its creator. It is used here only as a fan tribute, in the
+optional View > Nyan Cat Progress Bar.

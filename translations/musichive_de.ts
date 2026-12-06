@@ -4,7 +4,7 @@
 <context>
     <name></name>
     <message>
-        <location filename="../main.py" line="+531"/>
+        <location filename="../main.py" line="+534"/>
         <source>Repeat off</source>
         <translation>Wiederholen aus</translation>
     </message>
@@ -181,7 +181,7 @@
         <translation>Setze zuerst DISCORD_CLIENT_ID in main.py</translation>
     </message>
     <message>
-        <location line="+240"/>
+        <location line="+246"/>
         <source>Edit this playlist&apos;s title, image and description</source>
         <translation>Titel, Bild und Beschreibung dieser Playlist bearbeiten</translation>
     </message>
@@ -278,12 +278,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="+64"/>
-        <location line="+1944"/>
+        <location line="+1961"/>
         <source>Text copied</source>
         <translation>Text kopiert</translation>
     </message>
     <message>
-        <location line="-1930"/>
+        <location line="-1947"/>
         <location line="+8"/>
         <source>Select some songs first</source>
         <translation>Wähle zuerst Lieder aus</translation>
@@ -316,13 +316,13 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
     </message>
     <message>
         <location line="-6"/>
-        <location line="+2029"/>
+        <location line="+2046"/>
         <location line="+41"/>
         <source>The playing song cannot be removed</source>
         <translation>Das spielende Lied kann nicht entfernt werden</translation>
     </message>
     <message>
-        <location line="-2047"/>
+        <location line="-2064"/>
         <source>Export settings</source>
         <translation>Einstellungen exportieren</translation>
     </message>
@@ -438,12 +438,12 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Nach Updates suchen</translation>
     </message>
     <message>
-        <location line="-1604"/>
+        <location line="-1610"/>
         <source>Another program uses these media keys: {keys}. MusicHive gets them only while it is in front.</source>
         <translation>Ein anderes Programm benutzt diese Medientasten: {keys}. MusicHive bekommt sie nur, wenn es im Vordergrund ist.</translation>
     </message>
     <message>
-        <location line="+409"/>
+        <location line="+415"/>
         <source>Importing songs: {done} of {total}…</source>
         <translation>Lieder werden importiert: {done} von {total}…</translation>
     </message>
@@ -483,7 +483,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         <translation>Lautstärke: {volume}% – klicken zum Stummschalten</translation>
     </message>
     <message>
-        <location line="+383"/>
+        <location line="+386"/>
         <source>Cannot count the player&apos;s plays: {error}</source>
         <translation>Die Wiedergaben des Players können nicht gezählt werden: {error}</translation>
     </message>
@@ -504,7 +504,7 @@ Das passiert beim nächsten Start von MusicHive, also starte es bitte neu.</tran
         </translation>
     </message>
     <message>
-        <location line="+198"/>
+        <location line="+212"/>
         <location line="+4597"/>
         <source>Radio: {name}</source>
         <translation>Radio: {name}</translation>
@@ -2324,7 +2324,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Das Lied konnte nicht geholt werden.</translation>
     </message>
     <message>
-        <location line="-8862"/>
+        <location line="-8885"/>
         <location line="+1"/>
         <source>Search your songs…</source>
         <translation>Deine Lieder durchsuchen…</translation>
@@ -2372,7 +2372,7 @@ Das löscht nur die Daten, die MusicHive dazu gespeichert hat. Deine Musikdateie
         <translation>Hier gibt es nichts zu suchen</translation>
     </message>
     <message>
-        <location line="+4498"/>
+        <location line="+4521"/>
         <location line="+18"/>
         <source>Stop Auto-Tagging</source>
         <translation>Auto-Tagging beenden</translation>
@@ -6131,7 +6131,7 @@ Wenn diese Tags seitdem erneut geändert wurden, wird das auch ersetzt.</numerus
         <translation>Album zeigen</translation>
     </message>
     <message>
-        <location filename="../main.py" line="-9188"/>
+        <location filename="../main.py" line="-9211"/>
         <location filename="../src/subsonic_view.py" line="-423"/>
         <location line="+17"/>
         <source>Albums</source>
@@ -7074,12 +7074,12 @@ Das Entfernen lässt sich nicht rückgängig machen. ListenBrainz entfernt sie i
         <location line="+392"/>
         <location line="+320"/>
         <location line="+146"/>
-        <location line="+3201"/>
+        <location line="+3203"/>
         <source>Artist</source>
         <translation>Künstler</translation>
     </message>
     <message>
-        <location line="-4240"/>
+        <location line="-4242"/>
         <location line="+186"/>
         <location line="+392"/>
         <location line="+320"/>
@@ -7781,7 +7781,7 @@ Das Entfernen lässt sich nicht rückgängig machen. ListenBrainz entfernt sie i
         <translation>Schlaftimer</translation>
     </message>
     <message>
-        <location line="+1358"/>
+        <location line="+1360"/>
         <source>Auto-Tag…</source>
         <translation>Auto-Tag…</translation>
     </message>
@@ -7791,7 +7791,7 @@ Das Entfernen lässt sich nicht rückgängig machen. ListenBrainz entfernt sie i
         <translation>Genres, Stimmung, BPM und Tonart, Jahr, Verlag, Namen in lateinischen Buchstaben und Liedtexte der ausgewählten Lieder online suchen</translation>
     </message>
     <message>
-        <location line="+165"/>
+        <location line="+179"/>
         <source>Scrobbling…</source>
         <translation>Scrobbeln…</translation>
     </message>
@@ -7821,7 +7821,7 @@ Das Entfernen lässt sich nicht rückgängig machen. ListenBrainz entfernt sie i
         <translation>Lass Gäste mit ihrem Handy Lieder zur Warteschlange hinzufügen</translation>
     </message>
     <message>
-        <location line="-1788"/>
+        <location line="-1804"/>
         <source>&amp;Help</source>
         <translation>&amp;Hilfe</translation>
     </message>
@@ -7921,7 +7921,7 @@ Das Entfernen lässt sich nicht rückgängig machen. ListenBrainz entfernt sie i
         <translation>&amp;Ansicht</translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="+38"/>
         <location line="+16"/>
         <location line="+930"/>
         <source>Upcoming Songs</source>
@@ -8024,7 +8024,7 @@ Das Entfernen lässt sich nicht rückgängig machen. ListenBrainz entfernt sie i
         <translation>Bewerte dieses Lied. Klicke den selben Stern erneut, um die Bewertung zu entfernen.</translation>
     </message>
     <message>
-        <location line="-5072"/>
+        <location line="-5074"/>
         <source>Drag a tab to move it. Right-click a tab to pin it, show something else in it or close it; a middle click closes it too.</source>
         <translation>Ziehe einen Tab, um ihn zu verschieben. Mit einem Rechtsklick kannst du einen Tab anheften, etwas anderes darin anzeigen oder ihn schließen; ein Mittelklick schließt ihn ebenfalls.</translation>
     </message>
@@ -8310,7 +8310,7 @@ Das Entfernen lässt sich nicht rückgängig machen. ListenBrainz entfernt sie i
         <translation>Deine Hörstatistik in diesem Tab anzeigen</translation>
     </message>
     <message>
-        <location line="+1168"/>
+        <location line="+1170"/>
         <source>Player</source>
         <translation>Spieler</translation>
     </message>
@@ -8585,6 +8585,16 @@ Das Entfernen lässt sich nicht rückgängig machen. ListenBrainz entfernt sie i
         <translation>Miniplayer</translation>
     </message>
     <message>
+        <location line="+11"/>
+        <source>Nyan Cat Progress Bar</source>
+        <translation>Nyan-Cat-Fortschrittsleiste</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Nyan Cat flies along the progress bar, with its rainbow behind it</source>
+        <translation>Nyan Cat fliegt die Fortschrittsleiste entlang, mit ihrem Regenbogen hinterher</translation>
+    </message>
+    <message>
         <location line="+14"/>
         <source>Minimize to tray</source>
         <translation>In die Tray minimieren</translation>
@@ -8813,7 +8823,8 @@ Das Entfernen lässt sich nicht rückgängig machen. ListenBrainz entfernt sie i
 Icons by &lt;a href=&quot;https://lucide.dev&quot;&gt;Lucide&lt;/a&gt;, ISC License. Some are derived from Feather, MIT License.&lt;br&gt;
 Emoji by &lt;a href=&quot;https://github.com/twitter/twemoji&quot;&gt;Twemoji&lt;/a&gt;, &lt;a href=&quot;https://creativecommons.org/licenses/by/4.0/&quot;&gt;CC BY 4.0&lt;/a&gt;, in the &lt;a href=&quot;https://github.com/mozilla/twemoji-colr&quot;&gt;Twemoji Mozilla&lt;/a&gt; font.&lt;br&gt;
 The &lt;a href=&quot;https://rsms.me/inter/&quot;&gt;Inter&lt;/a&gt; font, SIL Open Font License 1.1, included in the Windows version.&lt;br&gt;
-The &lt;a href=&quot;https://github.com/orioncactus/pretendard&quot;&gt;Pretendard JP&lt;/a&gt; font for Japanese and Korean, SIL Open Font License 1.1.
+The &lt;a href=&quot;https://github.com/orioncactus/pretendard&quot;&gt;Pretendard JP&lt;/a&gt; font for Japanese and Korean, SIL Open Font License 1.1.&lt;br&gt;
+&lt;a href=&quot;https://www.nyan.cat&quot;&gt;Nyan Cat&lt;/a&gt; by Chris Torres (prguitarman), for the progress bar in View &amp;gt; Nyan Cat Progress Bar. All rights remain with its creator.
 &lt;/p&gt;
 &lt;h3&gt;Data&lt;/h3&gt;
 &lt;p&gt;
@@ -8842,7 +8853,8 @@ Lyrics from &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, radio
 Symbole von &lt;a href=&quot;https://lucide.dev&quot;&gt;Lucide&lt;/a&gt;, ISC License. Einige stammen von Feather ab, MIT License.&lt;br&gt;
 Emoji von &lt;a href=&quot;https://github.com/twitter/twemoji&quot;&gt;Twemoji&lt;/a&gt;, &lt;a href=&quot;https://creativecommons.org/licenses/by/4.0/&quot;&gt;CC BY 4.0&lt;/a&gt;, in der Schriftart &lt;a href=&quot;https://github.com/mozilla/twemoji-colr&quot;&gt;Twemoji Mozilla&lt;/a&gt;.&lt;br&gt;
 Die Schriftart &lt;a href=&quot;https://rsms.me/inter/&quot;&gt;Inter&lt;/a&gt;, SIL Open Font License 1.1, in der Windows-Version enthalten.&lt;br&gt;
-Die Schriftart &lt;a href=&quot;https://github.com/orioncactus/pretendard&quot;&gt;Pretendard JP&lt;/a&gt; für Japanisch und Koreanisch, SIL Open Font License 1.1.
+Die Schriftart &lt;a href=&quot;https://github.com/orioncactus/pretendard&quot;&gt;Pretendard JP&lt;/a&gt; für Japanisch und Koreanisch, SIL Open Font License 1.1.&lt;br&gt;
+&lt;a href=&quot;https://www.nyan.cat&quot;&gt;Nyan Cat&lt;/a&gt; von Chris Torres (prguitarman), für die Fortschrittsleiste unter Ansicht &amp;gt; Nyan-Cat-Fortschrittsleiste. Alle Rechte liegen bei ihrem Schöpfer.
 &lt;/p&gt;
 &lt;h3&gt;Daten&lt;/h3&gt;
 &lt;p&gt;
@@ -8854,7 +8866,7 @@ Liedtexte von &lt;a href=&quot;https://lrclib.net&quot;&gt;LRCLIB&lt;/a&gt;, Rad
 &lt;/p&gt;</translation>
     </message>
     <message>
-        <location line="+50"/>
+        <location line="+51"/>
         <source>&lt;h3&gt;Translations&lt;/h3&gt;</source>
         <translation>&lt;h3&gt;Übersetzungen&lt;/h3&gt;</translation>
     </message>

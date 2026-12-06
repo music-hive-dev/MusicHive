@@ -556,6 +556,7 @@ of the current song is uploaded to a file host:
 - Artist info from [Wikipedia](https://www.wikipedia.org), CC BY-SA 4.0, found through [Wikidata](https://www.wikidata.org), CC0
 - The [Inter](https://rsms.me/inter/) font, SIL Open Font License 1.1, included in the Windows version
 - The [Pretendard JP](https://github.com/orioncactus/pretendard) font for Japanese and Korean, SIL Open Font License 1.1
+- [Nyan Cat](https://www.nyan.cat) by Chris Torres (prguitarman), for View > Nyan Cat Progress Bar; all rights remain with its creator
 
 ## Licence
 

@@ -253,6 +253,7 @@ from src.subsonic_view import SubsonicPartySource, SubsonicTab
 from src.same_name import ID_TAGS, identity
 from src.same_name import mark as mark_shared_names
 from src.new_releases import NewRelease, NewReleases, library_artists, titles
+from src.nyan_bar import NyanBar
 from src.on_this_day import DATE_TAGS, albums_on
 from src.suggestions_view import SuggestionsTab
 from src.letter_bar import LetterBar
@@ -388,6 +389,8 @@ PARTY_CODE_KEY = "partyAddressCode"  # + "/party" or "/remote": the code in the 
 REMOTE_QR_SIDE = 280  # points; the QR code in the Phone Remote window
 AUTO_DJ_ID = "auto-dj"  # the Auto-DJ's "guest id", for its songs from the server
 RECENT_KEPT = 50  # songs played lately, which the Suggestions tab leaves out
+NYAN_CAT_KEY = "view/nyanCat"
+NYAN_CAT_NAME = re.compile(r"nyan[\s_-]*cat", re.IGNORECASE)
 DISCOVER_KEY = "suggestions/weeklyDiscover"
 DISCOVER_WEEK_KEY = "suggestions/discoverWeek"  # per library: the week it was made last
 DISCOVER_CHECK_MS = 60 * 60 * 1000  # how often to see whether a new week began
@@ -1278,6 +1281,12 @@ class MusicHive:
         w.progressSlider.setStyle(self._slider_style)
         w.volumeSlider.setStyle(self._slider_style)
         self.mini_player.slider.setStyle(self._slider_style)
+        # Just for fun: Nyan Cat as the seek bar's handle, in the window and the mini player.
+        self.nyan_bars = [NyanBar(w.progressSlider), NyanBar(self.mini_player.slider)]
+        w.actionNyanCat.setChecked(self.settings.value(NYAN_CAT_KEY, False, type=bool))
+        self.nyan_song = False  # a song named after Nyan Cat is playing
+        w.actionNyanCat.toggled.connect(self.set_nyan_cat)
+        self.show_nyan_cat()
 
         # Library table: the model holds the tracks (row n is library row n),
         # and the sorted model on top decides the order they are shown in.
@@ -2951,12 +2960,15 @@ class MusicHive:
     def on_mpris_volume(self, volume: float) -> None:
         self.window.volumeSlider.setValue(round(volume * 100))
 
-    def update_window_title(self, title: str = "", artist: str = "") -> None:
+    def update_window_title(self, title: str = "", artist: str = "", *more: str) -> None:
         """The window title: "MusicHive", or "MusicHive – Title – Artist" while
-        a track is loaded."""
+        a track is loaded. `more`: the album and such, only for the Nyan Cat check."""
         parts = ["MusicHive"] + [part for part in (title, artist) if part]
         self.window.setWindowTitle(" – ".join(parts))
         self.mini_player.show_track(title, artist)
+        # A Nyan Cat song brings out the cat for as long as it plays.
+        self.nyan_song = any(NYAN_CAT_NAME.search(part or "") for part in (title, artist, *more))
+        self.show_nyan_cat()
 
     # ----- the library table -----
 
@@ -3324,6 +3336,20 @@ class MusicHive:
             )
         self._year_review.open_dialog()
 
+    def set_nyan_cat(self, on: bool) -> None:
+        self.settings.setValue(NYAN_CAT_KEY, on)
+        self.show_nyan_cat()
+
+    def show_nyan_cat(self) -> None:
+        """The cat flies when chosen in the View menu, or while a Nyan Cat song plays;
+        the menu's choice is left alone, so the cat goes again after that song."""
+        if not hasattr(self, "nyan_bars"):
+            return
+        on = self.window.actionNyanCat.isChecked() or self.nyan_song
+        for bar in self.nyan_bars:
+            if bar.is_on != on:
+                bar.set_on(on)
+
     def show_song_card(self, row: int) -> None:
         """A song as a picture to share, with how much it has been listened to."""
         info = self.library_model.info(row)
@@ -3574,7 +3600,7 @@ class MusicHive:
             if details.audio_format
             else ""
         )
-        self.update_window_title(details.title, details.artist)
+        self.update_window_title(details.title, details.artist, details.album, details.album_artist)
         cover = decode_cover(details.cover)
         self.set_visualiser_cover(cover)
         self.full_cover_data = details.cover if cover is not None else None
@@ -9133,7 +9159,7 @@ class MusicHive:
             f'<span style="color: {theme.dimmed_text_on_panel()}; font-size: 8pt">'
             f"{html.escape(tr('From the Subsonic server'))}</span>"
         )
-        self.update_window_title(song.title, song.artist)
+        self.update_window_title(song.title, song.artist, song.album)
         self.set_visualiser_cover(None)
         self.full_cover_data = None
         self.mpris_art_url = ""

@@ -5817,6 +5817,8 @@ QLabel#newTabHint {
     <addaction name="actionShowUpcoming"/>
     <addaction name="actionShowLibrary"/>
     <addaction name="actionShowPlayer"/>
+    <addaction name="separator"/>
+    <addaction name="actionNyanCat"/>
    </widget>
    <addaction name="menuFile"/>
    <addaction name="menuEdit"/>
@@ -7223,6 +7225,20 @@ QWidget {
    </property>
    <property name="text">
     <string>Mini Player</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="actionNyanCat">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Nyan Cat Progress Bar</string>
+   </property>
+   <property name="toolTip">
+    <string>Nyan Cat flies along the progress bar, with its rainbow behind it</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>

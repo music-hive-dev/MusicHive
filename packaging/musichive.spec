@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.18.0
+Version:        1.18.1
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,9 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Sun Dec 06 2026 MusicHive - 1.18.1-1
+- View > Nyan Cat Progress Bar: Nyan Cat flies along the progress bar, with its rainbow streaming out behind it, in the window and the mini player
+- A song with Nyan Cat in its title, artist or album brings out the cat by itself while it plays
 * Sun Dec 06 2026 MusicHive - 1.18.0-1
 - The Suggestions tab is laid out in shelves, each with a large heading and Show all: Jump back in (albums you played lately), Picked for you, New from your artists, Coming soon, Worth downloading and On this day
 - New releases: albums, EPs and singles by the artists in your library from the last three months, and those announced for the next six, with their covers, from MusicBrainz. Find It looks for one on your Subsonic server, or opens it on MusicBrainz. Not This One hides a release for good
