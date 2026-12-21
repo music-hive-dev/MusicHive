@@ -20,7 +20,9 @@ MAX_NAME_LENGTH = 100
 @dataclass
 class Playlist:
     name: str
-    tracks: list[str] = field(default_factory=list)  # relative to the library folder
+    # Its songs, relative to the library folder. In an auto-playlist, the songs added
+    # by hand: they are in it whatever its rules say.
+    tracks: list[str] = field(default_factory=list)
     locked: bool = False  # a locked playlist cannot gain songs or be rearranged
     description: str = ""
     filter_kind: str = ""  # the tag the song table is filtered by, e.g. "album_artist"
@@ -36,6 +38,8 @@ class Playlist:
     # The order its songs are always shown and played in, set in its settings:
     # {"by": a built-in column's key, "descending": bool}, or None for its own order.
     sort: dict | None = None
+    # The songs kept out of an auto-playlist by hand, even if they match its rules.
+    excluded: list[str] = field(default_factory=list)
     pinned: bool = False  # shown at the top of the side list's playlists
 
     @property
@@ -44,8 +48,8 @@ class Playlist:
 
     @property
     def read_only(self) -> bool:
-        """True if songs cannot be added to it or rearranged."""
-        return self.locked or self.is_auto
+        """True if songs cannot be added to it. There is no locking an auto-playlist."""
+        return self.locked and not self.is_auto
 
 
 class PlaylistStore:
@@ -139,6 +143,9 @@ class PlaylistStore:
         visualiser = data.get("visualiser")
         colour = data.get("colour")
         sort = data.get("sort")
+        excluded = data.get("excluded")
+        if not isinstance(excluded, list):
+            excluded = []
         if not (isinstance(sort, dict) and isinstance(sort.get("by"), str)):
             sort = None
         else:
@@ -159,6 +166,7 @@ class PlaylistStore:
             visualiser if isinstance(visualiser, str) else "",
             colour if isinstance(colour, str) else "",
             sort,
+            [track for track in excluded if isinstance(track, str)],
             data.get("pinned") is True,
         )
 
@@ -185,6 +193,7 @@ class PlaylistStore:
                     "colour": playlist.colour,
                     "sort": playlist.sort,
                     "pinned": playlist.pinned,
+                    "excluded": playlist.excluded,
                     "tracks": playlist.tracks,
                 },
                 ensure_ascii=False,
@@ -279,7 +288,8 @@ class PlaylistStore:
     ) -> int:
         """Add songs, in this order, in front of `before` (None adds them at the end).
 
-        Songs already in the playlist stay where they are. Returns how many were added.
+        Songs already in the playlist stay where they are, and an auto-playlist no
+        longer excludes the new ones. Returns how many were added.
         """
         playlist = self.load(name)
         present = set(playlist.tracks)
@@ -287,6 +297,7 @@ class PlaylistStore:
         if new:
             at = playlist.tracks.index(before) if before in present else len(playlist.tracks)
             playlist.tracks[at:at] = new
+            playlist.excluded = [track for track in playlist.excluded if track not in new]
             self.save(playlist)
         return len(new)
 
@@ -312,16 +323,29 @@ class PlaylistStore:
             self.save(playlist)
         return removed
 
+    def exclude_tracks(self, name: str, rel_paths: list[str]) -> None:
+        """Keep songs out of an auto-playlist, whatever its rules say."""
+        playlist = self.load(name)
+        playlist.excluded = list(dict.fromkeys([*playlist.excluded, *rel_paths]))
+        leaving = set(rel_paths)
+        playlist.tracks = [track for track in playlist.tracks if track not in leaving]
+        self.save(playlist)
+
     def remove_track_everywhere(self, rel_path: str) -> None:
         """Remove a song from every playlist (used when its file is deleted)."""
         for name in self.names():
             self.remove_tracks(name, [rel_path])
+            playlist = self.load(name)
+            if rel_path in playlist.excluded:
+                playlist.excluded.remove(rel_path)
+                self.save(playlist)
 
     def rename_tracks(self, moves: dict[str, str]) -> None:
         """Songs' files moved ({old relative path: new one}): follow them in every playlist."""
         for name in self.names():
             playlist = self.load(name)
-            if any(track in moves for track in playlist.tracks):
+            if any(track in moves for track in [*playlist.tracks, *playlist.excluded]):
+                playlist.excluded = [moves.get(track, track) for track in playlist.excluded]
                 playlist.tracks = [moves.get(track, track) for track in playlist.tracks]
                 self.save(playlist)
 
@@ -330,7 +354,7 @@ class PlaylistStore:
         gets the kept song instead, unless it already has it."""
         for name in self.names():
             playlist = self.load(name)
-            if not any(track in replacements for track in playlist.tracks):
+            if not any(track in replacements for track in [*playlist.tracks, *playlist.excluded]):
                 continue
             present = set(playlist.tracks)
             tracks = []
@@ -342,6 +366,8 @@ class PlaylistStore:
                     present.add(track)
                 tracks.append(track)
             playlist.tracks = tracks
+            excluded = dict.fromkeys(replacements.get(t, t) for t in playlist.excluded)
+            playlist.excluded = [track for track in excluded if track not in present]
             self.save(playlist)
 
     def set_colour(self, name: str, colour: str) -> None:
@@ -380,6 +406,13 @@ class PlaylistStore:
         playlist.match_any = match_any
         playlist.no_duplicates = no_duplicates
         playlist.limit = limit
+        self.save(playlist)
+
+    def set_by_hand(self, name: str, added: list[str], excluded: list[str]) -> None:
+        """The songs that are, and are not, in an auto-playlist whatever its rules say."""
+        playlist = self.load(name)
+        playlist.tracks = list(added)
+        playlist.excluded = list(excluded)
         self.save(playlist)
 
     def set_filter(self, name: str, kind: str, value: str) -> None:

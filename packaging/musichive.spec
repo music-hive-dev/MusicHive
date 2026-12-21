@@ -1,5 +1,5 @@
 Name:           musichive
-Version:        1.18.1
+Version:        1.18.2
 Release:        1%{?dist}
 Summary:        Simple local music player
 License:        GPL-3.0-or-later
@@ -79,6 +79,13 @@ install -Dm644 packaging/musichive.metainfo.xml \
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Mon Dec 21 2026 MusicHive - 1.18.2-1
+- A play button right after the name of a playlist, artist or album, which plays its songs
+- Add songs to an auto-playlist by hand, even if they don't match its rules: with Add to playlist, by dragging or pasting them, or by searching for them in its settings
+- Exclude songs from an auto-playlist: right-click a song and choose Exclude from playlist. Its settings list the added and the excluded songs
+- An auto-playlist's settings are sorted into tabs, so its rules have much more room
+- A warning when a song you add is already in the playlist
+- The mouse wheel no longer changes a dropdown it happens to pass over; it scrolls the page instead
 * Sun Dec 06 2026 MusicHive - 1.18.1-1
 - View > Nyan Cat Progress Bar: Nyan Cat flies along the progress bar, with its rainbow streaming out behind it, in the window and the mini player
 - A song with Nyan Cat in its title, artist or album brings out the cat by itself while it plays

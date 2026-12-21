@@ -634,6 +634,9 @@ QFrame#podcastHeaderBox {
 
 /* The header's buttons: small, only their icon, in every state; the hand cursor
    (set on each button) shows they can be clicked */
+QPushButton#playlistPlayButton,
+QPushButton#albumPlayButton,
+QPushButton#artistPlayButton,
 QPushButton#playlistEditButton,
 QPushButton#playlistLockButton,
 QPushButton#playlistColumnsButton,
@@ -651,6 +654,9 @@ QPushButton#albumFilterButton {
     qproperty-iconSize: 12px 12px;
 }
 
+QPushButton#playlistPlayButton:hover,
+QPushButton#albumPlayButton:hover,
+QPushButton#artistPlayButton:hover,
 QPushButton#playlistEditButton:hover,
 QPushButton#playlistLockButton:hover,
 QPushButton#playlistColumnsButton:hover,
@@ -659,6 +665,9 @@ QPushButton#artistColumnsButton:hover,
 QPushButton#artistFilterButton:hover,
 QPushButton#albumColumnsButton:hover,
 QPushButton#albumFilterButton:hover,
+QPushButton#playlistPlayButton:pressed,
+QPushButton#albumPlayButton:pressed,
+QPushButton#artistPlayButton:pressed,
 QPushButton#playlistEditButton:pressed,
 QPushButton#playlistLockButton:pressed,
 QPushButton#playlistColumnsButton:pressed,
@@ -683,6 +692,9 @@ QPushButton#artistColumnsButton:checked:hover,
 QPushButton#artistFilterButton:checked:hover,
 QPushButton#albumColumnsButton:checked:hover,
 QPushButton#albumFilterButton:checked:hover,
+QPushButton#playlistPlayButton:disabled,
+QPushButton#albumPlayButton:disabled,
+QPushButton#artistPlayButton:disabled,
 QPushButton#playlistEditButton:disabled,
 QPushButton#playlistLockButton:disabled,
 QPushButton#playlistColumnsButton:disabled,
@@ -1263,6 +1275,24 @@ QTableView::item:first {
 QTableView::item:last {
     border-top-right-radius: 10px;
     border-bottom-right-radius: 10px;
+}
+
+/* The songs found while typing in an auto-playlist's Added and Excluded Songs tabs */
+QListView#songTablePopup {
+    background-color: #312d34;
+    color: #ffffff;
+    font-family: &quot;Inter&quot;, &quot;Segoe UI&quot;, sans-serif;
+    font-size: 9pt;
+    border: 1px solid #433d47;
+    padding: 4px;
+}
+
+QListView#songTablePopup::item {
+    padding: 5px 8px;
+}
+
+QListView#songTablePopup::item:selected {
+    background-color: #6c53a6;
 }
 
 /* The shortcuts (Settings): a heading per menu, and its actions as outlined rows */
@@ -2022,21 +2052,64 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
   <number>2</number>
  </property>
                 <item>
-                 <widget class="QLabel" name="playlistsTabPlaylistName">
-                  <property name="font">
-                   <font>
-                    <family>Inter</family>
-                    <pointsize>13</pointsize>
-                    <bold>true</bold>
-                   </font>
+                 <layout class="QHBoxLayout" name="playlistNameRow" stretch="1000,0,1">
+                  <property name="spacing">
+                   <number>6</number>
                   </property>
-                  <property name="text">
-                   <string>Playlist Title</string>
-                  </property>
-                  <property name="scaledContents">
-                   <bool>false</bool>
-                  </property>
-                 </widget>
+                  <item>
+                   <widget class="QLabel" name="playlistsTabPlaylistName">
+                    <property name="font">
+                     <font>
+                      <family>Inter</family>
+                      <pointsize>13</pointsize>
+                      <bold>true</bold>
+                     </font>
+                    </property>
+                    <property name="text">
+                     <string>Playlist Title</string>
+                    </property>
+                    <property name="scaledContents">
+                     <bool>false</bool>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QPushButton" name="playlistPlayButton">
+                    <property name="cursor">
+                     <cursorShape>PointingHandCursor</cursorShape>
+                    </property>
+                    <property name="sizePolicy">
+                     <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                      <horstretch>0</horstretch>
+                      <verstretch>0</verstretch>
+                     </sizepolicy>
+                    </property>
+                    <property name="toolTip">
+                     <string>Play this playlist</string>
+                    </property>
+                    <property name="text">
+                     <string/>
+                    </property>
+                    <property name="icon">
+                     <iconset>
+                      <normaloff>../assets/play-filled.svg</normaloff>../assets/play-filled.svg</iconset>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <spacer name="playlistNameRowSpacer">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>0</width>
+                      <height>0</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                 </layout>
                 </item>
                 <item>
                  <widget class="QLabel" name="playlistsTabDescription">
@@ -2405,21 +2478,64 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
   <number>2</number>
  </property>
                 <item>
-                 <widget class="QLabel" name="artistsTabArtistName">
-                  <property name="font">
-                   <font>
-                    <family>Inter</family>
-                    <pointsize>13</pointsize>
-                    <bold>true</bold>
-                   </font>
+                 <layout class="QHBoxLayout" name="artistNameRow" stretch="1000,0,1">
+                  <property name="spacing">
+                   <number>6</number>
                   </property>
-                  <property name="text">
-                   <string>Artist Name</string>
-                  </property>
-                  <property name="scaledContents">
-                   <bool>false</bool>
-                  </property>
-                 </widget>
+                  <item>
+                   <widget class="QLabel" name="artistsTabArtistName">
+                    <property name="font">
+                     <font>
+                      <family>Inter</family>
+                      <pointsize>13</pointsize>
+                      <bold>true</bold>
+                     </font>
+                    </property>
+                    <property name="text">
+                     <string>Artist Name</string>
+                    </property>
+                    <property name="scaledContents">
+                     <bool>false</bool>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QPushButton" name="artistPlayButton">
+                    <property name="cursor">
+                     <cursorShape>PointingHandCursor</cursorShape>
+                    </property>
+                    <property name="sizePolicy">
+                     <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                      <horstretch>0</horstretch>
+                      <verstretch>0</verstretch>
+                     </sizepolicy>
+                    </property>
+                    <property name="toolTip">
+                     <string>Play these songs</string>
+                    </property>
+                    <property name="text">
+                     <string/>
+                    </property>
+                    <property name="icon">
+                     <iconset>
+                      <normaloff>../assets/play-filled.svg</normaloff>../assets/play-filled.svg</iconset>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <spacer name="artistNameRowSpacer">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>0</width>
+                      <height>0</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                 </layout>
                 </item>
                 <item>
                  <widget class="QLabel" name="artistsTabDescription">
@@ -2725,21 +2841,64 @@ QListWidget::item, QListWidget::item:hover { background: transparent; }</string>
   <number>2</number>
  </property>
                 <item>
-                 <widget class="QLabel" name="albumsTabAlbumName">
-                  <property name="font">
-                   <font>
-                    <family>Inter</family>
-                    <pointsize>13</pointsize>
-                    <bold>true</bold>
-                   </font>
+                 <layout class="QHBoxLayout" name="albumNameRow" stretch="1000,0,1">
+                  <property name="spacing">
+                   <number>6</number>
                   </property>
-                  <property name="text">
-                   <string>Album Title</string>
-                  </property>
-                  <property name="scaledContents">
-                   <bool>false</bool>
-                  </property>
-                 </widget>
+                  <item>
+                   <widget class="QLabel" name="albumsTabAlbumName">
+                    <property name="font">
+                     <font>
+                      <family>Inter</family>
+                      <pointsize>13</pointsize>
+                      <bold>true</bold>
+                     </font>
+                    </property>
+                    <property name="text">
+                     <string>Album Title</string>
+                    </property>
+                    <property name="scaledContents">
+                     <bool>false</bool>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QPushButton" name="albumPlayButton">
+                    <property name="cursor">
+                     <cursorShape>PointingHandCursor</cursorShape>
+                    </property>
+                    <property name="sizePolicy">
+                     <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                      <horstretch>0</horstretch>
+                      <verstretch>0</verstretch>
+                     </sizepolicy>
+                    </property>
+                    <property name="toolTip">
+                     <string>Play these songs</string>
+                    </property>
+                    <property name="text">
+                     <string/>
+                    </property>
+                    <property name="icon">
+                     <iconset>
+                      <normaloff>../assets/play-filled.svg</normaloff>../assets/play-filled.svg</iconset>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <spacer name="albumNameRowSpacer">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>0</width>
+                      <height>0</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                 </layout>
                 </item>
                 <item>
                  <widget class="QLabel" name="albumsTabArtist">

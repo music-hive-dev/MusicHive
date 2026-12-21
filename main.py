@@ -309,7 +309,10 @@ from src.playlist_models import (
     is_animated_gif,
     make_square_icon,
 )
-from src.auto_playlist import MAIN_GENRE_TAG, PLAYS_TAG, TIME_TAG, apply_limit, song_matches
+from src.auto_playlist import (
+    MAIN_GENRE_TAG, PLAYS_TAG, TIME_TAG, apply_limit, song_matches, with_added,
+)
+from src.song_table import SongEntry, ask_add_matching
 from src.playlist_dialog import AutoPlaylistEditDialog, PlaylistDetails, PlaylistEditDialog
 from src.playlists import Playlist, PlaylistStore
 
@@ -551,6 +554,7 @@ MENU_ICONS = {
     "song_card": "image",
     "edit": "pencil",
     "delete_from_playlist": "x",
+    "exclude_from_playlist": "circle-x",
     "delete_file": "trash",
     "go_to": "library",
     "remove_from_upcoming": "minus",
@@ -854,7 +858,8 @@ class AssetIconStyle(QProxyStyle):
 
     These appear on dialog buttons, in message boxes and in the search box. It also
     holds tooltips back a while, also after another one was shown, so they don't
-    pop up while the mouse only passes by.
+    pop up while the mouse only passes by, and keeps the mouse wheel from changing
+    a dropdown that is not open.
     """
 
     ICONS = {
@@ -916,6 +921,8 @@ class AssetIconStyle(QProxyStyle):
             return TOOLTIP_DELAY_MS
         if hint == QStyle.StyleHint.SH_ToolTip_FallAsleepDelay:
             return 0  # the next tooltip waits as long, not a moment as Qt would have it
+        if hint == QStyle.StyleHint.SH_ComboBox_AllowWheelScrolling:
+            return 0  # the wheel over a closed dropdown scrolls the page, not the choice
         return super().styleHint(hint, option, widget, returnData)
 
     def standardIcon(self, standardIcon, option=None, widget=None):
@@ -1109,7 +1116,12 @@ class MusicHive:
             "albumsTabStats",
         ):
             label = getattr(w, name)
-            self.header_labels[name] = ElidedLabel(label, max_lines=1, hide_when_empty=False)
+            self.header_labels[name] = ElidedLabel(
+                label,
+                max_lines=1,
+                hide_when_empty=False,
+                as_wide_as_text=name.endswith("Name"),  # the play button comes right after it
+            )
             self.header_labels[name].set_text(label.text())
         # No wider than its text, so the stars come right after it; in player.ui
         # trackTitleBalance, on its other side, is as wide as the stars and the
@@ -1348,6 +1360,8 @@ class MusicHive:
         self.playlist_placeholder = asset_icon("list-music")  # for playlists without an icon
         self.auto_playlist_placeholder = asset_icon("list-sparkle")  # the same, for auto-playlists
         self.auto_playlist_cache: dict[str, list[int]] = {}  # rules as text -> library rows
+        # What each random limit was drawn with, so that excluding a song only replaces it.
+        self.auto_playlist_seeds: dict[str, int] = {}  # rules as text -> seed
 
         # The side list: Playlists and Computer, which open and close when clicked.
         self.side_model = SideListModel(
@@ -1495,6 +1509,11 @@ class MusicHive:
 
         w.actionSelectAll.triggered.connect(lambda _checked=False: self.select_all_in_table())
         w.playlistLockButton.clicked.connect(self.on_playlist_lock_clicked)
+        w.playlistPlayButton.clicked.connect(lambda _checked=False: self.play_shown_playlist())
+        for button, source in ((w.artistPlayButton, "artist"), (w.albumPlayButton, "album")):
+            button.clicked.connect(
+                lambda _checked=False, s=source: self.play_group_page(self.group_pages[s])
+            )
         w.playlistEditButton.setToolTip(tr("Edit this playlist's title, image and description"))
         w.playlistEditButton.clicked.connect(lambda _checked=False: self.edit_playlist())
         self.playlist_description = ElidedLabel(
@@ -2174,8 +2193,6 @@ class MusicHive:
             self.paste_into("upcoming")
         elif not self.window.playlistSongList.isVisible() or self.current_playlist is None:
             self.show_status(tr("Open a playlist to paste songs into"))
-        elif not self.shows_normal_playlist():
-            self.show_status(tr("Songs cannot be pasted into an auto playlist"))
         else:
             self.paste_into("playlist")
 
@@ -4159,9 +4176,16 @@ class MusicHive:
         menu.exec(view.viewport().mapToGlobal(pos))
 
     def shows_normal_playlist(self) -> bool:
-        """True if the playlist on screen is one songs can be added to and removed from."""
+        """True if the playlist on screen is a normal one: any of its songs can be removed."""
         name = self.current_playlist
         return name is not None and not self.is_auto_playlist(name)
+
+    def added_by_hand(self, rows: list[int]) -> list[int]:
+        """Those of these library rows that were added by hand to the playlist on screen."""
+        if self.playlist_store is None or self.current_playlist is None:
+            return []
+        added = set(self.playlist_store.load(self.current_playlist).tracks)
+        return [row for row in rows if self.relative_path(self.tracks[row]) in added]
 
     def show_empty_list_menu(self, view, pos, source: str) -> None:
         """Right-click on the empty part of a song list."""
@@ -4172,7 +4196,7 @@ class MusicHive:
         paste_tip = "" if pasted else tr(NOTHING_TO_PASTE)
         if source == "upcoming":
             add(menu, tr("Paste"), "paste", lambda: self.paste_into("upcoming"), enabled=pasted, tip=paste_tip)
-        elif source == "playlist" and self.shows_normal_playlist():
+        elif source == "playlist" and self.current_playlist is not None:
             locked = self.side_model.is_locked(self.current_playlist)
             add(
                 menu, tr("Paste"), "paste", lambda: self.paste_into("playlist"),
@@ -4245,6 +4269,8 @@ class MusicHive:
 
         # Hidden where it can never apply; greyed out while it temporarily cannot.
         in_playlist = source == "playlist" and self.shows_normal_playlist()
+        in_auto_playlist = source == "playlist" and not in_playlist
+        by_hand = self.added_by_hand(rows) if in_auto_playlist else []
         locked = in_playlist and self.side_model.is_locked(self.current_playlist)
         lock_tip = tr("This playlist is locked") if locked else ""
         offsets = self.selected_upcoming_offsets() if source == "upcoming" else []
@@ -4265,7 +4291,7 @@ class MusicHive:
                 tip="" if removable else tr("The playing song cannot be removed"),
             )
         add(menu, tr("Copy{several}").format(several=several), "copy", lambda: self.copy_rows(rows))
-        if in_playlist:
+        if in_playlist or in_auto_playlist:
             add(
                 menu, tr("Paste"), "paste", lambda: self.paste_into("playlist", before=row),
                 enabled=pasted and not locked, tip=lock_tip or paste_tip,
@@ -4312,6 +4338,17 @@ class MusicHive:
                 ), "delete_from_playlist",
                 lambda: self.remove_from_playlist(rows),
                 enabled=not locked, tip=lock_tip,
+            )
+        elif by_hand:
+            add(
+                menu, tr("Remove %n added song(s)", "", len(by_hand)), "delete_from_playlist",
+                lambda: self.remove_from_playlist(by_hand),
+            )
+        if in_auto_playlist:
+            add(
+                menu, tr("Exclude from playlist{several}").format(several=several),
+                "exclude_from_playlist", lambda: self.exclude_from_playlist(rows),
+                tip=tr("Keep it out even if it matches the rules. The playlist's settings list what is excluded."),
             )
         add(
             menu, tr("Delete %n file(s)…", "", len(rows)), "delete_file", lambda: self.delete_files(rows),
@@ -5470,6 +5507,7 @@ class MusicHive:
         """The library changed: rebuild the filter bars of every tab."""
         if hasattr(self, "library_refresh_timer"):  # (made after the first refresh, at startup)
             self.library_refresh_timer.stop()  # done now
+        self.auto_playlist_seeds.clear()
         self.auto_playlist_cache.clear()  # library rows and tags may be different now
         self.song_search_index = None
         self.forget_latin_names()
@@ -5499,6 +5537,9 @@ class MusicHive:
         self.tab_names_changed()
         page.tracks.set_rows(shown)
         stats = self.describe_playlist(shown)
+        w = self.window
+        button = w.artistPlayButton if page.source == "artist" else w.albumPlayButton
+        button.setEnabled(bool(shown))
         if page.source == "artist":
             self.header_labels["artistsTabStats"].set_text(stats)
             self.show_artist_header(page)
@@ -5712,6 +5753,14 @@ class MusicHive:
         row = page.tracks.library_row(page.proxy.mapToSource(model_index).row())
         if row >= 0:
             self.play_now(row, context=self.group_display_rows(page), group=page.source)
+
+    def play_group_page(self, page: GroupPage) -> None:
+        """The play button after an artist's or album's name: play the songs in the
+        table from the first one (a random one if shuffle is on)."""
+        rows = self.group_display_rows(page)
+        if rows:
+            first = random.choice(rows) if self.play_order.shuffle else rows[0]
+            self.play_now(first, context=rows, group=page.source)
 
     def source_group_rows(self) -> list[int]:
         """Library rows of the tab being played, as its table shows them."""
@@ -5993,12 +6042,11 @@ class MusicHive:
         menu.addSeparator()
 
         add(tr("Copy songs"), "copy", lambda: self.copy_rows(rows), enabled=has_songs)
-        if not playlist.is_auto:
-            add(
-                tr("Paste"), "paste",
-                lambda: self.add_to_playlist(name, self.clipboard_rows()),
-                enabled=bool(self.clipboard_rows()) and not locked,
-            )
+        add(
+            tr("Paste"), "paste",
+            lambda: self.add_to_playlist(name, self.clipboard_rows()),
+            enabled=bool(self.clipboard_rows()) and not locked,
+        )
         menu.addSeparator()
 
         add(tr("Edit…"), "edit_playlist", lambda: self.edit_playlist(name))
@@ -6224,7 +6272,8 @@ class MusicHive:
         return "; ".join(shown)
 
     def auto_playlist_rows(self, playlist: Playlist) -> list[int]:
-        """Library rows of a playlist's songs: in library order, or as its limit chose them."""
+        """Library rows of a playlist's songs: in library order, or as its limit chose
+        them. The songs added by hand are among them, or come after a limit's."""
         library = self.loaded_library
         if library is None:
             return []
@@ -6232,6 +6281,8 @@ class MusicHive:
         key = json.dumps(
             [rules, playlist.match_any, playlist.no_duplicates, playlist.limit], sort_keys=True
         )
+        seed = self.auto_playlist_seeds.setdefault(key, random.getrandbits(32))
+        key += json.dumps(sorted(playlist.excluded))
         if key not in self.auto_playlist_cache:
             names = sorted(
                 {rule["tag"] for rule in rules} - {"rating", TIME_TAG, PLAYS_TAG, MAIN_GENRE_TAG}
@@ -6258,12 +6309,25 @@ class MusicHive:
                 for row, path in enumerate(self.tracks)
                 if song_matches(rules, tags_of(row, path), playlist.match_any)
             ]
+            if playlist.excluded:
+                rows = self.without_excluded(rows, playlist)
             if playlist.no_duplicates:
                 rows = self.without_duplicates(rows)
             if playlist.limit is not None:
-                rows = apply_limit(rows, self.library_model.info, self.album_key, playlist.limit)
+                rows = apply_limit(
+                    rows, self.library_model.info, self.album_key, playlist.limit, seed
+                )
             self.auto_playlist_cache[key] = rows
-        return list(self.auto_playlist_cache[key])
+        matching = self.auto_playlist_cache[key]
+        if not playlist.tracks:
+            return list(matching)
+        rows_by_rel = self.rows_by_relative_path()
+        added = [rows_by_rel[rel] for rel in playlist.tracks if rel in rows_by_rel]
+        if playlist.no_duplicates:  # the copy added by hand is the one to keep
+            chosen = set(added)
+            kept = set(self.without_duplicates(added + [r for r in matching if r not in chosen]))
+            matching = [row for row in matching if row in kept or row in chosen]
+        return with_added(matching, added, in_order=playlist.limit is None)
 
     def album_key(self, row: int) -> str:
         """Which album a song is on, as the Albums tab groups them: the album's name,
@@ -6272,6 +6336,24 @@ class MusicHive:
         if info is None or not 0 <= row < len(self.tracks):
             return ""
         return group_key("album", info, self.tracks[row].parent)
+
+    def without_excluded(self, rows: list[int], playlist: Playlist) -> list[int]:
+        """The rows without the songs an auto-playlist excludes. If it filters out
+        duplicates, their copies on other albums go too: they are the same song."""
+        excluded = set(playlist.excluded)
+        left_out = {row for row in rows if self.relative_path(self.tracks[row]) in excluded}
+
+        def song_key(row: int):
+            info = self.library_model.info(row)
+            return library_db.track_key(info.artist, info.title) if info.artist else None
+
+        keys = set()
+        if playlist.no_duplicates:
+            keys = {song_key(row) for row in left_out} - {None}
+        return [
+            row for row in rows
+            if row not in left_out and not (keys and song_key(row) in keys)
+        ]
 
     def without_duplicates(self, rows: list[int]) -> list[int]:
         """Keep the first of the songs with the same artist and title.
@@ -6335,6 +6417,7 @@ class MusicHive:
         w = self.window
         store = self.playlist_store
         w.playlistEditButton.setEnabled(bool(name) and store is not None)
+        w.playlistPlayButton.setEnabled(bool(name) and store is not None)
         if not name or store is None:
             self.playlist_tracks.set_playlist(None, [], False)
             self.lock_playlist_sorting(None)
@@ -6352,13 +6435,14 @@ class MusicHive:
         sorted_by = built_in_column(playlist.sort["by"]) if playlist.sort else None
         self.lock_playlist_sorting(sorted_by)
         self.playlist_tracks.set_playlist(
-            name, shown, playlist.read_only, sorted_by.label if sorted_by else ""
+            name,
+            shown,
+            playlist.read_only,
+            sorted_by.label if sorted_by else "",
+            playlist.is_auto,
         )
-        # An auto-playlist is always locked: it fills itself, so the lock shows closed.
-        self.show_lock_state(name, playlist.locked or playlist.is_auto)
-        if playlist.is_auto:
-            w.playlistLockButton.setEnabled(False)
-            w.playlistLockButton.setToolTip(tr("An auto-playlist fills itself from its rules."))
+        self.show_lock_state(name, playlist.read_only)
+        w.playlistLockButton.setVisible(not playlist.is_auto)  # there is no locking one
         self.header_labels["playlistsTabPlaylistName"].set_text(name)
         self.header_labels["playlistsTabStats"].set_text(self.describe_playlist(shown))
         self.playlist_description.set_text(playlist.description)
@@ -6586,8 +6670,11 @@ class MusicHive:
         visualiser: str = "",
         colour: str = "",
         sort: dict | None = None,
+        added: list[str] | None = None,
+        excluded: list[str] | None = None,
     ) -> PlaylistDetails | None:
-        """Open the playlist window, or the auto-playlist one if `rules` is given.
+        """Open the playlist window, or the auto-playlist one if `rules` is given
+        (`added` and `excluded` then hold the songs added to it and kept out by hand).
 
         None if the user cancels.
         """
@@ -6614,6 +6701,11 @@ class MusicHive:
         )
         if rules is None:
             return PlaylistEditDialog(PLAYLIST_EDIT_UI_FILE, *arguments).run()
+        row_of = self.rows_by_relative_path() if added or excluded else {}
+        added_songs, excluded_songs = (
+            [self.song_entry(rel, row_of.get(rel, -1)) for rel in paths or []]
+            for paths in (added, excluded)
+        )
         return AutoPlaylistEditDialog(
             AUTO_PLAYLIST_EDIT_UI_FILE,
             AUTO_PLAYLIST_RULE_UI_FILE,
@@ -6622,8 +6714,53 @@ class MusicHive:
             match_any,
             no_duplicates,
             limit,
+            added_songs,
+            excluded_songs,
+            self.find_song_entries,
+            self.rules_match_song,
             *arguments,
         ).run()
+
+    def song_entry(self, rel_path: str, row: int) -> SongEntry:
+        """A song as the auto-playlist window lists it."""
+        info = self.library_model.info(row)
+        if info is None:  # no longer in the library: its file name has to do
+            return SongEntry(rel_path, Path(rel_path).name)
+        return SongEntry(
+            rel_path, info.title or Path(rel_path).stem, info.artist or "", info.album or ""
+        )
+
+    def find_song_entries(self, text: str, limit: int) -> list[SongEntry]:
+        """The first songs containing every word of `text` in any tag, like the Songs
+        tab's search; those whose title starts with it come first. It runs while
+        typing, so only the songs it gives are looked up."""
+        words = text_key(text).split()
+        start = " ".join(words)
+        by_title, others = [], []
+        for row, tags in enumerate(self.search_index()):  # each text starts with the title
+            if all(word in tags for word in words):
+                (by_title if tags.startswith(start) else others).append(row)
+        return [
+            self.song_entry(self.relative_path(self.tracks[row]), row)
+            for row in (by_title + others)[:limit]
+        ]
+
+    def rules_match_song(
+        self,
+        rel_path: str,
+        excluded: list[str],
+        rules: list[dict],
+        match_any: bool,
+        no_duplicates: bool,
+        limit: dict | None,
+    ) -> bool:
+        """Whether an auto-playlist with these rules has the song, without adding it."""
+        path = self.loaded_library.root / rel_path
+        playlist = Playlist(
+            "", rules=rules, match_any=match_any, no_duplicates=no_duplicates, limit=limit,
+            excluded=excluded,
+        )
+        return any(self.tracks[row] == path for row in self.auto_playlist_rows(playlist))
 
     def rule_tag_choices(self, rules: list[dict]) -> list[tuple[str, str]]:
         """The tags an auto-playlist's rules can use, as (name, title) by title."""
@@ -6666,6 +6803,8 @@ class MusicHive:
             store.set_rules(
                 name, details.rules, details.match_any, details.no_duplicates, details.limit
             )
+        if details.added is not None:
+            store.set_by_hand(name, details.added, details.excluded or [])
         if details.icon_changed:
             if details.icon is None:
                 store.remove_icon(name)
@@ -6692,6 +6831,8 @@ class MusicHive:
             playlist.visualiser,
             playlist.colour,
             playlist.sort,
+            playlist.tracks,
+            playlist.excluded,
         )
         if details is None:
             return
@@ -6772,7 +6913,8 @@ class MusicHive:
         return tr("%n song(s)", "", len(rows))
 
     def add_to_playlist(self, name: str, rows: list[int], before: int = -1) -> None:
-        """Add songs to a playlist, in front of library row `before` (-1 means the end)."""
+        """Add songs to a playlist, in front of library row `before` (-1 means the end).
+        Warns about songs that are in it already."""
         store = self.playlist_store
         if store is None:
             return
@@ -6781,6 +6923,23 @@ class MusicHive:
             return
         paths = self.relative_paths(rows)
         anchor = self.relative_paths([before])
+        playlist = store.load(name)
+        if playlist.is_auto:
+            by_hand = set(playlist.tracks)
+            in_it = set(self.playlist_rows(name))
+            matching = [
+                row for row, path in zip(rows, paths) if row in in_it and path not in by_hand
+            ]
+            if matching and not ask_add_matching(
+                self.window, self.already_in_text(matching, name)
+            ):
+                left_out = set(matching)
+                rows = [row for row in rows if row not in left_out]
+                paths = self.relative_paths(rows)
+                if not rows:
+                    return
+        present = set(playlist.tracks)
+        repeated = [row for row, path in zip(rows, paths) if path in present]
         try:
             added = store.add_tracks(name, paths, anchor[0] if anchor else None)
         except OSError as error:
@@ -6791,19 +6950,24 @@ class MusicHive:
                 songs=self.describe_songs(rows),
                 name=name,
             ))
-        elif added == 0:
-            if len(rows) == 1:
-                message = tr("{what} is already in {name}")
-            else:
-                message = tr("{what} are already in {name}")
-            self.show_status(message.format(what=self.describe_songs(rows), name=name))
-        else:
+        elif added:
             self.show_status(tr("Added {added} songs to {name} ({already} already there)").format(
                 added=added,
                 name=name,
                 already=len(paths) - added,
             ))
         self.playlist_edited(name)
+        if repeated:
+            QMessageBox.warning(
+                self.window, tr("Already in the playlist"), self.already_in_text(repeated, name)
+            )
+
+    def already_in_text(self, rows: list[int], name: str) -> str:
+        if len(rows) == 1:
+            message = tr("{what} is already in {name}")
+        else:
+            message = tr("{what} are already in {name}")
+        return message.format(what=self.describe_songs(rows), name=name)
 
     def add_to_shown_playlist(self, rows: list[int], before: int) -> None:
         """Songs from elsewhere were dropped on the playlist table."""
@@ -6877,6 +7041,26 @@ class MusicHive:
             QMessageBox.warning(self.window, tr("Cannot update playlist"), str(error))
             return
         self.playlist_edited(name, select=[])
+        if self.is_auto_playlist(name):
+            staying = set(self.playlist_rows(name))
+            if any(row in staying for row in rows):
+                self.show_status(tr("What matches the playlist's rules stays in it"))
+
+    def exclude_from_playlist(self, rows: list[int]) -> None:
+        """Keep songs out of the auto-playlist on screen, even if they match its rules."""
+        store = self.playlist_store
+        name = self.current_playlist
+        if store is None or name is None:
+            return
+        try:
+            store.exclude_tracks(name, self.relative_paths(rows))
+        except OSError as error:
+            QMessageBox.warning(self.window, tr("Cannot update playlist"), str(error))
+            return
+        self.playlist_edited(name, select=[])
+        self.show_status(tr("Excluded {songs} from {name}").format(
+            songs=self.describe_songs(rows), name=name,
+        ))
 
     # ----- locking -----
 
@@ -7039,6 +7223,11 @@ class MusicHive:
             return
         first = random.choice(rows) if self.play_order.shuffle else rows[0]
         self.play_now(first, context=rows)
+
+    def play_shown_playlist(self) -> None:
+        """The play button after the playlist's name: like double-clicking it in the side list."""
+        if self.current_playlist is not None:
+            self.play_playlist(self.current_playlist)
 
     def on_side_list_double_clicked(self, model_index: QModelIndex) -> None:
         """Double-clicking plays a playlist and opens a pinned folder."""

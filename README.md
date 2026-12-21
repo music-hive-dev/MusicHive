@@ -286,7 +286,7 @@ can bookmark it.
 
 - Normal playlists with their own image and description. Animated GIFs work as playlist images.
 - The box behind a playlist's, artist's or album's header takes its colour from the picture. A playlist can have a colour of your own instead.
-- Auto-playlists that fill themselves from rules such as "Genre contains Rock", "Year is greater than 1999" or a play count. A new one starts with every song.
+- Auto-playlists that fill themselves from rules such as "Genre contains Rock", "Year is greater than 1999" or a play count. A new one starts with every song. Songs that don't match the rules can be added by hand, and songs that do can be excluded.
 - A playlist can always be sorted by a field, such as Date Added newest first. It then shows and plays in that order, and only its settings change it.
 - Pin playlists to the top of the sidebar, above a line.
 - Import and export M3U and M3U8 files.

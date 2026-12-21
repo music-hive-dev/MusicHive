@@ -126,6 +126,7 @@ class PlaylistTrackModel(QAbstractTableModel):
         self._rows: list[int] = []
         self.name: str | None = None  # the playlist being shown
         self.locked = False
+        self.is_auto = False  # an auto-playlist: its songs have no order to change
         self.sorted_by = ""  # the field its settings always sort it by, shown ("" for none)
         library_model.modelReset.connect(self._on_library_reset)
         library_model.dataChanged.connect(self._on_library_data_changed)
@@ -140,13 +141,20 @@ class PlaylistTrackModel(QAbstractTableModel):
         return 0 <= column < len(columns) and columns[column].key == POSITION_COLUMN_KEY
 
     def set_playlist(
-        self, name: str | None, rows: list[int], locked: bool, sorted_by: str = ""
+        self,
+        name: str | None,
+        rows: list[int],
+        locked: bool,
+        sorted_by: str = "",
+        is_auto: bool = False,
     ) -> None:
-        """Show a playlist: its name, its songs in order, whether it is locked, and
-        the field its settings always sort it by ("" if it has none)."""
+        """Show a playlist: its name, its songs in order, whether it is locked, the
+        field its settings always sort it by ("" if it has none), and whether it is
+        an auto-playlist."""
         self.name = name
         self.locked = locked
         self.sorted_by = sorted_by
+        self.is_auto = is_auto
         self.set_rows(rows)
 
     def set_rows(self, rows: list[int]) -> None:
@@ -287,6 +295,8 @@ class PlaylistSortedModel(SortedTrackModel):
             return tr("Select a playlist first")
         if playlist.locked:
             return tr("'{name}' is locked").format(name=playlist.name)
+        if read_track_drag(data)[1] == playlist.name and playlist.is_auto:
+            return tr("An auto-playlist's songs cannot be rearranged")
         if read_track_drag(data)[1] == playlist.name and playlist.sorted_by:
             return tr(
                 "'{name}' is always sorted by {field}; change that in its settings"

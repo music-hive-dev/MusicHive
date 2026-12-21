@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QStandardPaths
+from PySide6.QtCore import QStandardPaths, QTimer
 from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import QColorDialog, QDialog, QFileDialog, QMessageBox, QWidget
 
@@ -12,6 +12,7 @@ from src.auto_playlist import COMPARISONS, LIMIT_ORDERS, LIMIT_UNITS
 from src.header_box import box_colour
 from src.i18n import tr
 from src.scrobbling_dialog import load_dialog
+from src.song_table import SongEntry, SongTable, ask_add_matching
 from src.number_field import NumberField
 from src.playlist_models import (
     ClickFilter,
@@ -53,6 +54,8 @@ class PlaylistDetails:
     visualiser: str = ""  # the visualiser preset used while it plays ("" for none)
     colour: str = ""  # the header box's colour, "#rrggbb"; "" takes it from the picture
     sort: dict | None = None  # the order it is always sorted in (see Playlist.sort)
+    added: list[str] | None = None  # the songs added to an auto-playlist by hand
+    excluded: list[str] | None = None  # the songs kept out of an auto-playlist
 
 
 def fill_preset_combo(combo, names: list[str], chosen: str) -> None:
@@ -265,9 +268,13 @@ class PlaylistEditDialog:
 
 
 class AutoPlaylistEditDialog(PlaylistEditDialog):
-    """The window of an auto-playlist: the same fields, plus its rules.
+    """The window of an auto-playlist: the same fields, plus its rules
+    and the songs added to it, or kept out of it, by hand.
 
-    `tags` lists the tags on offer as (name, title).
+    `tags` lists the tags on offer as (name, title). `added` and `excluded`
+    hold those songs, and `find_songs` finds more (see SongTable). `matches(path,
+    excluded, rules, match_any, no_duplicates, limit)` tells whether these rules put a
+    song in the playlist.
     """
 
     def __init__(
@@ -279,6 +286,10 @@ class AutoPlaylistEditDialog(PlaylistEditDialog):
         match_any: bool,
         no_duplicates: bool,
         limit: dict | None,
+        added: list[SongEntry],
+        excluded: list[SongEntry],
+        find_songs: Callable[[str, int], list[SongEntry]],
+        matches: Callable[..., bool],
         *args,
     ) -> None:
         super().__init__(ui_path, *args)
@@ -296,20 +307,37 @@ class AutoPlaylistEditDialog(PlaylistEditDialog):
         self.dialog.autoPlaylistAddRuleButton.clicked.connect(
             lambda _checked=False: self._add_row()
         )
+        self._matches = matches
+        self._added = SongTable(
+            self.dialog, "addedSongs", added, find_songs,
+            tr("'{title}' was already added to this playlist."), self._may_add_song,
+        )
+        self._excluded = SongTable(
+            self.dialog, "excludedSongs", excluded, find_songs,
+            tr("'{title}' is already excluded from this playlist."),
+        )
+        # A song is in one of the tables at most: the last choice counts.
+        self._added.song_added.connect(self._excluded.remove)
+        self._excluded.song_added.connect(self._added.remove)
+        self._added_paths = self._added.paths()
+        self._excluded_paths = self._excluded.paths()
         for rule in rules:
-            self._add_row(rule)  # no rules: every song of the library qualifies
+            self._add_row(rule, focus=False)  # no rules: every song of the library qualifies
 
     def run(self) -> PlaylistDetails | None:
         details = super().run()
         if details is not None:
             details.rules = self._rules
+            details.added = self._added_paths
+            details.excluded = self._excluded_paths
             details.match_any = self._match_any
             details.no_duplicates = self._no_duplicates
             details.limit = self._limit
         return details
 
-    def _on_save(self) -> None:
-        self._rules = [
+    def _entered_rules(self) -> tuple[list[dict], bool, bool, dict | None]:
+        """The rules, match_any, no_duplicates and limit as the window has them now."""
+        rules = [
             {
                 "tag": row.ruleTagCombo.currentData(),
                 "comparison": COMPARISONS[row.ruleComparisonCombo.currentIndex()],
@@ -318,10 +346,29 @@ class AutoPlaylistEditDialog(PlaylistEditDialog):
             for row in self._rows
             if row.ruleValueEdit.text().strip()  # a rule without a value says nothing
         ]
-        self._match_any = self.dialog.autoPlaylistMatchCombo.currentIndex() == 1
-        self._no_duplicates = self.dialog.autoPlaylistNoDuplicatesCheck.isChecked()
-        self._limit = self._entered_limit()
+        return (
+            rules,
+            self.dialog.autoPlaylistMatchCombo.currentIndex() == 1,
+            self.dialog.autoPlaylistNoDuplicatesCheck.isChecked(),
+            self._entered_limit(),
+        )
+
+    def _on_save(self) -> None:
+        self._rules, self._match_any, self._no_duplicates, self._limit = self._entered_rules()
+        self._added_paths = self._added.paths()
+        self._excluded_paths = self._excluded.paths()
         super()._on_save()
+
+    def _may_add_song(self, song: SongEntry) -> bool:
+        """Warn if a song to add by hand is in the playlist by its rules already."""
+        if not self._matches(song.path, self._excluded.paths(), *self._entered_rules()):
+            return True
+        return ask_add_matching(
+            self.dialog,
+            tr("'{title}' is already in this playlist: it matches the rules.").format(
+                title=song.title
+            ),
+        )
 
     def _show_limit(self, limit: dict | None) -> None:
         d = self.dialog
@@ -349,7 +396,7 @@ class AutoPlaylistEditDialog(PlaylistEditDialog):
             "order": LIMIT_ORDERS[d.autoPlaylistLimitOrder.currentIndex()],
         }
 
-    def _add_row(self, rule: dict | None = None) -> None:
+    def _add_row(self, rule: dict | None = None, focus: bool = True) -> None:
         contents = self.dialog.autoPlaylistRulesContents
         row = load_dialog(self._rule_ui_path, contents)
         for name, title in self._tags:
@@ -365,6 +412,10 @@ class AutoPlaylistEditDialog(PlaylistEditDialog):
         self._rows.append(row)
         layout = contents.layout()
         layout.insertWidget(layout.count() - 1, row)  # above the spacer
+        if focus:  # a new rule: scroll to it once it has its place
+            row.ruleValueEdit.setFocus()
+            scroll = self.dialog.autoPlaylistRulesScroll
+            QTimer.singleShot(0, row, lambda: scroll.ensureWidgetVisible(row))
 
     def _remove_row(self, row: QWidget) -> None:
         self._rows.remove(row)

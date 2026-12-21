@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.auto_playlist import apply_limit, rule_matches, song_matches
+from src.auto_playlist import apply_limit, rule_matches, song_matches, with_added
 
 
 def rule(comparison, value, tag="genre"):
@@ -117,3 +117,19 @@ def test_limit_random_picks_from_the_rows():
     assert len(chosen) == 4
     assert len(set(chosen)) == 4
     assert set(chosen) <= set(range(10))
+
+
+def test_added_songs_are_in_library_order_or_after_a_limits():
+    assert with_added([1, 4, 6], [5, 4, 2], in_order=True) == [1, 2, 4, 5, 6]
+    assert with_added([6, 1, 4], [5, 4, 2], in_order=False) == [6, 1, 4, 5, 2]
+    assert with_added([], [3], in_order=True) == [3]
+
+
+def test_a_random_limit_only_replaces_the_song_left_out():
+    limit = {"amount": 5, "unit": "songs", "order": "random"}
+    info_of = make_infos(play_count=[0] * 20)
+    chosen = apply_limit(list(range(20)), info_of, no_album, limit, seed=7)
+    rest = [row for row in range(20) if row != chosen[2]]
+    again = apply_limit(rest, info_of, no_album, limit, seed=7)
+    assert again[:4] == chosen[:2] + chosen[3:]
+    assert len(again) == 5

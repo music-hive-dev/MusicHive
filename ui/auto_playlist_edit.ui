@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>640</width>
-    <height>520</height>
+    <width>680</width>
+    <height>600</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -15,564 +15,793 @@
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
-    <layout class="QHBoxLayout" name="horizontalLayout">
-     <item>
-      <layout class="QVBoxLayout" name="imageLayout">
+    <widget class="QLabel" name="playlistEditTitleLabel">
+     <property name="text">
+      <string>Title</string>
+     </property>
+     <property name="buddy">
+      <cstring>playlistEditTitle</cstring>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLineEdit" name="playlistEditTitle"/>
+   </item>
+   <item>
+    <widget class="QTabWidget" name="autoPlaylistTabs">
+     <property name="currentIndex">
+      <number>0</number>
+     </property>
+     <widget class="QWidget" name="autoPlaylistDetailsTab">
+      <attribute name="title">
+       <string>Details</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="autoPlaylistDetailsTabLayout">
        <item>
-        <layout class="QHBoxLayout" name="horizontalLayout_2">
-         <property name="topMargin">
-          <number>0</number>
-         </property>
+        <layout class="QHBoxLayout" name="horizontalLayout">
          <item>
-          <widget class="QLabel" name="playlistEditImage">
-           <property name="minimumSize">
+          <layout class="QVBoxLayout" name="imageLayout">
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_2">
+             <property name="topMargin">
+              <number>0</number>
+             </property>
+             <item>
+              <widget class="QLabel" name="playlistEditImage">
+               <property name="minimumSize">
+                <size>
+                 <width>128</width>
+                 <height>128</height>
+                </size>
+               </property>
+               <property name="maximumSize">
+                <size>
+                 <width>128</width>
+                 <height>128</height>
+                </size>
+               </property>
+               <property name="toolTip">
+                <string>Click to choose an image</string>
+               </property>
+               <property name="text">
+                <string/>
+               </property>
+               <property name="pixmap">
+                <pixmap>../assets/list-sparkle.svg</pixmap>
+               </property>
+               <property name="scaledContents">
+                <bool>true</bool>
+               </property>
+               <property name="alignment">
+                <set>Qt::AlignmentFlag::AlignCenter</set>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item>
+            <layout class="QHBoxLayout" name="imageButtonsLayout">
+             <item>
+              <widget class="QPushButton" name="playlistEditChooseImageButton">
+               <property name="text">
+                <string>Choose…</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="playlistEditRemoveImageButton">
+               <property name="text">
+                <string>Remove</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item>
+            <spacer name="imageSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>10</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </item>
+         <item>
+          <layout class="QVBoxLayout" name="textLayout">
+           <item>
+            <widget class="QLabel" name="playlistEditDescriptionLabel">
+             <property name="text">
+              <string>Description</string>
+             </property>
+             <property name="buddy">
+              <cstring>playlistEditDescription</cstring>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPlainTextEdit" name="playlistEditDescription">
+             <property name="tabChangesFocus">
+              <bool>true</bool>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <layout class="QFormLayout" name="playlistEditPresetsForm">
+             <item row="0" column="0">
+              <widget class="QLabel" name="playlistEditEqualiserLabel">
+               <property name="text">
+                <string>Equaliser:</string>
+               </property>
+               <property name="buddy">
+                <cstring>playlistEditEqualiser</cstring>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1">
+              <widget class="QComboBox" name="playlistEditEqualiser">
+               <property name="toolTip">
+                <string>The equaliser preset used while this playlist plays. A song with its own preset that overrides playlists keeps its own.</string>
+               </property>
+               <item>
+                <property name="text">
+                 <string>None</string>
+                </property>
+               </item>
+              </widget>
+             </item>
+             <item row="1" column="0">
+              <widget class="QLabel" name="playlistEditVisualiserLabel">
+               <property name="text">
+                <string>Visualiser:</string>
+               </property>
+               <property name="buddy">
+                <cstring>playlistEditVisualiser</cstring>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="1">
+              <widget class="QComboBox" name="playlistEditVisualiser">
+               <property name="toolTip">
+                <string>The visualiser preset used while this playlist plays. Presets are saved in Settings, Now Playing.</string>
+               </property>
+               <item>
+                <property name="text">
+                 <string>None</string>
+                </property>
+               </item>
+              </widget>
+             </item>
+             <item row="2" column="0">
+              <widget class="QLabel" name="playlistEditColourLabel">
+               <property name="text">
+                <string>Header colour:</string>
+               </property>
+               <property name="buddy">
+                <cstring>playlistEditColourButton</cstring>
+               </property>
+              </widget>
+             </item>
+             <item row="2" column="1">
+              <layout class="QHBoxLayout" name="playlistEditColourRow">
+               <item>
+                <widget class="QPushButton" name="playlistEditColourButton">
+                 <property name="minimumSize">
+                  <size>
+                   <width>120</width>
+                   <height>0</height>
+                  </size>
+                 </property>
+                 <property name="toolTip">
+                  <string>The colour of the box behind the playlist's header. Automatic takes it from the playlist's picture; click to choose your own.</string>
+                 </property>
+                 <property name="text">
+                  <string>Automatic</string>
+                 </property>
+                 <property name="autoDefault">
+                  <bool>false</bool>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPushButton" name="playlistEditResetColourButton">
+                 <property name="toolTip">
+                  <string>Go back to the colour taken from the playlist's picture</string>
+                 </property>
+                 <property name="text">
+                  <string>Reset Colour</string>
+                 </property>
+                 <property name="autoDefault">
+                  <bool>false</bool>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <spacer name="playlistEditColourSpacer">
+                 <property name="orientation">
+                  <enum>Qt::Orientation::Horizontal</enum>
+                 </property>
+                 <property name="sizeHint" stdset="0">
+                  <size>
+                   <width>10</width>
+                   <height>10</height>
+                  </size>
+                 </property>
+                </spacer>
+               </item>
+              </layout>
+             </item>
+             <item row="3" column="0">
+              <widget class="QLabel" name="playlistEditSortLabel">
+               <property name="text">
+                <string>Always sort by:</string>
+               </property>
+               <property name="buddy">
+                <cstring>playlistEditSortCombo</cstring>
+               </property>
+              </widget>
+             </item>
+             <item row="3" column="1">
+              <layout class="QHBoxLayout" name="playlistEditSortRow">
+               <item>
+                <widget class="QComboBox" name="playlistEditSortCombo">
+                 <property name="toolTip">
+                  <string>The order this playlist's songs are always shown and played in. While one is chosen, clicking a column title does not sort it; choose None to sort it yourself again.</string>
+                 </property>
+                 <item>
+                  <property name="text">
+                   <string>None</string>
+                  </property>
+                 </item>
+                 <item>
+                  <property name="text">
+                   <string>Title</string>
+                  </property>
+                 </item>
+                 <item>
+                  <property name="text">
+                   <string>Artist</string>
+                  </property>
+                 </item>
+                 <item>
+                  <property name="text">
+                   <string>Album</string>
+                  </property>
+                 </item>
+                 <item>
+                  <property name="text">
+                   <string>Year</string>
+                  </property>
+                 </item>
+                 <item>
+                  <property name="text">
+                   <string>Time</string>
+                  </property>
+                 </item>
+                 <item>
+                  <property name="text">
+                   <string>Genre</string>
+                  </property>
+                 </item>
+                 <item>
+                  <property name="text">
+                   <string>Plays</string>
+                  </property>
+                 </item>
+                 <item>
+                  <property name="text">
+                   <string>Rating</string>
+                  </property>
+                 </item>
+                 <item>
+                  <property name="text">
+                   <string>Date Added</string>
+                  </property>
+                 </item>
+                 <item>
+                  <property name="text">
+                   <string>Last Played</string>
+                  </property>
+                 </item>
+                </widget>
+               </item>
+               <item>
+                <widget class="QComboBox" name="playlistEditSortOrderCombo">
+                 <property name="toolTip">
+                  <string>Ascending goes from A to Z, from the oldest or from the fewest; descending the other way round. By date added, an album's songs stay together, in album order.</string>
+                 </property>
+                 <item>
+                  <property name="text">
+                   <string>Ascending</string>
+                  </property>
+                 </item>
+                 <item>
+                  <property name="text">
+                   <string>Descending</string>
+                  </property>
+                 </item>
+                </widget>
+               </item>
+               <item>
+                <spacer name="playlistEditSortSpacer">
+                 <property name="orientation">
+                  <enum>Qt::Orientation::Horizontal</enum>
+                 </property>
+                 <property name="sizeHint" stdset="0">
+                  <size>
+                   <width>10</width>
+                   <height>10</height>
+                  </size>
+                 </property>
+                </spacer>
+               </item>
+              </layout>
+             </item>
+            </layout>
+           </item>
+          </layout>
+         </item>
+        </layout>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="autoPlaylistRulesTab">
+      <attribute name="title">
+       <string>Rules</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="autoPlaylistRulesTabLayout">
+       <item>
+        <layout class="QHBoxLayout" name="autoPlaylistMatchRow">
+         <item>
+          <widget class="QLabel" name="autoPlaylistRulesLabel">
+           <property name="text">
+            <string>Songs that match</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QComboBox" name="autoPlaylistMatchCombo">
+           <item>
+            <property name="text">
+             <string>all</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>any</string>
+            </property>
+           </item>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="autoPlaylistRulesLabelEnd">
+           <property name="text">
+            <string>of these rules:</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <spacer name="autoPlaylistMatchRowSpacer">
+           <property name="orientation">
+            <enum>Qt::Orientation::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
             <size>
-             <width>128</width>
-             <height>128</height>
+             <width>40</width>
+             <height>20</height>
             </size>
            </property>
+          </spacer>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QScrollArea" name="autoPlaylistRulesScroll">
+         <property name="widgetResizable">
+          <bool>true</bool>
+         </property>
+         <widget class="QWidget" name="autoPlaylistRulesContents">
+          <layout class="QVBoxLayout" name="autoPlaylistRulesLayout">
+           <item>
+            <spacer name="autoPlaylistRulesSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>40</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="autoPlaylistRuleButtons">
+         <item>
+          <widget class="QPushButton" name="autoPlaylistAddRuleButton">
+           <property name="text">
+            <string>Add rule</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>../assets/plus.svg</normaloff>../assets/plus.svg</iconset>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <spacer name="autoPlaylistRuleButtonsSpacer">
+           <property name="orientation">
+            <enum>Qt::Orientation::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QCheckBox" name="autoPlaylistNoDuplicatesCheck">
+         <property name="toolTip">
+          <string>Songs with the same artist and title count as one, keeping the first</string>
+         </property>
+         <property name="text">
+          <string>Filter out duplicates (the same song on several albums)</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="autoPlaylistLimitRow">
+         <item>
+          <widget class="QCheckBox" name="autoPlaylistLimitCheck">
+           <property name="text">
+            <string>Limit to</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLineEdit" name="autoPlaylistLimitAmount">
            <property name="maximumSize">
             <size>
-             <width>128</width>
-             <height>128</height>
+             <width>90</width>
+             <height>16777215</height>
             </size>
            </property>
            <property name="toolTip">
-            <string>Click to choose an image</string>
+            <string>Type a number, or use the Up and Down keys</string>
            </property>
-           <property name="text">
-            <string/>
+           <property name="minimum" stdset="0">
+            <number>1</number>
            </property>
-           <property name="pixmap">
-            <pixmap>../assets/list-sparkle.svg</pixmap>
+           <property name="maximum" stdset="0">
+            <number>999999</number>
            </property>
-           <property name="scaledContents">
-            <bool>true</bool>
-           </property>
-           <property name="alignment">
-            <set>Qt::AlignmentFlag::AlignCenter</set>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item>
-        <layout class="QHBoxLayout" name="imageButtonsLayout">
-         <item>
-          <widget class="QPushButton" name="playlistEditChooseImageButton">
-           <property name="text">
-            <string>Choose…</string>
+           <property name="value" stdset="0">
+            <number>25</number>
            </property>
           </widget>
          </item>
          <item>
-          <widget class="QPushButton" name="playlistEditRemoveImageButton">
+          <widget class="QComboBox" name="autoPlaylistLimitUnit">
+           <property name="currentIndex">
+            <number>4</number>
+           </property>
+           <item>
+            <property name="text">
+             <string>minutes</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>hours</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>GB</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>MB</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>songs</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>albums</string>
+            </property>
+           </item>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="autoPlaylistLimitByLabel">
            <property name="text">
-            <string>Remove</string>
+            <string>selected by</string>
            </property>
           </widget>
          </item>
+         <item>
+          <widget class="QComboBox" name="autoPlaylistLimitOrder">
+           <item>
+            <property name="text">
+             <string>random</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>most often played</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>least often played</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>most recently added</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>least recently added</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>most recently played</string>
+            </property>
+           </item>
+           <item>
+            <property name="text">
+             <string>least recently played</string>
+            </property>
+           </item>
+          </widget>
+         </item>
+         <item>
+          <spacer name="autoPlaylistLimitRowSpacer">
+           <property name="orientation">
+            <enum>Qt::Orientation::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
         </layout>
-       </item>
-       <item>
-        <spacer name="imageSpacer">
-         <property name="orientation">
-          <enum>Qt::Orientation::Vertical</enum>
-         </property>
-         <property name="sizeHint" stdset="0">
-          <size>
-           <width>20</width>
-           <height>10</height>
-          </size>
-         </property>
-        </spacer>
        </item>
       </layout>
-     </item>
-     <item>
-      <layout class="QVBoxLayout" name="textLayout">
+     </widget>
+     <widget class="QWidget" name="autoPlaylistAddedTab">
+      <attribute name="title">
+       <string>Added Songs</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="autoPlaylistAddedTabLayout">
        <item>
-        <widget class="QLabel" name="playlistEditTitleLabel">
+        <widget class="QLabel" name="addedSongsHelp">
+         <property name="styleSheet">
+          <string notr="true">color: rgba(255, 255, 255, 170);</string>
+         </property>
          <property name="text">
-          <string>Title</string>
+          <string>These songs are always in the playlist, even if they don't match its rules. They don't count towards its limit.</string>
          </property>
-         <property name="buddy">
-          <cstring>playlistEditTitle</cstring>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QLineEdit" name="playlistEditTitle"/>
-       </item>
-       <item>
-        <widget class="QLabel" name="playlistEditDescriptionLabel">
-         <property name="text">
-          <string>Description</string>
-         </property>
-         <property name="buddy">
-          <cstring>playlistEditDescription</cstring>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPlainTextEdit" name="playlistEditDescription">
-         <property name="tabChangesFocus">
+         <property name="wordWrap">
           <bool>true</bool>
          </property>
         </widget>
        </item>
        <item>
-        <layout class="QFormLayout" name="playlistEditPresetsForm">
-         <item row="0" column="0">
-          <widget class="QLabel" name="playlistEditEqualiserLabel">
+        <widget class="QLineEdit" name="addedSongsSearch">
+         <property name="placeholderText">
+          <string>Search your library for a song to add</string>
+         </property>
+         <property name="clearButtonEnabled">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QTableWidget" name="addedSongsTable">
+         <property name="editTriggers">
+          <set>QAbstractItemView::EditTrigger::NoEditTriggers</set>
+         </property>
+         <property name="alternatingRowColors">
+          <bool>true</bool>
+         </property>
+         <property name="selectionMode">
+          <enum>QAbstractItemView::SelectionMode::ExtendedSelection</enum>
+         </property>
+         <property name="selectionBehavior">
+          <enum>QAbstractItemView::SelectionBehavior::SelectRows</enum>
+         </property>
+         <property name="textElideMode">
+          <enum>Qt::TextElideMode::ElideRight</enum>
+         </property>
+         <property name="showGrid">
+          <bool>false</bool>
+         </property>
+         <property name="wordWrap">
+          <bool>false</bool>
+         </property>
+         <attribute name="verticalHeaderVisible">
+          <bool>false</bool>
+         </attribute>
+         <column>
+          <property name="text">
+           <string>Title</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>Artist</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>Album</string>
+          </property>
+         </column>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="addedSongsButtons">
+         <item>
+          <widget class="QPushButton" name="addedSongsRemoveButton">
            <property name="text">
-            <string>Equaliser:</string>
+            <string>Remove</string>
            </property>
-           <property name="buddy">
-            <cstring>playlistEditEqualiser</cstring>
+           <property name="icon">
+            <iconset>
+             <normaloff>../assets/minus.svg</normaloff>../assets/minus.svg</iconset>
            </property>
-          </widget>
-         </item>
-         <item row="0" column="1">
-          <widget class="QComboBox" name="playlistEditEqualiser">
-           <property name="toolTip">
-            <string>The equaliser preset used while this playlist plays. A song with its own preset that overrides playlists keeps its own.</string>
-           </property>
-           <item>
-            <property name="text">
-             <string>None</string>
-            </property>
-           </item>
-          </widget>
-         </item>
-         <item row="1" column="0">
-          <widget class="QLabel" name="playlistEditVisualiserLabel">
-           <property name="text">
-            <string>Visualiser:</string>
-           </property>
-           <property name="buddy">
-            <cstring>playlistEditVisualiser</cstring>
+           <property name="autoDefault">
+            <bool>false</bool>
            </property>
           </widget>
          </item>
-         <item row="1" column="1">
-          <widget class="QComboBox" name="playlistEditVisualiser">
-           <property name="toolTip">
-            <string>The visualiser preset used while this playlist plays. Presets are saved in Settings, Now Playing.</string>
+         <item>
+          <spacer name="addedSongsButtonsSpacer">
+           <property name="orientation">
+            <enum>Qt::Orientation::Horizontal</enum>
            </property>
-           <item>
-            <property name="text">
-             <string>None</string>
-            </property>
-           </item>
-          </widget>
-         </item>
-         <item row="2" column="0">
-          <widget class="QLabel" name="playlistEditColourLabel">
-           <property name="text">
-            <string>Header colour:</string>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
            </property>
-           <property name="buddy">
-            <cstring>playlistEditColourButton</cstring>
-           </property>
-          </widget>
-         </item>
-         <item row="2" column="1">
-          <layout class="QHBoxLayout" name="playlistEditColourRow">
-           <item>
-            <widget class="QPushButton" name="playlistEditColourButton">
-             <property name="minimumSize">
-              <size>
-               <width>120</width>
-               <height>0</height>
-              </size>
-             </property>
-             <property name="toolTip">
-              <string>The colour of the box behind the playlist's header. Automatic takes it from the playlist's picture; click to choose your own.</string>
-             </property>
-             <property name="text">
-              <string>Automatic</string>
-             </property>
-             <property name="autoDefault">
-              <bool>false</bool>
-             </property>
-            </widget>
-           </item>
-           <item>
-            <widget class="QPushButton" name="playlistEditResetColourButton">
-             <property name="toolTip">
-              <string>Go back to the colour taken from the playlist's picture</string>
-             </property>
-             <property name="text">
-              <string>Reset Colour</string>
-             </property>
-             <property name="autoDefault">
-              <bool>false</bool>
-             </property>
-            </widget>
-           </item>
-           <item>
-            <spacer name="playlistEditColourSpacer">
-             <property name="orientation">
-              <enum>Qt::Orientation::Horizontal</enum>
-             </property>
-             <property name="sizeHint" stdset="0">
-              <size>
-               <width>10</width>
-               <height>10</height>
-              </size>
-             </property>
-            </spacer>
-           </item>
-          </layout>
-         </item>
-         <item row="3" column="0">
-          <widget class="QLabel" name="playlistEditSortLabel">
-           <property name="text">
-            <string>Always sort by:</string>
-           </property>
-           <property name="buddy">
-            <cstring>playlistEditSortCombo</cstring>
-           </property>
-          </widget>
-         </item>
-         <item row="3" column="1">
-          <layout class="QHBoxLayout" name="playlistEditSortRow">
-           <item>
-            <widget class="QComboBox" name="playlistEditSortCombo">
-             <property name="toolTip">
-              <string>The order this playlist's songs are always shown and played in. While one is chosen, clicking a column title does not sort it; choose None to sort it yourself again.</string>
-             </property>
-             <item>
-              <property name="text">
-               <string>None</string>
-              </property>
-             </item>
-             <item>
-              <property name="text">
-               <string>Title</string>
-              </property>
-             </item>
-             <item>
-              <property name="text">
-               <string>Artist</string>
-              </property>
-             </item>
-             <item>
-              <property name="text">
-               <string>Album</string>
-              </property>
-             </item>
-             <item>
-              <property name="text">
-               <string>Year</string>
-              </property>
-             </item>
-             <item>
-              <property name="text">
-               <string>Time</string>
-              </property>
-             </item>
-             <item>
-              <property name="text">
-               <string>Genre</string>
-              </property>
-             </item>
-             <item>
-              <property name="text">
-               <string>Plays</string>
-              </property>
-             </item>
-             <item>
-              <property name="text">
-               <string>Rating</string>
-              </property>
-             </item>
-             <item>
-              <property name="text">
-               <string>Date Added</string>
-              </property>
-             </item>
-             <item>
-              <property name="text">
-               <string>Last Played</string>
-              </property>
-             </item>
-            </widget>
-           </item>
-           <item>
-            <widget class="QComboBox" name="playlistEditSortOrderCombo">
-             <property name="toolTip">
-              <string>Ascending goes from A to Z, from the oldest or from the fewest; descending the other way round. By date added, an album's songs stay together, in album order.</string>
-             </property>
-             <item>
-              <property name="text">
-               <string>Ascending</string>
-              </property>
-             </item>
-             <item>
-              <property name="text">
-               <string>Descending</string>
-              </property>
-             </item>
-            </widget>
-           </item>
-           <item>
-            <spacer name="playlistEditSortSpacer">
-             <property name="orientation">
-              <enum>Qt::Orientation::Horizontal</enum>
-             </property>
-             <property name="sizeHint" stdset="0">
-              <size>
-               <width>10</width>
-               <height>10</height>
-              </size>
-             </property>
-            </spacer>
-           </item>
-          </layout>
+          </spacer>
          </item>
         </layout>
        </item>
       </layout>
-     </item>
-    </layout>
-   </item>
-   <item>
-    <layout class="QHBoxLayout" name="autoPlaylistMatchRow">
-     <item>
-      <widget class="QLabel" name="autoPlaylistRulesLabel">
-       <property name="text">
-        <string>Songs that match</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QComboBox" name="autoPlaylistMatchCombo">
+     </widget>
+     <widget class="QWidget" name="autoPlaylistExcludedTab">
+      <attribute name="title">
+       <string>Excluded Songs</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="autoPlaylistExcludedTabLayout">
        <item>
-        <property name="text">
-         <string>all</string>
-        </property>
+        <widget class="QLabel" name="excludedSongsHelp">
+         <property name="styleSheet">
+          <string notr="true">color: rgba(255, 255, 255, 170);</string>
+         </property>
+         <property name="text">
+          <string>These songs are never in the playlist, even if they match its rules.</string>
+         </property>
+         <property name="wordWrap">
+          <bool>true</bool>
+         </property>
+        </widget>
        </item>
        <item>
-        <property name="text">
-         <string>any</string>
-        </property>
+        <widget class="QLineEdit" name="excludedSongsSearch">
+         <property name="placeholderText">
+          <string>Search your library for a song to exclude</string>
+         </property>
+         <property name="clearButtonEnabled">
+          <bool>true</bool>
+         </property>
+        </widget>
        </item>
-      </widget>
-     </item>
-     <item>
-      <widget class="QLabel" name="autoPlaylistRulesLabelEnd">
-       <property name="text">
-        <string>of these rules:</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <spacer name="autoPlaylistMatchRowSpacer">
-       <property name="orientation">
-        <enum>Qt::Orientation::Horizontal</enum>
-       </property>
-       <property name="sizeHint" stdset="0">
-        <size>
-         <width>40</width>
-         <height>20</height>
-        </size>
-       </property>
-      </spacer>
-     </item>
-    </layout>
-   </item>
-   <item>
-    <widget class="QScrollArea" name="autoPlaylistRulesScroll">
-     <property name="widgetResizable">
-      <bool>true</bool>
-     </property>
-     <widget class="QWidget" name="autoPlaylistRulesContents">
-      <layout class="QVBoxLayout" name="autoPlaylistRulesLayout">
        <item>
-        <spacer name="autoPlaylistRulesSpacer">
-         <property name="orientation">
-          <enum>Qt::Orientation::Vertical</enum>
+        <widget class="QTableWidget" name="excludedSongsTable">
+         <property name="editTriggers">
+          <set>QAbstractItemView::EditTrigger::NoEditTriggers</set>
          </property>
-         <property name="sizeHint" stdset="0">
-          <size>
-           <width>20</width>
-           <height>40</height>
-          </size>
+         <property name="alternatingRowColors">
+          <bool>true</bool>
          </property>
-        </spacer>
+         <property name="selectionMode">
+          <enum>QAbstractItemView::SelectionMode::ExtendedSelection</enum>
+         </property>
+         <property name="selectionBehavior">
+          <enum>QAbstractItemView::SelectionBehavior::SelectRows</enum>
+         </property>
+         <property name="textElideMode">
+          <enum>Qt::TextElideMode::ElideRight</enum>
+         </property>
+         <property name="showGrid">
+          <bool>false</bool>
+         </property>
+         <property name="wordWrap">
+          <bool>false</bool>
+         </property>
+         <attribute name="verticalHeaderVisible">
+          <bool>false</bool>
+         </attribute>
+         <column>
+          <property name="text">
+           <string>Title</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>Artist</string>
+          </property>
+         </column>
+         <column>
+          <property name="text">
+           <string>Album</string>
+          </property>
+         </column>
+        </widget>
+       </item>
+       <item>
+        <layout class="QHBoxLayout" name="excludedSongsButtons">
+         <item>
+          <widget class="QPushButton" name="excludedSongsRemoveButton">
+           <property name="text">
+            <string>Remove</string>
+           </property>
+           <property name="icon">
+            <iconset>
+             <normaloff>../assets/minus.svg</normaloff>../assets/minus.svg</iconset>
+           </property>
+           <property name="autoDefault">
+            <bool>false</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <spacer name="excludedSongsButtonsSpacer">
+           <property name="orientation">
+            <enum>Qt::Orientation::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+        </layout>
        </item>
       </layout>
      </widget>
     </widget>
-   </item>
-   <item>
-    <layout class="QHBoxLayout" name="autoPlaylistRuleButtons">
-     <item>
-      <widget class="QPushButton" name="autoPlaylistAddRuleButton">
-       <property name="text">
-        <string>Add rule</string>
-       </property>
-       <property name="icon">
-        <iconset>
-         <normaloff>../assets/plus.svg</normaloff>../assets/plus.svg</iconset>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <spacer name="autoPlaylistRuleButtonsSpacer">
-       <property name="orientation">
-        <enum>Qt::Orientation::Horizontal</enum>
-       </property>
-       <property name="sizeHint" stdset="0">
-        <size>
-         <width>40</width>
-         <height>20</height>
-        </size>
-       </property>
-      </spacer>
-     </item>
-    </layout>
-   </item>
-   <item>
-    <widget class="QCheckBox" name="autoPlaylistNoDuplicatesCheck">
-     <property name="toolTip">
-      <string>Songs with the same artist and title count as one, keeping the first</string>
-     </property>
-     <property name="text">
-      <string>Filter out duplicates (the same song on several albums)</string>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <layout class="QHBoxLayout" name="autoPlaylistLimitRow">
-     <item>
-      <widget class="QCheckBox" name="autoPlaylistLimitCheck">
-       <property name="text">
-        <string>Limit to</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QLineEdit" name="autoPlaylistLimitAmount">
-       <property name="maximumSize">
-        <size>
-         <width>90</width>
-         <height>16777215</height>
-        </size>
-       </property>
-       <property name="toolTip">
-        <string>Type a number, or use the Up and Down keys</string>
-       </property>
-       <property name="minimum" stdset="0">
-        <number>1</number>
-       </property>
-       <property name="maximum" stdset="0">
-        <number>999999</number>
-       </property>
-       <property name="value" stdset="0">
-        <number>25</number>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QComboBox" name="autoPlaylistLimitUnit">
-       <property name="currentIndex">
-        <number>4</number>
-       </property>
-       <item>
-        <property name="text">
-         <string>minutes</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>hours</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>GB</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>MB</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>songs</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>albums</string>
-        </property>
-       </item>
-      </widget>
-     </item>
-     <item>
-      <widget class="QLabel" name="autoPlaylistLimitByLabel">
-       <property name="text">
-        <string>selected by</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QComboBox" name="autoPlaylistLimitOrder">
-       <item>
-        <property name="text">
-         <string>random</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>most often played</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>least often played</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>most recently added</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>least recently added</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>most recently played</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>least recently played</string>
-        </property>
-       </item>
-      </widget>
-     </item>
-     <item>
-      <spacer name="autoPlaylistLimitRowSpacer">
-       <property name="orientation">
-        <enum>Qt::Orientation::Horizontal</enum>
-       </property>
-       <property name="sizeHint" stdset="0">
-        <size>
-         <width>40</width>
-         <height>20</height>
-        </size>
-       </property>
-      </spacer>
-     </item>
-    </layout>
    </item>
    <item>
     <widget class="QDialogButtonBox" name="playlistEditButtonBox">
@@ -588,9 +817,23 @@
  </widget>
  <tabstops>
   <tabstop>playlistEditTitle</tabstop>
+  <tabstop>autoPlaylistTabs</tabstop>
   <tabstop>playlistEditDescription</tabstop>
   <tabstop>playlistEditChooseImageButton</tabstop>
   <tabstop>playlistEditRemoveImageButton</tabstop>
+  <tabstop>autoPlaylistMatchCombo</tabstop>
+  <tabstop>autoPlaylistAddRuleButton</tabstop>
+  <tabstop>autoPlaylistNoDuplicatesCheck</tabstop>
+  <tabstop>autoPlaylistLimitCheck</tabstop>
+  <tabstop>autoPlaylistLimitAmount</tabstop>
+  <tabstop>autoPlaylistLimitUnit</tabstop>
+  <tabstop>autoPlaylistLimitOrder</tabstop>
+  <tabstop>addedSongsSearch</tabstop>
+  <tabstop>addedSongsTable</tabstop>
+  <tabstop>addedSongsRemoveButton</tabstop>
+  <tabstop>excludedSongsSearch</tabstop>
+  <tabstop>excludedSongsTable</tabstop>
+  <tabstop>excludedSongsRemoveButton</tabstop>
  </tabstops>
  <resources/>
  <connections/>

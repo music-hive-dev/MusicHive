@@ -77,6 +77,14 @@ def song_matches(rules: list[dict], tags: dict[str, str], match_any: bool = Fals
     return any(results) if match_any else all(results)
 
 
+def with_added(matching: list[int], added: list[int], in_order: bool) -> list[int]:
+    """The matching rows and those added by hand, each once: in library order, or
+    (not `in_order`) as they are, the added ones last."""
+    present = set(matching)
+    rows = matching + [row for row in dict.fromkeys(added) if row not in present]
+    return sorted(rows) if in_order else rows
+
+
 # ----- limiting a playlist -----
 
 # What each entry of the limit combo boxes stands for, in the order auto_playlist_edit.ui
@@ -96,10 +104,16 @@ _MS_PER_UNIT = {"minutes": 60_000, "hours": 3_600_000}
 _BYTES_PER_UNIT = {"MB": 1000**2, "GB": 1000**3}  # decimal, like the status bar
 
 
-def _in_limit_order(rows: list[int], info_of: Callable, order: str) -> list[int]:
+def _in_limit_order(
+    rows: list[int], info_of: Callable, order: str, seed: int | None
+) -> list[int]:
     """The rows, best candidates first. Equal songs stay in library order."""
     if order == "random":
-        return random.sample(rows, len(rows))
+        # Each row draws its own number, so that with the same seed the others keep
+        # their order when one is left out.
+        draw = random.Random(seed)
+        numbers = [draw.random() for _ in range(max(rows, default=-1) + 1)]
+        return sorted(rows, key=numbers.__getitem__)
     keys = {
         "most_played": lambda row: -info_of(row).play_count,
         "least_played": lambda row: info_of(row).play_count,
@@ -112,13 +126,20 @@ def _in_limit_order(rows: list[int], info_of: Callable, order: str) -> list[int]
     return sorted(rows, key=keys[order])
 
 
-def apply_limit(rows: list[int], info_of: Callable, album_of: Callable, limit: dict) -> list[int]:
+def apply_limit(
+    rows: list[int],
+    info_of: Callable,
+    album_of: Callable,
+    limit: dict,
+    seed: int | None = None,
+) -> list[int]:
     """The rows a limit keeps, in the order they were chosen.
 
     `info_of(row)` gives a song's TrackInfo, `album_of(row)` its album's key ("" if none).
+    The same `seed` gives the same random choice again.
     Time and size limits stop at the first song that no longer fits.
     """
-    ordered = _in_limit_order(rows, info_of, limit["order"])
+    ordered = _in_limit_order(rows, info_of, limit["order"], seed)
     unit, amount = limit["unit"], limit["amount"]
     if unit == "songs":
         return ordered[:amount]

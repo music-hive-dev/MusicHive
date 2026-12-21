@@ -28,6 +28,7 @@ def test_save_and_load_keep_everything(store):
         limit={"amount": 25, "unit": "songs", "order": "newest"},
         equaliser="Bass",
         visualiser="Bars",
+        excluded=["c.mp3"],
     )
     store.save(playlist)
     assert store.load("Road trip") == playlist
@@ -61,7 +62,19 @@ def test_auto_and_read_only():
     assert Playlist("a", locked=True).read_only
     auto = Playlist("a", rules=[])
     assert auto.is_auto
-    assert auto.read_only
+    assert not auto.read_only  # songs can be added to it by hand
+
+
+def test_songs_added_to_an_auto_playlist(store):
+    rules = [{"tag": "genre", "comparison": "is not", "value": "Soundtrack"}]
+    store.save(Playlist("Auto", rules=rules))
+    assert store.add_tracks("Auto", ["sweden.mp3", "b.mp3"]) == 2
+    store.rename_tracks({"sweden.mp3": "c418/sweden.mp3"})
+    store.set_rules("Auto", rules, True, False, None)
+    assert store.load("Auto").tracks == ["c418/sweden.mp3", "b.mp3"]
+    store.set_by_hand("Auto", ["b.mp3"], [])
+    assert store.load("Auto").tracks == ["b.mp3"]
+    assert store.load("Auto").rules == rules
 
 
 def test_names_are_sorted_ignoring_case(store):
@@ -199,3 +212,18 @@ def test_setters(store):
     assert playlist.rules == []
     assert playlist.match_any and playlist.no_duplicates
     assert playlist.limit["amount"] == 1
+
+
+def test_excluding_songs_from_an_auto_playlist(store):
+    store.save(Playlist("Auto", ["a.mp3"], rules=[]))
+    store.exclude_tracks("Auto", ["a.mp3", "b.mp3"])
+    assert store.load("Auto").tracks == []  # no longer added by hand
+    assert store.load("Auto").excluded == ["a.mp3", "b.mp3"]
+    store.add_tracks("Auto", ["a.mp3"])  # and the other way round
+    assert store.load("Auto").excluded == ["b.mp3"]
+    store.rename_tracks({"b.mp3": "new/b.mp3"})
+    assert store.load("Auto").excluded == ["new/b.mp3"]
+    store.replace_tracks({"new/b.mp3": "c.mp3"})
+    assert store.load("Auto").excluded == ["c.mp3"]
+    store.remove_track_everywhere("c.mp3")
+    assert store.load("Auto").excluded == []
